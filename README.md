@@ -1,0 +1,1 @@
+This is an opented project done by students grupe of model poly technic collage vadakara.reprecented by caputerengeneering students 2025-2027

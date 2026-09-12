@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Open Ended Project — Model Polytechnic College, Vadakara</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0B1E2D;
+    --ink-deep:#081420;
+    --paper:#EFEAE0;
+    --paper-edge:#E2DBC8;
+    --rule:#C7BFAE;
+    --line-blue:#6D8C9E;
+    --accent:#3F8E76;
+    --text:#17232C;
+    --text-soft:#54646C;
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{
+    margin:0;
+    padding:0;
+    min-height:100vh;
+    background:var(--ink);
+  }
+
+  body{
+    font-family:'IBM Plex Sans', sans-serif;
+    color:var(--text);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  /* faint drafting grid on the ink background */
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(109,140,158,0.08) 0px, rgba(109,140,158,0.08) 1px, transparent 1px, transparent 40px),
+      repeating-linear-gradient(90deg, rgba(109,140,158,0.08) 0px, rgba(109,140,158,0.08) 1px, transparent 1px, transparent 40px);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  .sheet-wrap{
+    position:relative;
+    width:100%;
+    max-width:760px;
+    z-index:1;
+  }
+
+  /* corner registration marks */
+  .reg{
+    position:absolute;
+    width:26px;
+    height:26px;
+    z-index:2;
+  }
+  .reg svg{ width:100%; height:100%; display:block; }
+  .reg path{
+    fill:none;
+    stroke:var(--line-blue);
+    stroke-width:1.4;
+    stroke-dasharray:52;
+    stroke-dashoffset:52;
+    animation:draw 900ms ease-out forwards;
+  }
+  .reg.tl{ top:-13px; left:-13px; }
+  .reg.tr{ top:-13px; right:-13px; }
+  .reg.bl{ bottom:-13px; left:-13px; }
+  .reg.br{ bottom:-13px; right:-13px; }
+  .reg.tr svg{ transform:scaleX(-1); }
+  .reg.bl svg{ transform:scaleY(-1); }
+  .reg.br svg{ transform:scale(-1,-1); }
+  .reg.tr path{ animation-delay:120ms; }
+  .reg.bl path{ animation-delay:240ms; }
+  .reg.br path{ animation-delay:360ms; }
+
+  @keyframes draw{
+    to{ stroke-dashoffset:0; }
+  }
+
+  .sheet{
+    background:var(--paper);
+    border:1px solid var(--paper-edge);
+    box-shadow:0 40px 80px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(109,140,158,0.25);
+    padding:64px 56px 0;
+    opacity:0;
+    transform:translateY(10px);
+    animation:rise 700ms ease-out 480ms forwards;
+  }
+
+  @keyframes rise{
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  .masthead{
+    text-align:center;
+  }
+
+  .institute{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:clamp(28px, 4.4vw, 38px);
+    line-height:1.15;
+    letter-spacing:-0.01em;
+    margin:0;
+  }
+
+  .locale{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.06em;
+    color:var(--text-soft);
+    margin:10px 0 0;
+  }
+
+  .rule{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:34px 0;
+  }
+  .rule::before,
+  .rule::after{
+    content:"";
+    flex:1;
+    height:1px;
+    background:var(--rule);
+  }
+  .rule-mark{
+    width:6px;
+    height:6px;
+    border:1px solid var(--line-blue);
+    transform:rotate(45deg);
+    flex-shrink:0;
+  }
+
+  .report-of{
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.14em;
+    color:var(--text-soft);
+    margin:0 0 22px;
+  }
+
+  .title-frame{
+    border-top:1px solid var(--rule);
+    border-bottom:1px solid var(--rule);
+    padding:30px 10px;
+    text-align:center;
+  }
+
+  .project-title{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-weight:400;
+    font-size:clamp(22px, 3.6vw, 30px);
+    line-height:1.3;
+    margin:0;
+    color:var(--text);
+  }
+
+  .project-title .edit{
+    color:var(--text-soft);
+    font-style:normal;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.5em;
+    letter-spacing:0.04em;
+    display:block;
+    margin-top:12px;
+  }
+
+  .submitted{
+    text-align:center;
+    margin:30px 0 0;
+  }
+
+  .submitted-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    color:var(--text-soft);
+    margin:0 0 12px;
+  }
+
+  .names{
+    list-style:none;
+    padding:0;
+    margin:0;
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:8px 22px;
+    font-size:15px;
+  }
+
+  .names li{
+    position:relative;
+    padding-bottom:2px;
+  }
+
+  /* title block, like an engineering drawing sheet footer */
+  .titleblock{
+    margin-top:46px;
+    border-top:1px solid var(--rule);
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+  }
+
+  .tb-cell{
+    padding:16px 18px;
+    border-right:1px solid var(--rule);
+  }
+  .tb-cell:last-child{ border-right:none; }
+
+  .tb-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.09em;
+    color:var(--text-soft);
+    margin:0 0 6px;
+  }
+
+  .tb-value{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14px;
+    font-weight:500;
+    margin:0;
+    color:var(--text);
+  }
+
+  .accent-tick{
+    height:3px;
+    width:100%;
+    background:linear-gradient(90deg, var(--accent), transparent 70%);
+    margin-top:0;
+  }
+
+  @media (max-width:520px){
+    .sheet{ padding:44px 24px 0; }
+    .titleblock{ grid-template-columns:1fr; }
+    .tb-cell{ border-right:none; border-bottom:1px solid var(--rule); }
+    .tb-cell:last-child{ border-bottom:none; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .sheet, .reg path{ animation:none !important; opacity:1 !important; transform:none !important; stroke-dashoffset:0 !important; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="sheet-wrap">
+    <div class="reg tl"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
+    <div class="reg tr"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
+    <div class="reg bl"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
+    <div class="reg br"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
+
+    <div class="sheet">
+      <div class="masthead">
+        <p class="institute">Model Polytechnic College</p>
+        <p class="locale">VADAKARA &nbsp;·&nbsp; KOZHIKODE &nbsp;·&nbsp; KERALA</p>
+      </div>
+
+      <div class="rule"><span class="rule-mark"></span></div>
+
+      <p class="report-of">AN OPEN ENDED PROJECT REPORT ON</p>
+
+      <div class="title-frame">
+        <p class="project-title">
+          [ Project Title Goes Here ]
+          <span class="edit">replace with your project's actual title</span>
+        </p>
+      </div>
+
+      <div class="submitted">
+        <p class="submitted-label">SUBMITTED BY</p>
+        <ul class="names">
+          <li>Udithnand</li>
+          <li>Vasim Shifad KT</li>
+          <li>Vishnu CH</li>
+          <li>Sreelakshmi</li>
+          <li>Sreenand</li>
+          <li>Sreedev MP</li>
+        </ul>
+      </div>
+
+      <div class="titleblock">
+        <div class="tb-cell">
+          <p class="tb-label">DEPARTMENT</p>
+          <p class="tb-value">Computer Engineering</p>
+        </div>
+        <div class="tb-cell">
+          <p class="tb-label">BATCH</p>
+          <p class="tb-value">2025 – 2027</p>
+        </div>
+        <div class="tb-cell">
+          <p class="tb-label">GUIDE</p>
+          <p class="tb-value">[Guide's Name]</p>
+        </div>
+      </div>
+      <div class="accent-tick"></div>
+    </div>
+  </div>
+
+</body>
+</html>

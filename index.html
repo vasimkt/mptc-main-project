@@ -3,317 +3,442 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Open Ended Project — Model Polytechnic College, Vadakara</title>
+<title>Event Managment System</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --ink:#0B1E2D;
-    --ink-deep:#081420;
-    --paper:#EFEAE0;
-    --paper-edge:#E2DBC8;
-    --rule:#C7BFAE;
-    --line-blue:#6D8C9E;
-    --accent:#3F8E76;
-    --text:#17232C;
-    --text-soft:#54646C;
+    --ink:#14181F;
+    --paper:#F7F7F4;
+    --card:#FFFFFF;
+    --line:#E4E3DD;
+    --accent:#2F5D50;
+    --accent-soft:#DCEAE5;
+    --text:#1F2420;
+    --text-soft:#606A63;
   }
-
-  *{box-sizing:border-box;}
-
-  html,body{
-    margin:0;
-    padding:0;
-    min-height:100vh;
-    background:var(--ink);
-  }
-
+ 
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+ 
   body{
-    font-family:'IBM Plex Sans', sans-serif;
-    color:var(--text);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    padding:32px 16px;
-    position:relative;
-    overflow-x:hidden;
-  }
-
-  /* faint drafting grid on the ink background */
-  body::before{
-    content:"";
-    position:fixed;
-    inset:0;
-    background-image:
-      repeating-linear-gradient(0deg, rgba(109,140,158,0.08) 0px, rgba(109,140,158,0.08) 1px, transparent 1px, transparent 40px),
-      repeating-linear-gradient(90deg, rgba(109,140,158,0.08) 0px, rgba(109,140,158,0.08) 1px, transparent 1px, transparent 40px);
-    pointer-events:none;
-    z-index:0;
-  }
-
-  .sheet-wrap{
-    position:relative;
-    width:100%;
-    max-width:760px;
-    z-index:1;
-  }
-
-  /* corner registration marks */
-  .reg{
-    position:absolute;
-    width:26px;
-    height:26px;
-    z-index:2;
-  }
-  .reg svg{ width:100%; height:100%; display:block; }
-  .reg path{
-    fill:none;
-    stroke:var(--line-blue);
-    stroke-width:1.4;
-    stroke-dasharray:52;
-    stroke-dashoffset:52;
-    animation:draw 900ms ease-out forwards;
-  }
-  .reg.tl{ top:-13px; left:-13px; }
-  .reg.tr{ top:-13px; right:-13px; }
-  .reg.bl{ bottom:-13px; left:-13px; }
-  .reg.br{ bottom:-13px; right:-13px; }
-  .reg.tr svg{ transform:scaleX(-1); }
-  .reg.bl svg{ transform:scaleY(-1); }
-  .reg.br svg{ transform:scale(-1,-1); }
-  .reg.tr path{ animation-delay:120ms; }
-  .reg.bl path{ animation-delay:240ms; }
-  .reg.br path{ animation-delay:360ms; }
-
-  @keyframes draw{
-    to{ stroke-dashoffset:0; }
-  }
-
-  .sheet{
+    font-family:'Inter', sans-serif;
     background:var(--paper);
-    border:1px solid var(--paper-edge);
-    box-shadow:0 40px 80px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(109,140,158,0.25);
-    padding:64px 56px 0;
-    opacity:0;
-    transform:translateY(10px);
-    animation:rise 700ms ease-out 480ms forwards;
-  }
-
-  @keyframes rise{
-    to{ opacity:1; transform:translateY(0); }
-  }
-
-  .masthead{
-    text-align:center;
-  }
-
-  .institute{
-    font-family:'Fraunces', serif;
-    font-weight:600;
-    font-size:clamp(28px, 4.4vw, 38px);
-    line-height:1.15;
-    letter-spacing:-0.01em;
-    margin:0;
-  }
-
-  .locale{
-    font-family:'IBM Plex Mono', monospace;
-    font-size:12px;
-    letter-spacing:0.06em;
-    color:var(--text-soft);
-    margin:10px 0 0;
-  }
-
-  .rule{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin:34px 0;
-  }
-  .rule::before,
-  .rule::after{
-    content:"";
-    flex:1;
-    height:1px;
-    background:var(--rule);
-  }
-  .rule-mark{
-    width:6px;
-    height:6px;
-    border:1px solid var(--line-blue);
-    transform:rotate(45deg);
-    flex-shrink:0;
-  }
-
-  .report-of{
-    text-align:center;
-    font-family:'IBM Plex Mono', monospace;
-    font-size:12px;
-    letter-spacing:0.14em;
-    color:var(--text-soft);
-    margin:0 0 22px;
-  }
-
-  .title-frame{
-    border-top:1px solid var(--rule);
-    border-bottom:1px solid var(--rule);
-    padding:30px 10px;
-    text-align:center;
-  }
-
-  .project-title{
-    font-family:'Fraunces', serif;
-    font-style:italic;
-    font-weight:400;
-    font-size:clamp(22px, 3.6vw, 30px);
-    line-height:1.3;
-    margin:0;
     color:var(--text);
   }
-
-  .project-title .edit{
-    color:var(--text-soft);
-    font-style:normal;
-    font-family:'IBM Plex Mono', monospace;
-    font-size:0.5em;
-    letter-spacing:0.04em;
-    display:block;
-    margin-top:12px;
+ 
+  header{
+    background:var(--ink);
+    color:var(--paper);
+    padding:56px 6vw 44px;
   }
-
-  .submitted{
-    text-align:center;
-    margin:30px 0 0;
-  }
-
-  .submitted-label{
-    font-family:'IBM Plex Mono', monospace;
-    font-size:11px;
-    letter-spacing:0.1em;
-    color:var(--text-soft);
+ 
+  .eyebrow{
+    font-size:12.5px;
+    letter-spacing:0.08em;
+    color:#9CB8AE;
     margin:0 0 12px;
   }
-
-  .names{
-    list-style:none;
-    padding:0;
-    margin:0;
-    display:flex;
-    flex-wrap:wrap;
-    justify-content:center;
-    gap:8px 22px;
+ 
+  h1{
+    font-family:'Newsreader', serif;
+    font-weight:600;
+    font-size:clamp(30px, 4.4vw, 46px);
+    line-height:1.1;
+    margin:0 0 14px;
+  }
+ 
+  header p.sub{
     font-size:15px;
+    color:#C7CBC3;
+    max-width:560px;
+    line-height:1.6;
+    margin:0 0 30px;
   }
-
-  .names li{
-    position:relative;
-    padding-bottom:2px;
+ 
+  .search-wrap{
+    max-width:480px;
   }
-
-  /* title block, like an engineering drawing sheet footer */
-  .titleblock{
-    margin-top:46px;
-    border-top:1px solid var(--rule);
+ 
+  #search{
+    width:100%;
+    padding:13px 16px;
+    font-family:'Inter', sans-serif;
+    font-size:14.5px;
+    border:1px solid #3A4139;
+    border-radius:8px;
+    background:#1D2229;
+    color:var(--paper);
+    outline:none;
+  }
+  #search::placeholder{ color:#7C877D; }
+  #search:focus{ border-color:var(--accent-soft); }
+ 
+  .layout{
     display:grid;
-    grid-template-columns:1fr 1fr 1fr;
+    grid-template-columns:230px 1fr;
+    gap:0;
+    max-width:1180px;
+    margin:0 auto;
   }
-
-  .tb-cell{
-    padding:16px 18px;
-    border-right:1px solid var(--rule);
+ 
+  nav.sidebar{
+    padding:36px 20px 40px 6vw;
+    position:sticky;
+    top:0;
+    align-self:start;
+    max-height:100vh;
+    overflow-y:auto;
   }
-  .tb-cell:last-child{ border-right:none; }
-
-  .tb-label{
-    font-family:'IBM Plex Mono', monospace;
-    font-size:10px;
-    letter-spacing:0.09em;
+ 
+  nav.sidebar a{
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    text-decoration:none;
     color:var(--text-soft);
-    margin:0 0 6px;
+    font-size:13.5px;
+    padding:8px 10px;
+    border-radius:6px;
+    margin-bottom:2px;
   }
-
-  .tb-value{
-    font-family:'IBM Plex Sans', sans-serif;
-    font-size:14px;
-    font-weight:500;
+ 
+  nav.sidebar a:hover{ background:var(--accent-soft); color:var(--accent); }
+  nav.sidebar a .count{ color:#9AA39C; font-size:12px; }
+ 
+  main{
+    padding:40px 6vw 80px 28px;
+    min-width:0;
+  }
+ 
+  .category{
+    margin-bottom:52px;
+    scroll-margin-top:24px;
+  }
+ 
+  .category-head{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    margin-bottom:6px;
+  }
+ 
+  .category-head .emoji{ font-size:19px; }
+ 
+  .category-head h2{
+    font-family:'Newsreader', serif;
+    font-weight:600;
+    font-size:22px;
     margin:0;
+  }
+ 
+  .category-note{
+    font-size:13px;
+    color:var(--text-soft);
+    font-style:italic;
+    margin:6px 0 18px;
+    max-width:640px;
+    line-height:1.5;
+  }
+ 
+  .idea-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));
+    gap:12px;
+    margin-top:18px;
+  }
+ 
+  .idea{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-left:3px solid var(--accent);
+    border-radius:6px;
+    padding:16px 18px;
+  }
+ 
+  .idea h3{
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    font-size:14.5px;
+    margin:0 0 6px;
     color:var(--text);
   }
-
-  .accent-tick{
-    height:3px;
-    width:100%;
-    background:linear-gradient(90deg, var(--accent), transparent 70%);
-    margin-top:0;
+ 
+  .idea p{
+    font-size:13px;
+    color:var(--text-soft);
+    line-height:1.5;
+    margin:0;
   }
-
-  @media (max-width:520px){
-    .sheet{ padding:44px 24px 0; }
-    .titleblock{ grid-template-columns:1fr; }
-    .tb-cell{ border-right:none; border-bottom:1px solid var(--rule); }
-    .tb-cell:last-child{ border-bottom:none; }
+ 
+  .idea.hidden{ display:none; }
+  .category.hidden{ display:none; }
+ 
+  .empty-state{
+    display:none;
+    text-align:center;
+    padding:60px 20px;
+    color:var(--text-soft);
+    font-size:14px;
   }
-
-  @media (prefers-reduced-motion: reduce){
-    .sheet, .reg path{ animation:none !important; opacity:1 !important; transform:none !important; stroke-dashoffset:0 !important; }
+ 
+  .result-count{
+    font-size:12.5px;
+    color:var(--text-soft);
+    margin:0 0 28px;
+  }
+ 
+  @media (max-width:860px){
+    .layout{ grid-template-columns:1fr; }
+    nav.sidebar{
+      position:static;
+      max-height:none;
+      display:flex;
+      flex-wrap:nowrap;
+      overflow-x:auto;
+      gap:6px;
+      padding:20px 6vw;
+      border-bottom:1px solid var(--line);
+    }
+    nav.sidebar a{
+      flex-shrink:0;
+      background:var(--card);
+      border:1px solid var(--line);
+    }
+    main{ padding:32px 6vw 60px; }
   }
 </style>
 </head>
 <body>
-
-  <div class="sheet-wrap">
-    <div class="reg tl"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
-    <div class="reg tr"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
-    <div class="reg bl"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
-    <div class="reg br"><svg viewBox="0 0 26 26"><path d="M2,26 L2,2 L26,2"/></svg></div>
-
-    <div class="sheet">
-      <div class="masthead">
-        <p class="institute">Model Polytechnic College</p>
-        <p class="locale">VADAKARA &nbsp;·&nbsp; KOZHIKODE &nbsp;·&nbsp; KERALA</p>
-      </div>
-
-      <div class="rule"><span class="rule-mark"></span></div>
-
-      <p class="report-of">AN OPEN ENDED PROJECT REPORT ON</p>
-
-      <div class="title-frame">
-        <p class="project-title">
-          [ Project Title Goes Here ]
-          <span class="edit">replace with your project's actual title</span>
-        </p>
-      </div>
-
-      <div class="submitted">
-        <p class="submitted-label">SUBMITTED BY</p>
-        <ul class="names">
-          <li>Udithnand</li>
-          <li>Vasim Shifad KT</li>
-          <li>Vishnu CH</li>
-          <li>Sreelakshmi</li>
-          <li>Sreenand</li>
-          <li>Sreedev MP</li>
-        </ul>
-      </div>
-
-      <div class="titleblock">
-        <div class="tb-cell">
-          <p class="tb-label">DEPARTMENT</p>
-          <p class="tb-value">Computer Engineering</p>
-        </div>
-        <div class="tb-cell">
-          <p class="tb-label">BATCH</p>
-          <p class="tb-value">2025 – 2027</p>
-        </div>
-        <div class="tb-cell">
-          <p class="tb-label">GUIDE</p>
-          <p class="tb-value">[Guide's Name]</p>
-        </div>
-      </div>
-      <div class="accent-tick"></div>
-    </div>
+ 
+<header>
+  <p class="eyebrow">SOFTWARE PROJECT</p>
+  <h1>Event Managment System</h1>
+  <p class="sub"> This is an Open Ended Project undertaken by a student group of Model Polytechnic College, Vadakara, represented by Computer Engineering students of the 2025–2027 batch.</p>
+  <div class="search-wrap">
+    <input type="text" id="search" placeholder="Search ideas — e.g. “tracker”, “marketplace”, “AI”…">
   </div>
-
+</header>
+ 
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main>
+    <p class="result-count" id="resultCount"></p>
+    <div id="categories"></div>
+    <div class="empty-state" id="emptyState">No ideas match your search.</div>
+  </main>
+</div>
+ 
+<script>
+  const DATA = [
+    { emoji:"🌍", name:"Social & Community", items:[
+      ["Community Help Exchange","People request/offer help nearby."],
+      ["Food Rescue Platform","Redirect surplus food before it goes to waste."],
+      ["Lost & Found Network","Match lost and found items."],
+      ["Volunteer Matching Platform","Match people with volunteering opportunities."],
+      ["Neighborhood Issue Reporter","Report potholes, broken lights, garbage, etc."],
+      ["Community Skill Exchange","Exchange skills instead of money."],
+      ["Local Donation Platform","Connect donors with verified organizations."],
+      ["Emergency Resource Network","Coordinate available resources during local emergencies."],
+    ]},
+    { emoji:"💰", name:"Finance & Business", items:[
+      ["Personal Expense Analyzer","Categorize expenses and show trends."],
+      ["Small Business Cash-Flow Dashboard","Income, expenses, invoices and forecasts."],
+      ["Subscription Tracker","Track recurring subscriptions and renewal dates."],
+      ["Bill-Splitting Platform","Groups manage shared expenses."],
+      ["Invoice Generator & Tracker","Create invoices and track payments."],
+      ["Local Price Comparison","Compare prices between participating stores."],
+      ["Small-Shop Inventory Predictor","Predict which products need restocking."],
+      ["Digital Loyalty Platform","Digital rewards for local shops."],
+      ["Crowdfunding Platform","Users submit projects and receive contributions."],
+      ["Second-Hand Marketplace","Specialized marketplace for a particular category."],
+    ]},
+    { emoji:"🚗", name:"Transport & Travel", items:[
+      ["Vehicle Breakdown Assistance","Connect stranded drivers with nearby mechanics."],
+      ["Parking Space Marketplace","Rent unused private parking spaces."],
+      ["Carpool Matching Platform","Match people travelling along similar routes."],
+      ["Trip Expense Sharing","Calculate group travel expenses."],
+      ["Local Tour Planner","Create personalized itineraries."],
+      ["Tourist Crowd/Queue Information Platform","Show expected waiting times."],
+      ["Vehicle Service Tracker","Service history, reminders and maintenance records."],
+      ["Bus Tracking & Passenger Information System","Live/estimated bus arrivals."],
+    ]},
+    { emoji:"🏠", name:"Home & Local Services", items:[
+      ["Home Service Marketplace","Plumbers, electricians, cleaners, etc."],
+      ["Repair Booking Platform","Book appliance/electronics repair."],
+      ["Rental Property Management","Landlords and tenants manage rent/maintenance."],
+      ["Home Maintenance Reminder","AC, plumbing, electrical and appliance maintenance."],
+      ["Moving/Relocation Assistant","Manage moving tasks, services and expenses."],
+      ["Household Inventory Manager","Track items, warranties and purchase dates."],
+      ["Neighborhood Marketplace","Residents exchange/sell items and services."],
+      ["Smart Apartment Management","Complaints, notices, visitors, facilities and bookings."],
+    ]},
+    { emoji:"🌱", name:"Environment", items:[
+      ["Smart Waste Collection","Residents report full bins and collection teams manage them."],
+      ["Recycling Reward Platform","Users earn points for verified recycling."],
+      ["Carbon Footprint Tracker","Estimate personal carbon emissions."],
+      ["Tree Plantation Tracker","Track planted trees and survival."],
+      ["Water Usage Tracker","Monitor and analyze consumption."],
+      ["E-Waste Collection Platform","Connect people with authorized recyclers."],
+      ["Community Cleanup Platform","Organize and track cleanup activities."],
+      ["Food Waste Calculator","Measure household/business food waste."],
+    ]},
+    { emoji:"🛒", name:"Shopping & Food", items:[
+      ["Local Farmer → Customer Marketplace",""],
+      ["Home Food Business Marketplace",""],
+      ["Canteen Pre-Ordering System",""],
+      ["Restaurant Wait-Time Platform",""],
+      ["Grocery List + Price Optimizer",""],
+      ["Food Expiry Tracker",""],
+      ["Meal Planning Platform",""],
+      ["Local Product Discovery Platform",""],
+      ["Used Electronics Marketplace",""],
+      ["Rental Marketplace for Rarely Used Items",""],
+    ]},
+    { emoji:"🐕", name:"Animals & Pets", items:[
+      ["Pet Adoption Platform",""],
+      ["Lost Pet Recovery Network",""],
+      ["Pet Care Booking Platform",""],
+      ["Pet Vaccination/Medical Record Manager",""],
+      ["Stray Animal Rescue Coordination Platform",""],
+      ["Pet Sitter/Walker Marketplace",""],
+    ]},
+    { emoji:"💼", name:"Career & Professional", items:[
+      ["Internship Matching Platform",""],
+      ["Skill Gap Analyzer",""],
+      ["AI Resume Analyzer",""],
+      ["Freelancer Marketplace for Students",""],
+      ["Mentor–Mentee Matching Platform",""],
+      ["Portfolio Builder",""],
+      ["Mock Interview Platform",""],
+      ["Job Application Tracker",""],
+      ["Career Roadmap Generator",""],
+      ["Project Team Finder",""],
+    ]},
+    { emoji:"🤖", name:"AI-Focused", items:[
+      ["AI Study Assistant",""],
+      ["AI Resume Analyzer",""],
+      ["AI Meeting Summarizer",""],
+      ["AI Customer Support System",""],
+      ["AI Document Q&A",""],
+      ["AI Email Classifier",""],
+      ["AI Expense Categorizer",""],
+      ["AI Product Recommendation System",""],
+      ["AI-Powered Search for Local Businesses",""],
+      ["AI Interview Practice System",""],
+      ["AI Code Explanation Tool",""],
+      ["AI Document Form Extractor",""],
+    ]},
+    { emoji:"🔐", name:"Cybersecurity", items:[
+      ["Phishing Awareness & Simulation Platform",""],
+      ["Password Security Analyzer",""],
+      ["Security Incident Reporting Platform",""],
+      ["Website Security Checklist Scanner",""],
+      ["Cybersecurity Training Platform",""],
+      ["Secure File-Sharing System",""],
+      ["Login Anomaly Detection Dashboard",""],
+    ]},
+    { emoji:"🧑‍⚕️", name:"Healthcare — Software Side", note:"For a student project, these are best kept as administrative/information systems rather than systems that attempt medical diagnosis.", items:[
+      ["Clinic Queue Management",""],
+      ["Medicine Reminder Platform",""],
+      ["Medical Appointment Scheduler",""],
+      ["Health Record Organizer",""],
+      ["Blood Donor Coordination Platform",""],
+      ["Doctor Availability Platform",""],
+      ["Patient Follow-up Management",""],
+      ["Medical Camp Management Platform",""],
+    ]},
+    { emoji:"🎨", name:"Creative & Entertainment", items:[
+      ["Local Artist Discovery Platform",""],
+      ["Music Collaboration Platform",""],
+      ["Photography Portfolio Marketplace",""],
+      ["Event Photographer Booking Platform",""],
+      ["Short Film Collaboration Platform",""],
+      ["Creator–Brand Collaboration Platform",""],
+      ["Local Events Discovery Platform",""],
+      ["Board Game Platform",""],
+      ["Online Quiz Tournament Platform",""],
+      ["Digital Storytelling Platform",""],
+    ]},
+    { emoji:"🧠", name:"Unusual / Standout Ideas", items:[
+      ["QueueLess","Universal digital queue system for clinics, offices, salons, service centers, etc."],
+      ["FixNear","Location-based system that finds technicians for broken appliances/vehicles."],
+      ["ShareBox","People rent/lend rarely used objects instead of everyone buying them."],
+      ["FoodLoop","Connect restaurants, bakeries and supermarkets with organizations that can use surplus food."],
+      ["SkillSwap","Users exchange one skill for another."],
+      ["ReUse","Extend the life of electronics through resale, repair and recycling."],
+      ["LifeAdmin","One dashboard for warranties, bills, subscriptions, documents and maintenance reminders."],
+      ["LocalLens","Discover what's happening around your locality: events, services, offers, community activities and problems."],
+      ["ProjectMatch","Find collaborators based on skills, interests and project requirements."],
+      ["HelpChain","Community assistance platform where one person requests help and another fulfills it."],
+    ]},
+  ];
+ 
+  function slug(name){ return name.toLowerCase().replace(/[^a-z0-9]+/g,'-'); }
+ 
+  const sidebar = document.getElementById('sidebar');
+  const categoriesEl = document.getElementById('categories');
+  const totalCount = DATA.reduce((n,c)=>n+c.items.length,0);
+ 
+  DATA.forEach(cat => {
+    const id = slug(cat.name);
+    const a = document.createElement('a');
+    a.href = '#' + id;
+    a.innerHTML = `<span>${cat.emoji} ${cat.name}</span><span class="count">${cat.items.length}</span>`;
+    sidebar.appendChild(a);
+ 
+    const section = document.createElement('section');
+    section.className = 'category';
+    section.id = id;
+ 
+    const head = document.createElement('div');
+    head.className = 'category-head';
+    head.innerHTML = `<span class="emoji">${cat.emoji}</span><h2>${cat.name}</h2>`;
+    section.appendChild(head);
+ 
+    if (cat.note){
+      const note = document.createElement('p');
+      note.className = 'category-note';
+      note.textContent = cat.note;
+      section.appendChild(note);
+    }
+ 
+    const grid = document.createElement('div');
+    grid.className = 'idea-grid';
+    cat.items.forEach(([title, desc]) => {
+      const card = document.createElement('div');
+      card.className = 'idea';
+      card.dataset.search = (title + ' ' + desc).toLowerCase();
+      card.innerHTML = `<h3>${title}</h3>` + (desc ? `<p>${desc}</p>` : '');
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+    categoriesEl.appendChild(section);
+  });
+ 
+  const searchInput = document.getElementById('search');
+  const resultCount = document.getElementById('resultCount');
+  const emptyState = document.getElementById('emptyState');
+  resultCount.textContent = totalCount + ' ideas across ' + DATA.length + ' categories';
+ 
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+    document.querySelectorAll('.category').forEach(cat => {
+      let catVisible = 0;
+      cat.querySelectorAll('.idea').forEach(idea => {
+        const match = !q || idea.dataset.search.includes(q);
+        idea.classList.toggle('hidden', !match);
+        if (match) { catVisible++; visible++; }
+      });
+      cat.classList.toggle('hidden', catVisible === 0);
+    });
+    resultCount.textContent = q ? `${visible} of ${totalCount} ideas match "${searchInput.value.trim()}"` : `${totalCount} ideas across ${DATA.length} categories`;
+    emptyState.style.display = visible === 0 ? 'block' : 'none';
+  });
+</script>
+ 
 </body>
 </html>
+ 

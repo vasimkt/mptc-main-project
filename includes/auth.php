@@ -239,22 +239,26 @@ function attemptLogin(string $role, string $identifier, string $password): array
         ];
     }
 
-    $users = storeRead('users', ['admins' => [], 'students' => []]);
+    $roleMap = [
+        'admin' => ['bucket' => 'admins', 'field' => 'username'],
+        'student' => ['bucket' => 'students', 'field' => 'reg_no'],
+        'teacher' => ['bucket' => 'teachers', 'field' => 'staff_id'],
+        'parent' => ['bucket' => 'parents', 'field' => 'parent_id'],
+    ];
+
+    if (!isset($roleMap[$role])) {
+        return ['ok' => false, 'message' => 'Unsupported login role.'];
+    }
+
+    $users = storeRead('users', []);
+    $bucket = $roleMap[$role]['bucket'];
+    $idField = $roleMap[$role]['field'];
     $matched = null;
 
-    if ($role === 'admin') {
-        foreach ($users['admins'] ?? [] as $admin) {
-            if (strcasecmp($admin['username'], $cleanId) === 0) {
-                $matched = $admin;
-                break;
-            }
-        }
-    } elseif ($role === 'student') {
-        foreach ($users['students'] ?? [] as $stu) {
-            if (strcasecmp($stu['reg_no'], $cleanId) === 0) {
-                $matched = $stu;
-                break;
-            }
+    foreach ($users[$bucket] ?? [] as $row) {
+        if (isset($row[$idField]) && strcasecmp((string) $row[$idField], $cleanId) === 0) {
+            $matched = $row;
+            break;
         }
     }
 
@@ -294,7 +298,7 @@ function attemptLogin(string $role, string $identifier, string $password): array
     $_SESSION['auth_user'] = [
         'role' => $role,
         'id' => $matched['id'],
-        'identifier' => $role === 'admin' ? $matched['username'] : $matched['reg_no'],
+        'identifier' => $matched[$idField],
         'name' => $matched['name'],
     ];
     $_SESSION['ua_hash'] = hash('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'cli'));
@@ -303,6 +307,21 @@ function attemptLogin(string $role, string $identifier, string $password): array
 
     recordSecurityEvent('LOGIN_SUCCESS', $_SESSION['auth_user']['identifier'], "Successful {$role} sign-in.");
     return ['ok' => true, 'user' => $matched];
+}
+
+function parentHasStudentAccess(array $parentRecord, string $regNo): bool
+{
+    foreach ($parentRecord['linked_students'] ?? [] as $linked) {
+        if (strcasecmp((string) $linked, $regNo) === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function teacherHasDepartmentAccess(array $teacherRecord, string $dept): bool
+{
+    return strcasecmp((string) ($teacherRecord['department'] ?? ''), $dept) === 0;
 }
 
 function currentAuthUser(): ?array

@@ -35,6 +35,81 @@ function getDepartmentNames(): array
     ];
 }
 
+function defaultSeedTeachers(): array
+{
+    return [
+        [
+            'id' => 'tch-1',
+            'staff_id' => 'TCH_CE01',
+            'name' => 'Meera Nair',
+            'department' => 'CE',
+            'designation' => 'Lecturer in Computer Engineering',
+            'subjects' => ['4131', '4134', '4135'],
+            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
+            'active' => true,
+            'created_at' => date('c'),
+        ],
+        [
+            'id' => 'tch-2',
+            'staff_id' => 'TCH_BME01',
+            'name' => 'Rajesh Menon',
+            'department' => 'BME',
+            'designation' => 'Lecturer in Biomedical Engineering',
+            'subjects' => ['4141', '4143', '4145'],
+            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
+            'active' => true,
+            'created_at' => date('c'),
+        ],
+        [
+            'id' => 'tch-3',
+            'staff_id' => 'TCH_ELE01',
+            'name' => 'Deepa S',
+            'department' => 'ELE',
+            'designation' => 'Lecturer in Electronics Engineering',
+            'subjects' => ['2101', '2102', '2105'],
+            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
+            'active' => true,
+            'created_at' => date('c'),
+        ],
+    ];
+}
+
+function defaultSeedParents(): array
+{
+    return [
+        [
+            'id' => 'par-1',
+            'parent_id' => 'PAR_24CE001',
+            'name' => 'Suresh K',
+            'phone' => '9847001122',
+            'linked_students' => ['24CE001'],
+            'password_hash' => password_hash('Parent@2026', PASSWORD_DEFAULT),
+            'active' => true,
+            'created_at' => date('c'),
+        ],
+        [
+            'id' => 'par-2',
+            'parent_id' => 'PAR_24BME012',
+            'name' => 'Latha M',
+            'phone' => '9847003344',
+            'linked_students' => ['24BME012'],
+            'password_hash' => password_hash('Parent@2026', PASSWORD_DEFAULT),
+            'active' => true,
+            'created_at' => date('c'),
+        ],
+        [
+            'id' => 'par-3',
+            'parent_id' => 'PAR_24ELE007',
+            'name' => 'Prakash P',
+            'phone' => '9847005566',
+            'linked_students' => ['24ELE007'],
+            'password_hash' => password_hash('Parent@2026', PASSWORD_DEFAULT),
+            'active' => true,
+            'created_at' => date('c'),
+        ],
+    ];
+}
+
 /**
  * Ensure initial academic records, users, and surveys exist on first run.
  */
@@ -89,8 +164,23 @@ function ensureSeedData(): void
                     'created_at' => date('c'),
                 ],
             ],
+            'teachers' => defaultSeedTeachers(),
+            'parents' => defaultSeedParents(),
         ];
         storeWrite('users', $users);
+    } else {
+        $existingUsers = storeRead('users', []);
+        if (!isset($existingUsers['teachers']) || !isset($existingUsers['parents'])) {
+            storeUpdate('users', static function (array $u): array {
+                if (!isset($u['teachers'])) {
+                    $u['teachers'] = defaultSeedTeachers();
+                }
+                if (!isset($u['parents'])) {
+                    $u['parents'] = defaultSeedParents();
+                }
+                return $u;
+            });
+        }
     }
 
     if (!is_file(storePath('academics'))) {
@@ -269,6 +359,33 @@ function ensureSeedData(): void
                     'rating' => 5,
                     'comment' => 'Lab demonstrations are very helpful for understanding medical instrumentation.',
                     'submitted_at' => date('c', strtotime('-2 days')),
+                ],
+            ],
+        ]);
+    }
+
+    if (!is_file(storePath('communications'))) {
+        storeWrite('communications', [
+            'notes' => [
+                [
+                    'id' => 'note-1',
+                    'reg_no' => '24CE001',
+                    'sender_role' => 'teacher',
+                    'sender_id' => 'TCH_CE01',
+                    'sender_name' => 'Meera Nair (CE)',
+                    'category' => 'Academic Update',
+                    'message' => 'Aravind is performing consistently in Web Programming and DBMS practical sessions.',
+                    'created_at' => date('c', strtotime('-1 days')),
+                ],
+                [
+                    'id' => 'note-2',
+                    'reg_no' => '24ELE007',
+                    'sender_role' => 'teacher',
+                    'sender_id' => 'TCH_ELE01',
+                    'sender_name' => 'Deepa S (ELE)',
+                    'category' => 'Attendance Alert',
+                    'message' => 'Attendance is currently below 75% in Afternoon Period 7. Parents are advised to monitor regular afternoon lab attendance.',
+                    'created_at' => date('c', strtotime('-1 days')),
                 ],
             ],
         ]);

@@ -45,6 +45,17 @@
             "password_hash": "$2y$12$aUhCnZK.oUsyXLGPnsAa\/uaIWcHLJHAHThBw8VpqDwumktwG2m6iS",
             "active": true,
             "created_at": "2026-12-03T01:36:22+05:30"
+        },
+        {
+            "id": "stu-4cf0f97a",
+            "reg_no": "0001",
+            "name": "vasim",
+            "department": "BME",
+            "semester": "Semester 6",
+            "email": "0001@mptc.local",
+            "password_hash": "$2y$12$9640DINYj7dusZzjT3xmU.ikiDbD\/GtSaHhfEZ0s9dQOC.vDJpC\/u",
+            "active": true,
+            "created_at": "2026-12-03T18:48:27+05:30"
         }
     ],
     "teachers": [

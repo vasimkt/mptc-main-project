@@ -530,13 +530,13 @@
                 "7": "P"
             },
             "2026-12-03": {
-                "1": "P",
+                "1": "L",
                 "2": "P",
                 "3": "P",
                 "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
+                "5": "A",
+                "6": "A",
+                "7": "A"
             }
         },
         "24BME012": {
@@ -992,6 +992,14 @@
                 "session": "Published",
                 "previous_sem_grade": "A (85%)",
                 "status": "Passed"
+            },
+            {
+                "code": "1234",
+                "subject": "IOT",
+                "exam_date": "2027-03-23",
+                "session": "FN (09:30 AM)",
+                "previous_sem_grade": "Pending",
+                "status": "Scheduled"
             }
         ],
         "24BME012": [

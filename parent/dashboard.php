@@ -8,10 +8,10 @@ $auth = requireAuth('parent', '../login/parent-login.php');
 $cspNonce = base64_encode(random_bytes(16));
 sendSecurityHeaders($cspNonce);
 
-$users = storeRead('users', []);
+$users = storeRead('users', ['parents' => [], 'students' => []]);
 $parent = null;
 foreach ($users['parents'] ?? [] as $par) {
-    if ($par['parent_id'] === $auth['identifier']) {
+    if (strcasecmp((string) ($par['parent_id'] ?? ''), (string) $auth['identifier']) === 0) {
         $parent = $par;
         break;
     }
@@ -26,8 +26,9 @@ if (!$parent) {
 // Resolve strictly linked wards only (anti-IDOR)
 $linkedWards = [];
 foreach ($users['students'] ?? [] as $stu) {
-    if (parentHasStudentAccess($parent, $stu['reg_no'])) {
-        $linkedWards[$stu['reg_no']] = $stu;
+    $reg = (string) ($stu['reg_no'] ?? '');
+    if ($reg !== '' && parentHasStudentAccess($parent, $reg)) {
+        $linkedWards[$reg] = $stu;
     }
 }
 
@@ -71,7 +72,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     'reg_no' => $regNo,
                     'sender_role' => 'parent',
                     'sender_id' => $parent['parent_id'],
-                    'sender_name' => $parent['name'] . ' (Parent)',
+                    'sender_name' => (string) $parent['name'] . ' (Parent)',
                     'category' => $safeCat,
                     'message' => $message,
                     'created_at' => date('c'),
@@ -81,6 +82,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }, ['notes' => []]);
             recordSecurityEvent('PARENT_NOTE_SENT', $parent['parent_id'], "Sent {$safeCat} for {$regNo}.");
             $flashSuccess = "Your {$safeCat} has been sent to the department faculty.";
+            $activeWard = $linkedWards[$regNo];
         }
     }
 }
@@ -91,6 +93,9 @@ $periodSlots = getPeriodSlots();
 $depts = getDepartmentNames();
 $csrf = getCsrfToken();
 $monthParam = $_GET['month'] ?? date('Y-m');
+if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
+    $monthParam = date('Y-m');
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -113,7 +118,8 @@ $monthParam = $_GET['month'] ?? date('Y-m');
             </div>
         </a>
         <div class="portal-userbar">
-            <span class="user-chip">👪 <?= htmlspecialchars($parent['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($parent['parent_id'], ENT_QUOTES, 'UTF-8') ?>)</span>
+            <a href="../login/student-login.php" class="btn btn-secondary btn-sm">Student Login</a>
+            <span class="user-chip">👪 <?= htmlspecialchars((string) $parent['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $parent['parent_id'], ENT_QUOTES, 'UTF-8') ?>)</span>
             <form action="logout.php" method="POST" style="display:inline;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <button type="submit" class="btn btn-secondary btn-sm">Sign Out</button>
@@ -126,24 +132,54 @@ $monthParam = $_GET['month'] ?? date('Y-m');
             <div class="alert alert-warning">No student account is currently linked to your Parent ID. Please contact the college office.</div>
         </main>
     <?php else:
-        $wardReg = $activeWard['reg_no'];
-        $deptName = $depts[$activeWard['department']] ?? $activeWard['department'];
+        $wardReg = (string) $activeWard['reg_no'];
+        $wardDept = strtoupper((string) ($activeWard['department'] ?? 'CT'));
+        $deptName = $depts[$wardDept] ?? $wardDept;
         $analytics = buildStudentAttendanceAnalytics($activeWard, $academics);
         $nowCtx = buildStudentNowPeriods($activeWard, $analytics, $academics, $periodSlots);
         $attMarksInfo = $analytics['attendance_marks'];
         $wardNotes = array_values(array_filter(
             $commsData['notes'] ?? [],
-            static fn($n) => strcasecmp((string) $n['reg_no'], $wardReg) === 0
+            static fn($n) => strcasecmp((string) ($n['reg_no'] ?? ''), $wardReg) === 0
         ));
         $wardQuery = 'ward=' . urlencode($wardReg);
+
+        // Monthly attendance stats for selected month
+        $wMonthDays = $academics['attendance'][$wardReg] ?? [];
+        $wPresent = 0;
+        $wLate = 0;
+        $wAbsent = 0;
+        $wTotal = 0;
+        $wDays = 0;
+        foreach ($wMonthDays as $dKey => $pArr) {
+            if (is_string($dKey) && str_starts_with($dKey, $monthParam . '-') && is_array($pArr)) {
+                $wDays++;
+                for ($p = 1; $p <= 7; $p++) {
+                    $v = strtoupper((string) ($pArr[(string) $p] ?? $pArr[$p] ?? ''));
+                    if (!in_array($v, ['P', 'A', 'L'], true)) {
+                        continue;
+                    }
+                    $wTotal++;
+                    if ($v === 'P') {
+                        $wPresent++;
+                    } elseif ($v === 'L') {
+                        $wLate++;
+                    } else {
+                        $wAbsent++;
+                    }
+                }
+            }
+        }
+        $wAttended = $wPresent + $wLate;
+        $wPct = $wTotal > 0 ? round(($wAttended / $wTotal) * 100, 1) : 0.0;
     ?>
         <nav class="portal-tabs" aria-label="Parent portal sections">
             <div class="portal-tabs-inner">
                 <a class="tab-link" href="?tab=overview&amp;<?= $wardQuery ?>" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>🏠 Ward Overview</a>
                 <a class="tab-link" href="?tab=attendance&amp;<?= $wardQuery ?>" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>📊 Graphical &amp; 7-Period Attendance</a>
-                <a class="tab-link" href="?tab=calendar&amp;<?= $wardQuery ?>" <?= $tab === 'calendar' ? 'aria-current="page"' : '' ?>>📅 Attendance Calendar</a>
+                <a class="tab-link" href="?tab=calendar&amp;<?= $wardQuery ?>" <?= $tab === 'calendar' ? 'aria-current="page"' : '' ?>>📅 Monthly &amp; Calendar</a>
                 <a class="tab-link" href="?tab=internals&amp;<?= $wardQuery ?>" <?= $tab === 'internals' ? 'aria-current="page"' : '' ?>>📝 Internal Results &amp; Exams</a>
-                <a class="tab-link" href="?tab=notes&amp;<?= $wardQuery ?>" <?= $tab === 'notes' ? 'aria-current="page"' : '' ?>>💬 Leave &amp; Faculty Notes</a>
+                <a class="tab-link" href="?tab=notes&amp;<?= $wardQuery ?>" <?= $tab === 'notes' ? 'aria-current="page"' : '' ?>>💬 Leave &amp; Faculty Notes (<?= count($wardNotes) ?>)</a>
             </div>
         </nav>
 
@@ -155,8 +191,8 @@ $monthParam = $_GET['month'] ?? date('Y-m');
                         <label for="ward-select">Viewing Ward</label>
                         <select id="ward-select" name="ward">
                             <?php foreach ($linkedWards as $wReg => $wInfo): ?>
-                                <option value="<?= htmlspecialchars($wReg, ENT_QUOTES, 'UTF-8') ?>" <?= $wReg === $wardReg ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($wReg . ' — ' . $wInfo['name'], ENT_QUOTES, 'UTF-8') ?>
+                                <option value="<?= htmlspecialchars((string) $wReg, ENT_QUOTES, 'UTF-8') ?>" <?= $wReg === $wardReg ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string) $wReg . ' — ' . $wInfo['name'], ENT_QUOTES, 'UTF-8') ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -174,35 +210,36 @@ $monthParam = $_GET['month'] ?? date('Y-m');
                 <div class="alert alert-error" role="alert"><?= htmlspecialchars($flashError, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
 
-            <?php if ($analytics['overall_pct'] < 75.0): ?>
+            <?php if ((float) $analytics['overall_pct'] < 75.0): ?>
                 <div class="alert alert-warning" role="status">
-                    <strong>Attendance Shortage Alert:</strong> <?= htmlspecialchars($activeWard['name'], ENT_QUOTES, 'UTF-8') ?>'s overall attendance is
-                    <strong><?= number_format($analytics['overall_pct'], 1) ?>%</strong> (below the 75% exam eligibility requirement).
+                    <strong>Attendance Shortage Alert:</strong> <?= htmlspecialchars((string) $activeWard['name'], ENT_QUOTES, 'UTF-8') ?>'s overall attendance is
+                    <strong><?= number_format((float) $analytics['overall_pct'], 1) ?>%</strong> (below the 75% exam eligibility requirement).
                 </div>
             <?php endif; ?>
 
             <?php if ($tab === 'overview'): ?>
-                <h1 class="section-heading">Ward Progress: <?= htmlspecialchars($activeWard['name'], ENT_QUOTES, 'UTF-8') ?></h1>
+                <h1 class="section-heading">Ward Progress: <?= htmlspecialchars((string) $activeWard['name'], ENT_QUOTES, 'UTF-8') ?></h1>
                 <p class="section-sub">
                     Register No: <strong><?= htmlspecialchars($wardReg, ENT_QUOTES, 'UTF-8') ?></strong> •
-                    <?= htmlspecialchars($deptName, ENT_QUOTES, 'UTF-8') ?> • <?= htmlspecialchars($activeWard['semester'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= htmlspecialchars($deptName, ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($wardDept, ENT_QUOTES, 'UTF-8') ?>) •
+                    <?= htmlspecialchars((string) $activeWard['semester'], ENT_QUOTES, 'UTF-8') ?>
                 </p>
 
                 <div class="kpi-grid">
                     <div class="kpi-card">
                         <div class="kpi-label">Overall Attendance</div>
-                        <div class="kpi-val"><?= number_format($analytics['overall_pct'], 1) ?>%</div>
-                        <div class="kpi-note"><?= $analytics['present_count'] + $analytics['late_count'] ?> of <?= $analytics['total_classes'] ?> periods</div>
+                        <div class="kpi-val"><?= number_format((float) $analytics['overall_pct'], 1) ?>%</div>
+                        <div class="kpi-note"><?= (int) $analytics['present_count'] + (int) $analytics['late_count'] ?> of <?= (int) $analytics['total_classes'] ?> periods</div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-label">Attendance Mark (7-Period)</div>
-                        <div class="kpi-val"><?= $attMarksInfo['marks'] ?> / <?= $attMarksInfo['max'] ?></div>
-                        <div class="kpi-note"><?= htmlspecialchars($attMarksInfo['label'], ENT_QUOTES, 'UTF-8') ?></div>
+                        <div class="kpi-val"><?= htmlspecialchars((string) $attMarksInfo['marks'], ENT_QUOTES, 'UTF-8') ?> / <?= htmlspecialchars((string) $attMarksInfo['max'], ENT_QUOTES, 'UTF-8') ?></div>
+                        <div class="kpi-note"><?= htmlspecialchars((string) $attMarksInfo['label'], ENT_QUOTES, 'UTF-8') ?></div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-label">Absent Periods</div>
-                        <div class="kpi-val"><?= $analytics['absent_count'] ?></div>
-                        <div class="kpi-note">Across <?= $analytics['working_days'] ?> recorded days</div>
+                        <div class="kpi-val"><?= (int) $analytics['absent_count'] ?></div>
+                        <div class="kpi-note"><a href="?tab=calendar&amp;<?= $wardQuery ?>" style="color:var(--accent-dark); font-weight:600;">Monthly &amp; Calendar →</a></div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-label">Faculty / Leave Notes</div>
@@ -216,22 +253,45 @@ $monthParam = $_GET['month'] ?? date('Y-m');
 
             <?php elseif ($tab === 'attendance'): ?>
                 <h1 class="section-heading">Ward 7-Period Graphical Attendance</h1>
-                <p class="section-sub"><?= htmlspecialchars($activeWard['name'] . ' (' . $wardReg . ')', ENT_QUOTES, 'UTF-8') ?> — Subject &amp; Period 1–7 consistency.</p>
+                <p class="section-sub"><?= htmlspecialchars((string) $activeWard['name'] . ' (' . $wardReg . ')', ENT_QUOTES, 'UTF-8') ?> — Subject &amp; Period 1–7 consistency.</p>
                 <?php renderAttendanceGraphicalPanels($analytics, $periodSlots); ?>
 
             <?php elseif ($tab === 'calendar'): ?>
-                <h1 class="section-heading">Ward Attendance Calendar</h1>
-                <p class="section-sub">Click any highlighted working date to inspect all 7 periods (P1–P7).</p>
+                <h1 class="section-heading">Ward Monthly Summary &amp; Attendance Calendar</h1>
+                <p class="section-sub">Check monthly attendance and click any working date to inspect P1–P7.</p>
+
+                <section class="panel" style="margin-bottom:18px;">
+                    <h2 class="panel-title">Monthly Attendance Summary (<?= htmlspecialchars($monthParam, ENT_QUOTES, 'UTF-8') ?>)</h2>
+                    <form method="GET" action="" class="form-grid-inline" style="margin-bottom:14px;">
+                        <input type="hidden" name="tab" value="calendar">
+                        <input type="hidden" name="ward" value="<?= htmlspecialchars($wardReg, ENT_QUOTES, 'UTF-8') ?>">
+                        <div class="field" style="margin:0; max-width:220px;">
+                            <label for="par-month-pick">Select Month</label>
+                            <input type="month" id="par-month-pick" name="month" value="<?= htmlspecialchars($monthParam, ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn-secondary btn-sm">Update Month</button>
+                        </div>
+                    </form>
+                    <p style="font-size:14px; color:var(--ink);">
+                        <strong>Recorded Days:</strong> <?= $wDays ?> •
+                        <strong>Present:</strong> <?= $wPresent ?> •
+                        <strong>Late:</strong> <?= $wLate ?> •
+                        <strong>Absent:</strong> <?= $wAbsent ?> •
+                        <strong>Monthly Attendance:</strong> <span class="badge <?= $wPct >= 75.0 ? 'badge-p' : 'badge-a' ?>"><?= number_format($wPct, 1) ?>%</span>
+                    </p>
+                </section>
+
                 <?php renderAttendanceCalendarPanel($analytics, $periodSlots, $monthParam, $nowCtx['latestRecordedDate'], $cspNonce, $wardQuery); ?>
 
             <?php elseif ($tab === 'internals'): ?>
                 <h1 class="section-heading">Ward Internal Results &amp; Exams</h1>
-                <p class="section-sub"><?= htmlspecialchars($activeWard['name'] . ' (' . $wardReg . ')', ENT_QUOTES, 'UTF-8') ?> — Internal marks, eligibility, and exams.</p>
+                <p class="section-sub"><?= htmlspecialchars((string) $activeWard['name'] . ' (' . $wardReg . ')', ENT_QUOTES, 'UTF-8') ?> — Internal marks, eligibility, and exams.</p>
                 <?php renderInternalsAndExamsPanels($activeWard, $analytics, $academics); ?>
 
             <?php elseif ($tab === 'notes'): ?>
                 <h1 class="section-heading">Leave Request &amp; Faculty Communication</h1>
-                <p class="section-sub">Submit a leave or absence note for <?= htmlspecialchars($activeWard['name'], ENT_QUOTES, 'UTF-8') ?> and view faculty updates.</p>
+                <p class="section-sub">Submit a leave or absence note for <?= htmlspecialchars((string) $activeWard['name'], ENT_QUOTES, 'UTF-8') ?> and view faculty updates.</p>
 
                 <div class="grid-2">
                     <div class="panel">
@@ -268,12 +328,12 @@ $monthParam = $_GET['month'] ?? date('Y-m');
                                 <?php foreach ($wardNotes as $n): ?>
                                     <div style="padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--bg);">
                                         <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
-                                            <strong><?= htmlspecialchars($n['sender_name'], ENT_QUOTES, 'UTF-8') ?></strong>
-                                            <span class="badge <?= $n['sender_role'] === 'parent' ? 'badge-l' : 'badge-info' ?>">
-                                                <?= htmlspecialchars($n['category'], ENT_QUOTES, 'UTF-8') ?>
+                                            <strong><?= htmlspecialchars((string) ($n['sender_name'] ?? 'User'), ENT_QUOTES, 'UTF-8') ?></strong>
+                                            <span class="badge <?= ($n['sender_role'] ?? '') === 'parent' ? 'badge-l' : 'badge-info' ?>">
+                                                <?= htmlspecialchars((string) ($n['category'] ?? 'Note'), ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                         </div>
-                                        <p style="font-size:13.5px;"><?= htmlspecialchars($n['message'], ENT_QUOTES, 'UTF-8') ?></p>
+                                        <p style="font-size:13.5px;"><?= htmlspecialchars((string) ($n['message'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
                                     </div>
                                 <?php endforeach; ?>
                             </div>

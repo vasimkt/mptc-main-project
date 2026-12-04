@@ -14,95 +14,46 @@
     ],
     "students": [
         {
-            "id": "stu-1",
-            "reg_no": "24CE001",
-            "name": "Aravind K",
-            "department": "CE",
-            "semester": "Semester 4",
-            "email": "aravind.24ce001@mptc.local",
-            "password_hash": "$2y$12$XINK5U6tnZQ7qJwyrR8xcu3UUwMCgc0ktgCFUz16ex4ikLV2iM8Jq",
-            "active": true,
-            "created_at": "2026-12-03T01:36:22+05:30"
-        },
-        {
-            "id": "stu-2",
-            "reg_no": "24BME012",
-            "name": "Sneha M",
-            "department": "BME",
-            "semester": "Semester 4",
-            "email": "sneha.24bme012@mptc.local",
-            "password_hash": "$2y$12$7CrRO5mUOhkus9oMMcHl2ewv1HPUxJCs3djgVGRARGV3MS0bPbKdW",
-            "active": true,
-            "created_at": "2026-12-03T01:36:22+05:30"
-        },
-        {
-            "id": "stu-3",
-            "reg_no": "24ELE007",
-            "name": "Rahul P",
-            "department": "ELE",
-            "semester": "Semester 2",
-            "email": "rahul.24ele007@mptc.local",
-            "password_hash": "$2y$12$aUhCnZK.oUsyXLGPnsAa\/uaIWcHLJHAHThBw8VpqDwumktwG2m6iS",
-            "active": true,
-            "created_at": "2026-12-03T01:36:22+05:30"
-        },
-        {
-            "id": "stu-4cf0f97a",
-            "reg_no": "0001",
-            "name": "vasim",
-            "department": "BME",
+            "id": "stu-c2746410",
+            "reg_no": "0002",
+            "name": "AFFAN",
+            "department": "CT",
             "semester": "Semester 6",
-            "email": "0001@mptc.local",
-            "password_hash": "$2y$12$9640DINYj7dusZzjT3xmU.ikiDbD\/GtSaHhfEZ0s9dQOC.vDJpC\/u",
+            "photo_path": "..\/uploads\/students\/students_20261204220450_d1ffa6cf.jpg",
+            "email": "0002@mptc.local",
+            "password_hash": "$2y$12$.obMrbFAz3nL6cKkAj0j8OwVH5HlhBPWIzb\/0qE\/CQ369fP9eFgQi",
             "active": true,
-            "created_at": "2026-12-03T18:48:27+05:30"
+            "created_at": "2026-12-04T22:04:51+05:30"
+        },
+        {
+            "id": "stu-05d456f1",
+            "reg_no": "0001",
+            "name": "MUHAMMED MEHAR KP",
+            "department": "BM",
+            "semester": "Semester 3",
+            "photo_path": "..\/uploads\/students\/students_20261204222508_423c6cef.jpg",
+            "email": "0001@mptc.local",
+            "password_hash": "$2y$12$hbc6cXtLksC.lN4phiRBtuthZ7AoeqUIvcmaj.S1lWJnCyb9IhCTW",
+            "active": true,
+            "created_at": "2026-12-04T22:25:08+05:30"
         }
     ],
     "teachers": [
         {
-            "id": "tch-1",
-            "staff_id": "TCH_CE01",
-            "name": "Meera Nair",
-            "department": "CE",
-            "designation": "Lecturer in Computer Engineering",
-            "subjects": [
-                "4131",
-                "4134",
-                "4135"
-            ],
-            "password_hash": "$2y$12$WoPdFQMSw5gllndGuygGweL6BDCj.C34VPgr1KdLkTGMEnaCpiZl6",
+            "id": "tch-1505bfa4",
+            "staff_id": "0001",
+            "full_name": "HARMIYA",
+            "name": "HARMIYA",
+            "department": "CT",
+            "role": "Class Teacher",
+            "designation": "Class Teacher",
+            "assigned_class": "Semester 6",
+            "subjects": [],
+            "password_hash": "$2y$12$ksbIwSoJ6\/ymHrcIE7RGuusC3HH6V0IIlFMoSQDkF1TJZBo3MibU6",
+            "mobile": "1234567890",
+            "photo_path": "..\/uploads\/teachers\/teachers_20261204224959_5c550660.jpg",
             "active": true,
-            "created_at": "2026-12-03T01:46:43+05:30"
-        },
-        {
-            "id": "tch-2",
-            "staff_id": "TCH_BME01",
-            "name": "Rajesh Menon",
-            "department": "BME",
-            "designation": "Lecturer in Biomedical Engineering",
-            "subjects": [
-                "4141",
-                "4143",
-                "4145"
-            ],
-            "password_hash": "$2y$12$hsji5q1p6S50nPkmMm\/..ume7.RIaGQw5EPCBk6aSmCDQP5wj773K",
-            "active": true,
-            "created_at": "2026-12-03T01:46:43+05:30"
-        },
-        {
-            "id": "tch-3",
-            "staff_id": "TCH_ELE01",
-            "name": "Deepa S",
-            "department": "ELE",
-            "designation": "Lecturer in Electronics Engineering",
-            "subjects": [
-                "2101",
-                "2102",
-                "2105"
-            ],
-            "password_hash": "$2y$12$WkUpwEDc3WJ\/oyQHmXde4O94FpQddqCakNSM91slA\/2ijI2T7MXG2",
-            "active": true,
-            "created_at": "2026-12-03T01:46:43+05:30"
+            "created_at": "2026-12-04T22:49:59+05:30"
         }
     ],
     "parents": [

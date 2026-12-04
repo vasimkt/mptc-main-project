@@ -26,6 +26,13 @@
                 "code": "4135",
                 "name": "DBMS & Web Lab",
                 "faculty": "Lab Staff — CE"
+            },
+            {
+                "code": "0001",
+                "name": "iot",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 3
             }
         ],
         "BME": [
@@ -134,6 +141,1549 @@
                 "code": "4165",
                 "name": "Electrical Machines Lab",
                 "faculty": "Lab Staff — EEE"
+            }
+        ],
+        "CT": [
+            {
+                "code": "1001",
+                "name": "Communication Skills in English",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "1002",
+                "name": "Mathematics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 5
+            },
+            {
+                "code": "1003",
+                "name": "Applied Physics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1004",
+                "name": "Applied Chemistry",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1005",
+                "name": "Engineering Graphics",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1.5
+            },
+            {
+                "code": "2006",
+                "name": "Applied Physics Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1007",
+                "name": "Applied Chemistry Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1008",
+                "name": "Introduction to IT Systems Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 2
+            },
+            {
+                "code": "2009",
+                "name": "Engineering Workshop Practice",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "1009",
+                "name": "Sports and Yoga",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1
+            },
+            {
+                "code": "2002",
+                "name": "Mathematics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2003",
+                "name": "Applied Physics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2001",
+                "name": "Environmental Science",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "2008",
+                "name": "Communication Skills in English Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2031",
+                "name": "Fundamentals of Electrical & Electronics Engineering",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2131",
+                "name": "Problem Solving and Programming",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2039",
+                "name": "Fundamentals of Electrical & Electronics Engineering Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2139",
+                "name": "Problem Solving and Programming Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3131",
+                "name": "Computer Organization & Architecture",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3132",
+                "name": "Data Structures",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3133",
+                "name": "Database Management Systems",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3137",
+                "name": "Data Structures Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3138",
+                "name": "Database Management Systems Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4131",
+                "name": "Object Oriented Programming",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4132",
+                "name": "Operating Systems",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4133",
+                "name": "Computer Networks",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4001",
+                "name": "Community Skills in Indian Knowledge System",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "4136",
+                "name": "Object Oriented Programming Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4137",
+                "name": "Operating Systems & Linux Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4138",
+                "name": "Computer Networks Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4009",
+                "name": "Minor Project",
+                "semester": 4,
+                "type": "Project",
+                "credits": 2
+            },
+            {
+                "code": "5001",
+                "name": "Industrial Management and Safety",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "5131",
+                "name": "Web Programming",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5132",
+                "name": "Software Engineering",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5137",
+                "name": "Web Programming Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5138",
+                "name": "Full Stack \/ Application Development Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5008",
+                "name": "Seminar",
+                "semester": 5,
+                "type": "Seminar",
+                "credits": 1.5
+            },
+            {
+                "code": "6001",
+                "name": "Entrepreneurship and Startup",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6002",
+                "name": "Indian Constitution",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "6131C",
+                "name": "Software Testing",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6132A",
+                "name": "Introduction to IoT",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6139C",
+                "name": "Software Testing Lab",
+                "semester": 6,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "6009",
+                "name": "Major Project",
+                "semester": 6,
+                "type": "Project",
+                "credits": 4
+            }
+        ],
+        "EL": [
+            {
+                "code": "1001",
+                "name": "Communication Skills in English",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "1002",
+                "name": "Mathematics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 5
+            },
+            {
+                "code": "1003",
+                "name": "Applied Physics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1004",
+                "name": "Applied Chemistry",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1005",
+                "name": "Engineering Graphics",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1.5
+            },
+            {
+                "code": "2006",
+                "name": "Applied Physics Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1007",
+                "name": "Applied Chemistry Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1008",
+                "name": "Introduction to IT Systems Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 2
+            },
+            {
+                "code": "2009",
+                "name": "Engineering Workshop Practice",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "1009",
+                "name": "Sports and Yoga",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1
+            },
+            {
+                "code": "2002",
+                "name": "Mathematics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2003",
+                "name": "Applied Physics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2001",
+                "name": "Environmental Science",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "2008",
+                "name": "Communication Skills in English Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2041",
+                "name": "Circuit Theory & Network Analysis",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2042",
+                "name": "Electronic Devices & Circuits",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2047",
+                "name": "Electronic Devices & Circuits Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2048",
+                "name": "Basic Electronics Workshop",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3041",
+                "name": "Digital Electronics",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3042",
+                "name": "Analog Circuits",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3043",
+                "name": "Signals & Systems",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "3047",
+                "name": "Digital Electronics Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3048",
+                "name": "Analog Circuits Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4041",
+                "name": "Microcontroller and Applications",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4042",
+                "name": "Electronic Measurements and Instrumentation",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4043",
+                "name": "Linear Integrated Circuits",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4001",
+                "name": "Community Skills in Indian Knowledge System",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "4046",
+                "name": "Microcontroller and Applications Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4047",
+                "name": "Linear Integrated Circuits Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4048",
+                "name": "PCB and Prototyping Workshop",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4049",
+                "name": "Python Programming Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4009",
+                "name": "Minor Project",
+                "semester": 4,
+                "type": "Project",
+                "credits": 2
+            },
+            {
+                "code": "5001",
+                "name": "Industrial Management and Safety",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "5041",
+                "name": "Embedded System",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5042",
+                "name": "Industrial Automation",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5043A",
+                "name": "Optical Communication and Networking",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5047",
+                "name": "Embedded System Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5048",
+                "name": "Industrial Automation Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5049B",
+                "name": "Digital Communication Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5008",
+                "name": "Seminar",
+                "semester": 5,
+                "type": "Seminar",
+                "credits": 1.5
+            },
+            {
+                "code": "6001",
+                "name": "Entrepreneurship and Startup",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6002",
+                "name": "Indian Constitution",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "6041A",
+                "name": "Medical Electronics",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6042A",
+                "name": "Concepts of IoT",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6047",
+                "name": "Simulation Lab with Numerical Software",
+                "semester": 6,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "6048",
+                "name": "Computer Hardware and Data Communication Lab",
+                "semester": 6,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "6009",
+                "name": "Major Project",
+                "semester": 6,
+                "type": "Project",
+                "credits": 4
+            }
+        ],
+        "BM": [
+            {
+                "code": "1001",
+                "name": "Communication Skills in English",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "1002",
+                "name": "Mathematics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 5
+            },
+            {
+                "code": "1003",
+                "name": "Applied Physics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1004",
+                "name": "Applied Chemistry",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1005",
+                "name": "Engineering Graphics",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1.5
+            },
+            {
+                "code": "2006",
+                "name": "Applied Physics Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1007",
+                "name": "Applied Chemistry Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1008",
+                "name": "Introduction to IT Systems Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 2
+            },
+            {
+                "code": "2009",
+                "name": "Engineering Workshop Practice",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "1009",
+                "name": "Sports and Yoga",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1
+            },
+            {
+                "code": "2002",
+                "name": "Mathematics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2003",
+                "name": "Applied Physics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2001",
+                "name": "Environmental Science",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "2008",
+                "name": "Communication Skills in English Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2061",
+                "name": "Human Anatomy & Physiology",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2062",
+                "name": "Basic Electronics & Circuitry",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2067",
+                "name": "Human Anatomy & Physiology Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2068",
+                "name": "Basic Biomedical Workshop",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3061",
+                "name": "Biomedical Sensors & Transducers",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3062",
+                "name": "Digital & Linear Integrated Circuits",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3063",
+                "name": "Biochemistry & Clinical Pathology",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "3067",
+                "name": "Biomedical Sensors & Transducers Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3068",
+                "name": "Integrated Circuits Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4061",
+                "name": "Biomedical Instrumentation I",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4062",
+                "name": "Microcontrollers in Medical Devices",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4063",
+                "name": "Biosignal Processing",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "4001",
+                "name": "Community Skills in Indian Knowledge System",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "4067",
+                "name": "Biomedical Instrumentation Lab I",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4068",
+                "name": "Medical Microcontroller Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4009",
+                "name": "Minor Project",
+                "semester": 4,
+                "type": "Project",
+                "credits": 2
+            },
+            {
+                "code": "5001",
+                "name": "Industrial Management and Safety",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "5061",
+                "name": "Biomedical Instrumentation II & Imaging",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5062",
+                "name": "Hospital Management & Medical Standards",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5067",
+                "name": "Biomedical Instrumentation & Imaging Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5068",
+                "name": "Hospital Training & Equipment Maintenance Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5008",
+                "name": "Seminar",
+                "semester": 5,
+                "type": "Seminar",
+                "credits": 1.5
+            },
+            {
+                "code": "6001",
+                "name": "Entrepreneurship and Startup",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6002",
+                "name": "Indian Constitution",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "6061A",
+                "name": "Telemedicine & Wearable Health Systems",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6067",
+                "name": "Bio-Simulation & Signal Lab",
+                "semester": 6,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "6009",
+                "name": "Major Project",
+                "semester": 6,
+                "type": "Project",
+                "credits": 4
+            }
+        ],
+        "EE": [
+            {
+                "code": "1001",
+                "name": "Communication Skills in English",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "1002",
+                "name": "Mathematics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 5
+            },
+            {
+                "code": "1003",
+                "name": "Applied Physics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1004",
+                "name": "Applied Chemistry",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1005",
+                "name": "Engineering Graphics",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1.5
+            },
+            {
+                "code": "2006",
+                "name": "Applied Physics Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1007",
+                "name": "Applied Chemistry Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1008",
+                "name": "Introduction to IT Systems Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 2
+            },
+            {
+                "code": "2009",
+                "name": "Engineering Workshop Practice",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "1009",
+                "name": "Sports and Yoga",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1
+            },
+            {
+                "code": "2002",
+                "name": "Mathematics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2003",
+                "name": "Applied Physics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2001",
+                "name": "Environmental Science",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "2008",
+                "name": "Communication Skills in English Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2031",
+                "name": "Fundamentals of Electrical & Electronics Engineering",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2051",
+                "name": "Electrical Circuit Theory",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2057",
+                "name": "Electrical Circuits & Measurements Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2058",
+                "name": "Electrical Workshop Practice",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3051",
+                "name": "DC Machines & Transformers",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3052",
+                "name": "Electrical Measurements & Measuring Instruments",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3053",
+                "name": "Analog & Digital Electronics",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "3057",
+                "name": "DC Machines & Transformers Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3058",
+                "name": "Electronics & Digital Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4051",
+                "name": "AC Machines",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4052",
+                "name": "Power Generation, Transmission & Distribution",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4053",
+                "name": "Microcontrollers & Industrial Automation",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "4001",
+                "name": "Community Skills in Indian Knowledge System",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "4057",
+                "name": "AC Machines Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4058",
+                "name": "Microcontroller & PLC Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4009",
+                "name": "Minor Project",
+                "semester": 4,
+                "type": "Project",
+                "credits": 2
+            },
+            {
+                "code": "5001",
+                "name": "Industrial Management and Safety",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "5051",
+                "name": "Switchgear and Protection",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5052",
+                "name": "Power Electronics & Drives",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5057",
+                "name": "Power Electronics Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5058",
+                "name": "Protection & Relay Testing Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5008",
+                "name": "Seminar",
+                "semester": 5,
+                "type": "Seminar",
+                "credits": 1.5
+            },
+            {
+                "code": "6001",
+                "name": "Entrepreneurship and Startup",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6002",
+                "name": "Indian Constitution",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "6051A",
+                "name": "Electric and Hybrid Vehicles",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6057",
+                "name": "Electrical CAD & Simulation Lab",
+                "semester": 6,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "6009",
+                "name": "Major Project",
+                "semester": 6,
+                "type": "Project",
+                "credits": 4
+            }
+        ],
+        "CG": [
+            {
+                "code": "1001",
+                "name": "Communication Skills in English",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "1002",
+                "name": "Mathematics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 5
+            },
+            {
+                "code": "1003",
+                "name": "Applied Physics I",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1004",
+                "name": "Applied Chemistry",
+                "semester": 1,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "1005",
+                "name": "Engineering Graphics",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1.5
+            },
+            {
+                "code": "2006",
+                "name": "Applied Physics Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1007",
+                "name": "Applied Chemistry Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1
+            },
+            {
+                "code": "1008",
+                "name": "Introduction to IT Systems Lab",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 2
+            },
+            {
+                "code": "2009",
+                "name": "Engineering Workshop Practice",
+                "semester": 1,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "1009",
+                "name": "Sports and Yoga",
+                "semester": 1,
+                "type": "Practical",
+                "credits": 1
+            },
+            {
+                "code": "2002",
+                "name": "Mathematics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "2003",
+                "name": "Applied Physics II",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2001",
+                "name": "Environmental Science",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "2008",
+                "name": "Communication Skills in English Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2031",
+                "name": "Fundamentals of Electrical & Electronics Engineering",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2131",
+                "name": "Problem Solving and Programming",
+                "semester": 2,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "2039",
+                "name": "Fundamentals of Electrical & Electronics Engineering Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "2139",
+                "name": "Problem Solving and Programming Lab",
+                "semester": 2,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3131",
+                "name": "Computer Organization & Architecture",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3132",
+                "name": "Data Structures",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3133",
+                "name": "Database Management Systems",
+                "semester": 3,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "3137",
+                "name": "Data Structures Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "3138",
+                "name": "Database Management Systems Lab",
+                "semester": 3,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4131",
+                "name": "Object Oriented Programming",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4132",
+                "name": "Operating Systems",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4133",
+                "name": "Computer Networks",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "4001",
+                "name": "Community Skills in Indian Knowledge System",
+                "semester": 4,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "4136",
+                "name": "Object Oriented Programming Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4137",
+                "name": "Operating Systems & Linux Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4138",
+                "name": "Computer Networks Lab",
+                "semester": 4,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "4009",
+                "name": "Minor Project",
+                "semester": 4,
+                "type": "Project",
+                "credits": 2
+            },
+            {
+                "code": "5001",
+                "name": "Industrial Management and Safety",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 3
+            },
+            {
+                "code": "5131",
+                "name": "Web Programming",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5132",
+                "name": "Software Engineering",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5137",
+                "name": "Web Programming Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5138",
+                "name": "Full Stack \/ Application Development Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "5008",
+                "name": "Seminar",
+                "semester": 5,
+                "type": "Seminar",
+                "credits": 1.5
+            },
+            {
+                "code": "6001",
+                "name": "Entrepreneurship and Startup",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6002",
+                "name": "Indian Constitution",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 2
+            },
+            {
+                "code": "6131C",
+                "name": "Software Testing",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6132A",
+                "name": "Introduction to IoT",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6139C",
+                "name": "Software Testing Lab",
+                "semester": 6,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "6009",
+                "name": "Major Project",
+                "semester": 6,
+                "type": "Project",
+                "credits": 4
+            },
+            {
+                "code": "5141",
+                "name": "Cloud & System Administration",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "5147",
+                "name": "System & Network Administration Lab",
+                "semester": 5,
+                "type": "Lab",
+                "credits": 1.5
+            },
+            {
+                "code": "6141A",
+                "name": "Cybersecurity & Ethical Hacking Fundamentals",
+                "semester": 6,
+                "type": "Theory",
+                "credits": 4
+            },
+            {
+                "code": "6147",
+                "name": "Cloud & Security Lab",
+                "semester": 6,
+                "type": "Lab",
+                "credits": 1.5
             }
         ]
     },
@@ -375,684 +1925,18 @@
         }
     },
     "attendance": {
-        "24CE001": {
-            "2026-11-10": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-11": {
-                "1": "P",
-                "2": "L",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-12": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-13": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-16": {
-                "1": "P",
-                "2": "A",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-17": {
+        "0002": {
+            "2026-12-04": {
                 "1": "P",
                 "2": "P",
                 "3": "P",
                 "4": "P",
                 "5": "A",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-18": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-19": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-20": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "L",
-                "7": "P"
-            },
-            "2026-11-23": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-24": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-25": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-26": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "L",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-27": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "A",
-                "5": "P",
-                "6": "A",
-                "7": "P"
-            },
-            "2026-11-30": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-12-01": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-12-02": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "A",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-12-03": {
-                "1": "L",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "A",
                 "6": "A",
                 "7": "A"
-            }
-        },
-        "24BME012": {
-            "2026-11-10": {
-                "1": "P",
-                "2": "P",
-                "3": "L",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "A"
-            },
-            "2026-11-11": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-12": {
-                "1": "P",
-                "2": "L",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-13": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-16": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "A",
-                "7": "P"
-            },
-            "2026-11-17": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "L"
-            },
-            "2026-11-18": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-19": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "L",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-20": {
-                "1": "P",
-                "2": "L",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-23": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-24": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "A",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-25": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-26": {
-                "1": "P",
-                "2": "P",
-                "3": "L",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-27": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-30": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-12-01": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-12-02": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "L",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-12-03": {
-                "1": "P",
-                "2": "L",
-                "3": "P",
-                "4": "A",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            }
-        },
-        "24ELE007": {
-            "2026-11-10": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "L",
-                "5": "P",
-                "6": "P",
-                "7": "A"
-            },
-            "2026-11-11": {
-                "1": "L",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "A",
-                "7": "P"
-            },
-            "2026-11-12": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "A",
-                "6": "P",
-                "7": "A"
-            },
-            "2026-11-13": {
-                "1": "A",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "A"
-            },
-            "2026-11-16": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "A",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-17": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "A",
-                "7": "P"
-            },
-            "2026-11-18": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "L",
-                "5": "P",
-                "6": "L",
-                "7": "A"
-            },
-            "2026-11-19": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "A",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-20": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "A"
-            },
-            "2026-11-23": {
-                "1": "L",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "A"
-            },
-            "2026-11-24": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-25": {
-                "1": "A",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "A",
-                "6": "P",
-                "7": "P"
-            },
-            "2026-11-26": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "L",
-                "5": "P",
-                "6": "A",
-                "7": "A"
-            },
-            "2026-11-27": {
-                "1": "A",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "A",
-                "7": "P"
-            },
-            "2026-11-30": {
-                "1": "L",
-                "2": "A",
-                "3": "L",
-                "4": "A",
-                "5": "P",
-                "6": "P",
-                "7": "A"
-            },
-            "2026-12-01": {
-                "1": "P",
-                "2": "P",
-                "3": "A",
-                "4": "L",
-                "5": "P",
-                "6": "L",
-                "7": "A"
-            },
-            "2026-12-02": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "A",
-                "7": "A"
-            },
-            "2026-12-03": {
-                "1": "A",
-                "2": "A",
-                "3": "P",
-                "4": "P",
-                "5": "P",
-                "6": "P",
-                "7": "P"
             }
         }
     },
-    "internals": {
-        "24CE001": {
-            "4131": {
-                "series1": 18,
-                "series2": 17,
-                "assignment": 9
-            },
-            "4132": {
-                "series1": 16,
-                "series2": 18,
-                "assignment": 9
-            },
-            "4133": {
-                "series1": 15,
-                "series2": 16,
-                "assignment": 8
-            },
-            "4134": {
-                "series1": 19,
-                "series2": 19,
-                "assignment": 10
-            },
-            "4135": {
-                "series1": 18,
-                "series2": 19,
-                "assignment": 10
-            }
-        },
-        "24BME012": {
-            "4141": {
-                "series1": 17,
-                "series2": 18,
-                "assignment": 9
-            },
-            "4142": {
-                "series1": 18,
-                "series2": 17,
-                "assignment": 9
-            },
-            "4143": {
-                "series1": 16,
-                "series2": 15,
-                "assignment": 8
-            },
-            "4144": {
-                "series1": 17,
-                "series2": 18,
-                "assignment": 9
-            },
-            "4145": {
-                "series1": 19,
-                "series2": 18,
-                "assignment": 10
-            }
-        },
-        "24ELE007": {
-            "2101": {
-                "series1": 13,
-                "series2": 14,
-                "assignment": 7
-            },
-            "2102": {
-                "series1": 15,
-                "series2": 14,
-                "assignment": 8
-            },
-            "2103": {
-                "series1": 12,
-                "series2": 13,
-                "assignment": 7
-            },
-            "2104": {
-                "series1": 14,
-                "series2": 15,
-                "assignment": 8
-            },
-            "2105": {
-                "series1": 16,
-                "series2": 17,
-                "assignment": 9
-            }
-        }
-    },
-    "exams": {
-        "24CE001": [
-            {
-                "code": "4131",
-                "subject": "Database Management Systems",
-                "exam_date": "2026-12-08",
-                "session": "FN (09:30 AM)",
-                "previous_sem_grade": "A (84%)",
-                "status": "Scheduled"
-            },
-            {
-                "code": "4132",
-                "subject": "Operating Systems",
-                "exam_date": "2026-12-11",
-                "session": "FN (09:30 AM)",
-                "previous_sem_grade": "B+ (78%)",
-                "status": "Scheduled"
-            },
-            {
-                "code": "4133",
-                "subject": "Computer Networks",
-                "exam_date": "2026-12-14",
-                "session": "FN (09:30 AM)",
-                "previous_sem_grade": "B+ (76%)",
-                "status": "Scheduled"
-            },
-            {
-                "code": "3131",
-                "subject": "Data Structures (Prev. Sem)",
-                "exam_date": "Completed",
-                "session": "Published",
-                "previous_sem_grade": "A+ (91%)",
-                "status": "Passed"
-            },
-            {
-                "code": "3132",
-                "subject": "Digital Computer Principles (Prev. Sem)",
-                "exam_date": "Completed",
-                "session": "Published",
-                "previous_sem_grade": "A (85%)",
-                "status": "Passed"
-            },
-            {
-                "code": "1234",
-                "subject": "IOT",
-                "exam_date": "2027-03-23",
-                "session": "FN (09:30 AM)",
-                "previous_sem_grade": "Pending",
-                "status": "Scheduled"
-            }
-        ],
-        "24BME012": [
-            {
-                "code": "4141",
-                "subject": "Medical Instrumentation",
-                "exam_date": "2026-12-08",
-                "session": "FN (09:30 AM)",
-                "previous_sem_grade": "A (86%)",
-                "status": "Scheduled"
-            },
-            {
-                "code": "4142",
-                "subject": "Anatomy & Physiology for Engineers",
-                "exam_date": "2026-12-11",
-                "session": "FN (09:30 AM)",
-                "previous_sem_grade": "A (82%)",
-                "status": "Scheduled"
-            },
-            {
-                "code": "3141",
-                "subject": "Biomedical Circuits (Prev. Sem)",
-                "exam_date": "Completed",
-                "session": "Published",
-                "previous_sem_grade": "A+ (90%)",
-                "status": "Passed"
-            }
-        ],
-        "24ELE007": [
-            {
-                "code": "2101",
-                "subject": "Analog Electronics",
-                "exam_date": "2026-12-08",
-                "session": "AN (01:30 PM)",
-                "previous_sem_grade": "B (69%)",
-                "status": "Scheduled"
-            },
-            {
-                "code": "2102",
-                "subject": "Digital Electronics",
-                "exam_date": "2026-12-11",
-                "session": "AN (01:30 PM)",
-                "previous_sem_grade": "B+ (74%)",
-                "status": "Scheduled"
-            },
-            {
-                "code": "1101",
-                "subject": "Basic Electrical & Electronics (Prev. Sem)",
-                "exam_date": "Completed",
-                "session": "Published",
-                "previous_sem_grade": "B+ (75%)",
-                "status": "Passed"
-            }
-        ]
-    }
+    "internals": [],
+    "exams": []
 }

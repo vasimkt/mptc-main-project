@@ -1,6 +1,7 @@
+
 <?php
-$pageTitle = 'Principal';
-$pageDesc = 'Principal\'s Office and message at Model Polytechnic College, Vadakara.';
+$pageTitle = "Principal's Desk";
+$pageDesc = "Meet the Principal of Model Polytechnic College, Vadakara, and read the message from the Principal.";
 $basePath = '../';
 $currentNav = 'administration';
 $currentSubNav = 'principal';
@@ -10,6 +11,7 @@ require __DIR__ . '/../includes/header.php';
 
 <header class="page-hero">
     <div class="hero-inner">
+
         <ol class="breadcrumb" aria-label="Breadcrumb">
             <li><a href="../index.html">Home</a></li>
             <li aria-hidden="true">/</li>
@@ -17,81 +19,233 @@ require __DIR__ . '/../includes/header.php';
             <li aria-hidden="true">/</li>
             <li aria-current="page">Principal</li>
         </ol>
-        <p class="eyebrow">Administration · Leadership</p>
-        <h1>Office of the Principal</h1>
-        <p>Academic leadership, institutional governance, and student development at Model Polytechnic College, Vadakara.</p>
+
+        <p class="eyebrow">Administration · Institutional Leadership</p>
+
+        <h1>Principal's Desk</h1>
+
+        <p>
+            Leadership, vision and a commitment to quality
+            technical education.
+        </p>
+
     </div>
 </header>
 
 <?php require __DIR__ . '/../includes/admin-subnav.php'; ?>
 
 <main class="content" id="main-content">
-    <section class="section-block principal-layout" aria-label="Principal profile and message">
-        <aside class="profile-card">
-            <div class="avatar-placeholder" aria-hidden="true">👤</div>
-            <h2 style="font-size:20px; color:var(--ink);">The Principal</h2>
-            <span class="profile-role">Head of Institution</span>
-            <p class="muted-text" style="margin-top:14px; font-size:13.5px;">
-                Model Polytechnic College, Vadakara<br>
-                Managed by IHRD, Govt. of Kerala
-            </p>
-            <hr style="border:0; border-top:1px solid var(--line); margin:16px 0;">
-            <p style="font-size:13.5px; color:var(--muted);">
-                <strong>Office Phone:</strong><br>
-                <a href="tel:04962524920" style="color:var(--accent-dark); text-decoration:none; font-weight:600;">0496-2524920</a>
-            </p>
-            <p style="font-size:13.5px; color:var(--muted); margin-top:8px;">
-                <strong>Email:</strong><br>
-                <a href="mailto:mptvadakara.ihrd@gmail.com" style="color:var(--accent-dark); text-decoration:none; font-weight:600;">mptvadakara.ihrd@gmail.com</a>
-            </p>
-        </aside>
 
-        <article class="card">
-            <h2 class="section-title">Principal's Message</h2>
-            <p class="muted-text">
-                Welcome to Model Polytechnic College, Vadakara. Established in 1988 under the Institute of Human
-                Resources Development (IHRD), Government of Kerala, our institution is committed to delivering accessible,
-                practice-oriented technical education that empowers diploma students to build rewarding careers.
-            </p>
-            <p class="muted-text">
-                Across our five diploma programmes and workshop laboratories, we emphasize strong engineering
-                fundamentals, hands-on laboratory training, ethical conduct, and continuous engagement with evolving
-                technologies. Together with our dedicated faculty, staff, and parents, we strive to create a supportive
-                campus environment where students grow both technically and personally.
-            </p>
-            <p class="muted-text">
-                We welcome prospective students, parents, alumni, and industry partners to connect with our departments
-                and administrative office.
-            </p>
-        </article>
-    </section>
+    <!-- Principal Profile -->
+    <section class="section-block card" aria-labelledby="principal-profile-heading">
 
-    <section class="section-block" aria-labelledby="responsibilities-heading">
-        <h2 class="section-title" id="responsibilities-heading">Key Responsibilities</h2>
-        <p class="section-subtitle">Core academic and administrative functions overseen by the Principal's Office.</p>
-        <div class="grid-3">
-            <article class="info-card">
-                <div class="icon-badge" aria-hidden="true">📘</div>
-                <h3>Academic Oversight</h3>
-                <p>Coordinating curriculum delivery, laboratory training, and BTE Kerala academic schedules across all five departments.</p>
-            </article>
-            <article class="info-card">
-                <div class="icon-badge" aria-hidden="true">⚖</div>
-                <h3>IHRD &amp; Regulatory Compliance</h3>
-                <p>Liaising with IHRD headquarters, Directorate of Technical Education (DTE), and AICTE on institutional standards.</p>
-            </article>
-            <article class="info-card">
-                <div class="icon-badge" aria-hidden="true">🤝</div>
-                <h3>Student Welfare &amp; Campus Bodies</h3>
-                <p>Serving as President of the PTA, guiding student support cells, placement activities, and campus governance.</p>
-            </article>
+        <h2 class="section-title" id="principal-profile-heading">
+            Our Principal
+        </h2>
+
+        <div class="principal-profile">
+
+            <div class="principal-image">
+                <img
+                    src="https://mptcvadakara.ac.in/staff/principal.jpg"
+                    alt="Deepa M Kuruvilla, Principal of Model Polytechnic College, Vadakara"
+                    loading="lazy"
+                >
+            </div>
+
+            <div class="principal-details">
+
+                <p class="eyebrow">Principal</p>
+
+                <h2>Deepa M Kuruvilla</h2>
+
+                <p class="muted-text">
+                    Model Polytechnic College, Vadakara
+                </p>
+
+                <div class="principal-contact">
+
+                    <p>
+                        <strong>Address</strong><br>
+                        Model Polytechnic College Vadakara,<br>
+                        Cherusseri Road, Nut Street P.O.,<br>
+                        Kozhikode District,<br>
+                        Kerala – 673104
+                    </p>
+
+                    <p>
+                        <strong>Phone</strong><br>
+                        <a href="tel:04962524920">0496-2524920</a>
+                    </p>
+
+                    <p>
+                        <strong>Mobile</strong><br>
+                        <a href="tel:8547005079">8547005079</a>
+                    </p>
+
+                    <p>
+                        <strong>Email</strong><br>
+                        <a href="mailto:mptvadakara.ihrd@gmail.com">
+                            mptvadakara.ihrd@gmail.com
+                        </a>
+                    </p>
+
+                </div>
+
+            </div>
+
         </div>
+
     </section>
 
-    <div class="notice">
-        <strong>Note:</strong> Update this page with the current incumbent Principal's name, academic qualifications, and official portrait verified by the college office before publishing live.
-    </div>
-    <a class="back-link" href="./">← Back to Administration</a>
+    <!-- Principal Message -->
+    <section class="section-block card" aria-labelledby="principal-message-heading">
+
+        <h2 class="section-title" id="principal-message-heading">
+            Message from the Principal
+        </h2>
+
+        <div class="principal-message">
+
+            <p class="muted-text">
+                It gives me immense pleasure to extend my warm greetings
+                to all from our institution. We believe every student
+                carries the promise of a bright future. Our college is
+                committed to providing quality technical education that
+                equips students with practical skills, strong values,
+                and the confidence to face the challenges of a rapidly
+                evolving world.
+            </p>
+
+            <p class="muted-text">
+                At our institution, we believe that education goes beyond
+                textbooks. We focus on nurturing innovation, critical
+                thinking, and hands-on learning through modern laboratories,
+                experienced faculty, and industry-oriented training.
+                Our aim is to develop competent professionals who
+                contribute positively to society and the nation.
+            </p>
+
+            <p class="muted-text">
+                We encourage our students to make the most of the
+                opportunities available, be it academics, co-curricular
+                activities, or skill development programs. Discipline,
+                dedication, and continuous learning are the pillars
+                of success, and we strive to instill these qualities
+                in every student.
+            </p>
+
+            <p class="muted-text">
+                Together, let us build a future driven by knowledge,
+                integrity, and excellence. I believe that when we dream
+                together, it is the beginning of a reality of success.
+            </p>
+
+            <p class="muted-text">
+                Wishing you all success and excellence in your
+                educational journey!
+            </p>
+
+        </div>
+
+        <div class="principal-signature">
+            <strong>Deepa M Kuruvilla</strong>
+            <span>Principal</span>
+            <span>Model Polytechnic College, Vadakara</span>
+        </div>
+
+    </section>
+
+    <a class="back-link" href="./">
+        ← Back to Administration
+    </a>
+
 </main>
+
+<style>
+    .principal-profile {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 35px;
+        align-items: start;
+    }
+
+    .principal-image img {
+        display: block;
+        width: 100%;
+        height: 350px;
+        object-fit: cover;
+        object-position: top;
+        border-radius: 14px;
+        background: #e7f2ec;
+    }
+
+    .principal-details h2 {
+        font-size: 28px;
+        margin: 5px 0 10px;
+        color: var(--primary, #0f3d2e);
+    }
+
+    .principal-contact {
+        margin-top: 22px;
+        display: grid;
+        gap: 16px;
+    }
+
+    .principal-contact p {
+        line-height: 1.7;
+    }
+
+    .principal-contact strong {
+        display: inline-block;
+        margin-bottom: 3px;
+    }
+
+    .principal-contact a {
+        color: var(--primary, #0f3d2e);
+        text-decoration: none;
+    }
+
+    .principal-contact a:hover {
+        text-decoration: underline;
+    }
+
+    .principal-message p {
+        line-height: 1.9;
+        margin-bottom: 18px;
+    }
+
+    .principal-signature {
+        border-top: 1px solid #e5ebe7;
+        padding-top: 20px;
+        margin-top: 25px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .principal-signature strong {
+        color: var(--primary, #0f3d2e);
+        font-size: 18px;
+    }
+
+    .principal-signature span {
+        color: #718078;
+        font-size: 14px;
+    }
+
+    @media (max-width: 700px) {
+        .principal-profile {
+            grid-template-columns: 1fr;
+            gap: 22px;
+        }
+
+        .principal-image img {
+            max-width: 300px;
+            height: 320px;
+            margin: auto;
+        }
+    }
+</style>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>

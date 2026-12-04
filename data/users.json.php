@@ -36,6 +36,18 @@
             "password_hash": "$2y$12$hbc6cXtLksC.lN4phiRBtuthZ7AoeqUIvcmaj.S1lWJnCyb9IhCTW",
             "active": true,
             "created_at": "2026-12-04T22:25:08+05:30"
+        },
+        {
+            "id": "stu-eb5f154a",
+            "reg_no": "24011100",
+            "name": "TestStudent",
+            "department": "BM",
+            "semester": "Semester 1",
+            "photo_path": "..\/uploads\/students\/students_20261204234327_69ab6f52.png",
+            "email": "24011100@mptc.local",
+            "password_hash": "$2y$12$I4I.U2q.NriFelD0v7CC2OcSoK0HwEtqQYVx6ZhJ1z\/aVPORDk5ZG",
+            "active": true,
+            "created_at": "2026-12-04T23:43:27+05:30"
         }
     ],
     "teachers": [
@@ -54,6 +66,42 @@
             "photo_path": "..\/uploads\/teachers\/teachers_20261204224959_5c550660.jpg",
             "active": true,
             "created_at": "2026-12-04T22:49:59+05:30"
+        },
+        {
+            "id": "tch-c3005758",
+            "staff_id": "STF111",
+            "full_name": "Test",
+            "name": "Test",
+            "department": "BM",
+            "role": "HOD",
+            "designation": "HOD",
+            "assigned_class": "1",
+            "subjects": [
+                "4132"
+            ],
+            "password_hash": "$2y$12$EzlRFgNPdxXepHHNwXw0EefP5\/L78MoQosdHhKJueDNOJyauvItV6",
+            "mobile": "1010101010",
+            "photo_path": "..\/uploads\/teachers\/teachers_20261204234157_e0fe137a.png",
+            "active": true,
+            "created_at": "2026-12-04T23:41:57+05:30"
+        },
+        {
+            "id": "tch-ccd50b12",
+            "staff_id": "STF123",
+            "full_name": "test1",
+            "name": "test1",
+            "department": "CT",
+            "role": "HOD",
+            "designation": "HOD",
+            "assigned_class": "4",
+            "subjects": [
+                "1243"
+            ],
+            "password_hash": "$2y$12$M4Z01UsF4Mi1IfLNAb239OxScMg7RbbVE4znTNdVqhBeBKC46qmb.",
+            "mobile": "1111111112",
+            "photo_path": "..\/uploads\/teachers\/teachers_20261204235918_b62b5441.png",
+            "active": true,
+            "created_at": "2026-12-04T23:59:18+05:30"
         }
     ],
     "parents": [

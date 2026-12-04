@@ -1,15 +1,19 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
-
-if (file_exists(__DIR__ . '/../includes/db.php')) {
-    require_once __DIR__ . '/../includes/db.php';
-}
+require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 $auth = requireAuth('admin', 'login.php');
 $cspNonce = base64_encode(random_bytes(16));
 sendSecurityHeaders($cspNonce);
+
+$dbConnErr = null;
+$syncPdo = dbSyncGetPdo($dbConnErr);
+if ($syncPdo && empty($_SESSION['mptc_initial_db_synced'])) {
+    dbSyncAllFromStores($syncPdo);
+    $_SESSION['mptc_initial_db_synced'] = true;
+}
 
 function getMptcFiveDepartments(): array
 {
@@ -335,6 +339,7 @@ if (!in_array($tab, $validTabs, true)) {
 
 $flashSuccess = '';
 $flashError = '';
+$dbSyncWarn = null;
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
@@ -360,6 +365,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $acad['attendance'][$regNo][$date] = $cleanPeriods;
                     return $acad;
                 });
+                dbRunSync(static function (PDO $pdo) use ($regNo, $date, $cleanPeriods): void {
+                    dbSyncAttendanceDay($pdo, $regNo, $date, $cleanPeriods);
+                }, $dbSyncWarn);
                 recordSecurityEvent('ATTENDANCE_UPDATED', $auth['identifier'], "Updated 7-period attendance for {$regNo} on {$date}.");
                 $flashSuccess = "Saved 7-period attendance for {$regNo} on {$date}.";
             }
@@ -377,6 +385,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     }
                     return $acad;
                 });
+                dbRunSync(static function (PDO $pdo) use ($regNo, $date): void {
+                    dbDeleteAttendanceDay($pdo, $regNo, $date);
+                }, $dbSyncWarn);
                 recordSecurityEvent('ATTENDANCE_DELETED', $auth['identifier'], "Deleted attendance for {$regNo} on {$date}.");
                 $flashSuccess = "Deleted attendance record for {$regNo} on {$date}.";
             }
@@ -399,6 +410,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     ];
                     return $acad;
                 });
+                dbRunSync(static function (PDO $pdo) use ($regNo, $subCode, $s1, $s2, $assign): void {
+                    dbSyncInternalMarks($pdo, $regNo, $subCode, $s1, $s2, $assign);
+                }, $dbSyncWarn);
                 recordSecurityEvent('INTERNALS_UPDATED', $auth['identifier'], "Updated internal marks ({$subCode}) for {$regNo}.");
                 $flashSuccess = "Updated internal marks for {$regNo} ({$subCode}).";
             }
@@ -415,18 +429,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($regNo === '' || $code === '' || $subject === '' || $examDate === '') {
                 $flashError = 'Please complete all exam fields.';
             } else {
-                storeUpdate('academics', static function (array $acad) use ($regNo, $code, $subject, $examDate, $session, $grade, $status): array {
-                    $acad['exams'][$regNo][] = [
-                        'id' => 'ex-' . bin2hex(random_bytes(3)),
-                        'code' => $code,
-                        'subject' => $subject,
-                        'exam_date' => $examDate,
-                        'session' => $session,
-                        'previous_sem_grade' => $grade,
-                        'status' => in_array($status, ['Scheduled', 'Passed', 'Published'], true) ? $status : 'Scheduled',
-                    ];
+                $examEntry = [
+                    'id' => 'ex-' . bin2hex(random_bytes(3)),
+                    'code' => $code,
+                    'subject' => $subject,
+                    'exam_date' => $examDate,
+                    'session' => $session,
+                    'previous_sem_grade' => $grade,
+                    'status' => in_array($status, ['Scheduled', 'Passed', 'Published'], true) ? $status : 'Scheduled',
+                ];
+                storeUpdate('academics', static function (array $acad) use ($regNo, $examEntry): array {
+                    $acad['exams'][$regNo][] = $examEntry;
                     return $acad;
                 });
+                dbRunSync(static function (PDO $pdo) use ($regNo, $examEntry): void {
+                    dbSyncExamRecord($pdo, $regNo, $examEntry);
+                }, $dbSyncWarn);
                 recordSecurityEvent('EXAM_ADDED', $auth['identifier'], "Added exam/result {$code} for {$regNo}.");
                 $flashSuccess = "Added exam record {$code} for {$regNo}.";
             }
@@ -434,12 +452,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $tab = 'marks';
             $regNo = trim((string) ($_POST['reg_no'] ?? ''));
             $examIdx = (int) ($_POST['exam_index'] ?? -1);
-            storeUpdate('academics', static function (array $acad) use ($regNo, $examIdx): array {
+            $deletedExamCode = '';
+            storeUpdate('academics', static function (array $acad) use ($regNo, $examIdx, &$deletedExamCode): array {
                 if (isset($acad['exams'][$regNo][$examIdx])) {
+                    $deletedExamCode = (string) ($acad['exams'][$regNo][$examIdx]['code'] ?? '');
                     array_splice($acad['exams'][$regNo], $examIdx, 1);
                 }
                 return $acad;
             });
+            if ($deletedExamCode !== '') {
+                dbRunSync(static function (PDO $pdo) use ($regNo, $deletedExamCode): void {
+                    dbDeleteExamRecord($pdo, $regNo, $deletedExamCode);
+                }, $dbSyncWarn);
+            }
             recordSecurityEvent('EXAM_DELETED', $auth['identifier'], "Deleted exam record #{$examIdx} for {$regNo}.");
             $flashSuccess = "Deleted exam record for {$regNo}.";
         } elseif ($action === 'add_subject') {
@@ -459,40 +484,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } elseif ($subCode === '' || strlen($subName) < 2) {
                 $flashError = 'Please enter a valid subject/lab code and name.';
             } else {
-                storeUpdate('academics', static function (array $acad) use ($deptCode, $semNum, $subCode, $subName, $subType, $credits): array {
-                    $acad['subjects'][$deptCode][] = [
-                        'code' => $subCode,
-                        'name' => $subName,
-                        'semester' => $semNum,
-                        'type' => $subType,
-                        'credits' => $credits,
-                    ];
+                $subjectEntry = [
+                    'code' => $subCode,
+                    'name' => $subName,
+                    'semester' => $semNum,
+                    'type' => $subType,
+                    'credits' => $credits,
+                ];
+                storeUpdate('academics', static function (array $acad) use ($deptCode, $subjectEntry): array {
+                    $acad['subjects'][$deptCode][] = $subjectEntry;
                     return $acad;
                 });
 
-                if (isset($pdo) && $pdo instanceof PDO) {
-                    try {
-                        $dStmt = $pdo->prepare("SELECT id FROM departments WHERE code = :code LIMIT 1");
-                        $dStmt->execute(['code' => $deptCode]);
-                        $deptId = (int) $dStmt->fetchColumn();
-                        if ($deptId > 0) {
-                            $ins = $pdo->prepare("
-                                INSERT IGNORE INTO subjects (code, name, department_id, semester, credits, type, is_active)
-                                VALUES (:code, :name, :dept_id, :sem, :credits, :type, 1)
-                            ");
-                            $ins->execute([
-                                'code' => $subCode,
-                                'name' => $subName,
-                                'dept_id' => $deptId,
-                                'sem' => $semNum,
-                                'credits' => $credits,
-                                'type' => $subType,
-                            ]);
-                        }
-                    } catch (Throwable $dbEx) {
-                        // Ignore DB sync error if table isn't active yet
-                    }
-                }
+                dbRunSync(static function (PDO $pdo) use ($deptCode, $subjectEntry): void {
+                    dbSyncSubject($pdo, $deptCode, $subjectEntry);
+                }, $dbSyncWarn);
 
                 recordSecurityEvent('SUBJECT_ADDED', $auth['identifier'], "Added {$subType} {$subCode} ({$subName}) to {$deptCode} Sem {$semNum}.");
                 $flashSuccess = "Added {$subType} {$subCode} — {$subName} to {$deptCode} (Semester {$semNum}).";
@@ -519,14 +525,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $acad;
                 });
 
-                if (isset($pdo) && $pdo instanceof PDO) {
-                    try {
-                        $del = $pdo->prepare("DELETE FROM subjects WHERE code = :code");
-                        $del->execute(['code' => $subCode]);
-                    } catch (Throwable $dbEx) {
-                        // Ignore DB sync error
-                    }
-                }
+                dbRunSync(static function (PDO $pdo) use ($deptCode, $subCode, $semNum): void {
+                    dbDeleteSubject($pdo, $deptCode, $subCode, $semNum);
+                }, $dbSyncWarn);
 
                 recordSecurityEvent('SUBJECT_DELETED', $auth['identifier'], "Deleted subject/lab {$subCode} from {$deptCode}.");
                 $flashSuccess = "Removed {$subCode} from {$deptCode}.";
@@ -558,25 +559,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $flashError = 'Initial password must be at least 8 characters.';
             } else {
                 $duplicate = false;
-                storeUpdate('users', static function (array $users) use ($regNo, $name, $dept, $sem, $pw, $photoPath, &$duplicate): array {
+                $newStudentEntry = [
+                    'id' => 'stu-' . bin2hex(random_bytes(4)),
+                    'reg_no' => $regNo,
+                    'name' => $name,
+                    'department' => $dept,
+                    'semester' => $sem,
+                    'photo_path' => $photoPath ?? '',
+                    'email' => strtolower($regNo) . '@mptc.local',
+                    'password_hash' => password_hash($pw, PASSWORD_DEFAULT),
+                    'active' => true,
+                    'created_at' => date('c'),
+                ];
+                storeUpdate('users', static function (array $users) use ($regNo, $newStudentEntry, &$duplicate): array {
                     foreach ($users['students'] ?? [] as $stu) {
                         if (strcasecmp($stu['reg_no'], $regNo) === 0) {
                             $duplicate = true;
                             return $users;
                         }
                     }
-                    $users['students'][] = [
-                        'id' => 'stu-' . bin2hex(random_bytes(4)),
-                        'reg_no' => $regNo,
-                        'name' => $name,
-                        'department' => $dept,
-                        'semester' => $sem,
-                        'photo_path' => $photoPath ?? '',
-                        'email' => strtolower($regNo) . '@mptc.local',
-                        'password_hash' => password_hash($pw, PASSWORD_DEFAULT),
-                        'active' => true,
-                        'created_at' => date('c'),
-                    ];
+                    $users['students'][] = $newStudentEntry;
                     return $users;
                 });
 
@@ -584,6 +586,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     deleteLocalPhoto($photoPath);
                     $flashError = "A student with register number {$regNo} already exists.";
                 } else {
+                    dbRunSync(static function (PDO $pdo) use ($newStudentEntry): void {
+                        dbSyncStudent($pdo, $newStudentEntry);
+                    }, $dbSyncWarn);
                     recordSecurityEvent('STUDENT_CREATED', $auth['identifier'], "Registered student {$regNo} ({$dept}).");
                     $flashSuccess = "Student {$name} ({$regNo}) registered successfully.";
                 }
@@ -612,6 +617,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     unset($acad['attendance'][$regNo], $acad['internals'][$regNo], $acad['exams'][$regNo]);
                     return $acad;
                 });
+                dbRunSync(static function (PDO $pdo) use ($regNo): void {
+                    dbDeleteStudentByRegNo($pdo, $regNo);
+                }, $dbSyncWarn);
                 recordSecurityEvent('STUDENT_DELETED', $auth['identifier'], "Deleted student {$regNo} and academic records.");
                 $flashSuccess = "Deleted student {$regNo}.";
             }
@@ -622,28 +630,39 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($regNo === '' || strlen($newPw) < 8) {
                 $flashError = 'Select a student and provide a new password (min 8 characters).';
             } else {
-                storeUpdate('users', static function (array $users) use ($regNo, $newPw): array {
+                $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+                storeUpdate('users', static function (array $users) use ($regNo, $newHash): array {
                     foreach ($users['students'] as &$stu) {
                         if ($stu['reg_no'] === $regNo) {
-                            $stu['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
+                            $stu['password_hash'] = $newHash;
                         }
                     }
                     return $users;
                 });
+                dbRunSync(static function (PDO $pdo) use ($regNo, $newHash): void {
+                    dbUpdateStudentPassword($pdo, $regNo, $newHash);
+                }, $dbSyncWarn);
                 recordSecurityEvent('STUDENT_PASSWORD_RESET', $auth['identifier'], "Reset password for {$regNo}.");
                 $flashSuccess = "Password reset for {$regNo}.";
             }
         } elseif ($action === 'toggle_student') {
             $tab = 'students';
             $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            storeUpdate('users', static function (array $users) use ($regNo): array {
+            $toggledActive = null;
+            storeUpdate('users', static function (array $users) use ($regNo, &$toggledActive): array {
                 foreach ($users['students'] as &$stu) {
                     if ($stu['reg_no'] === $regNo) {
                         $stu['active'] = empty($stu['active']);
+                        $toggledActive = (bool) $stu['active'];
                     }
                 }
                 return $users;
             });
+            if ($toggledActive !== null) {
+                dbRunSync(static function (PDO $pdo) use ($regNo, $toggledActive): void {
+                    dbSetStudentActive($pdo, $regNo, $toggledActive);
+                }, $dbSyncWarn);
+            }
             recordSecurityEvent('STUDENT_STATUS_TOGGLED', $auth['identifier'], "Toggled active status for {$regNo}.");
             $flashSuccess = "Updated account status for {$regNo}.";
         } elseif ($action === 'add_teacher') {
@@ -679,7 +698,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } else {
                 $dupTeacher = false;
                 $pwHash = password_hash($password, PASSWORD_DEFAULT);
-                storeUpdate('users', static function (array $users) use ($staffId, $fullName, $dept, $safeRole, $classSem, $assignedSubs, $pwHash, $mobile, $photoPath, &$dupTeacher): array {
+                $newTeacherEntry = [
+                    'id' => 'tch-' . bin2hex(random_bytes(4)),
+                    'staff_id' => $staffId,
+                    'full_name' => $fullName,
+                    'name' => $fullName,
+                    'department' => $dept,
+                    'role' => $safeRole,
+                    'designation' => $safeRole,
+                    'assigned_class' => $classSem,
+                    'subjects' => $assignedSubs,
+                    'password_hash' => $pwHash,
+                    'mobile' => $mobile,
+                    'photo_path' => $photoPath ?? '',
+                    'active' => true,
+                    'created_at' => date('c'),
+                ];
+                storeUpdate('users', static function (array $users) use ($staffId, $newTeacherEntry, &$dupTeacher): array {
                     $users['teachers'] = $users['teachers'] ?? [];
                     foreach ($users['teachers'] as $t) {
                         if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
@@ -687,22 +722,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             return $users;
                         }
                     }
-                    $users['teachers'][] = [
-                        'id' => 'tch-' . bin2hex(random_bytes(4)),
-                        'staff_id' => $staffId,
-                        'full_name' => $fullName,
-                        'name' => $fullName,
-                        'department' => $dept,
-                        'role' => $safeRole,
-                        'designation' => $safeRole,
-                        'assigned_class' => $classSem,
-                        'subjects' => $assignedSubs,
-                        'password_hash' => $pwHash,
-                        'mobile' => $mobile,
-                        'photo_path' => $photoPath ?? '',
-                        'active' => true,
-                        'created_at' => date('c'),
-                    ];
+                    $users['teachers'][] = $newTeacherEntry;
                     return $users;
                 });
 
@@ -710,6 +730,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     deleteLocalPhoto($photoPath);
                     $flashError = "A teacher with Staff ID {$staffId} already exists.";
                 } else {
+                    dbRunSync(static function (PDO $pdo) use ($newTeacherEntry): void {
+                        dbSyncTeacher($pdo, $newTeacherEntry);
+                    }, $dbSyncWarn);
                     recordSecurityEvent('TEACHER_ADDED', $auth['identifier'], "Registered {$safeRole} {$staffId} ({$fullName}, {$dept}).");
                     $flashSuccess = "Registered {$safeRole} {$fullName} ({$staffId}) in {$dept}.";
                 }
@@ -721,14 +744,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($staffId === '' || strlen($newPw) < 8) {
                 $flashError = 'Select a teacher and enter a new password (min 8 characters).';
             } else {
-                storeUpdate('users', static function (array $users) use ($staffId, $newPw): array {
+                $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+                storeUpdate('users', static function (array $users) use ($staffId, $newHash): array {
                     foreach ($users['teachers'] as &$t) {
                         if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
-                            $t['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
+                            $t['password_hash'] = $newHash;
                         }
                     }
                     return $users;
                 });
+                dbRunSync(static function (PDO $pdo) use ($staffId, $newHash): void {
+                    dbUpdateTeacherPassword($pdo, $staffId, $newHash);
+                }, $dbSyncWarn);
                 recordSecurityEvent('TEACHER_PASSWORD_RESET', $auth['identifier'], "Reset password for teacher {$staffId}.");
                 $flashSuccess = "Password updated for teacher {$staffId}.";
             }
@@ -752,6 +779,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $users;
                 });
                 deleteLocalPhoto($removedPhoto);
+                dbRunSync(static function (PDO $pdo) use ($staffId): void {
+                    dbDeleteTeacherByStaffId($pdo, $staffId);
+                }, $dbSyncWarn);
                 recordSecurityEvent('TEACHER_DELETED', $auth['identifier'], "Deleted teacher {$staffId}.");
                 $flashSuccess = "Deleted teacher {$staffId}.";
             }
@@ -829,15 +859,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } elseif ($newPw !== $confirmPw) {
                 $flashError = 'New password and confirmation do not match.';
             } else {
-                storeUpdate('users', static function (array $users) use ($auth, $newPw): array {
+                $updatedAdmin = null;
+                storeUpdate('users', static function (array $users) use ($auth, $newPw, &$updatedAdmin): array {
                     foreach ($users['admins'] as &$adm) {
                         if ($adm['username'] === $auth['identifier']) {
                             $adm['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
                             $adm['must_change_password'] = false;
+                            $updatedAdmin = $adm;
                         }
                     }
                     return $users;
                 });
+                if ($updatedAdmin) {
+                    dbRunSync(static function (PDO $pdo) use ($updatedAdmin): void {
+                        dbSyncAdmin($pdo, $updatedAdmin);
+                    }, $dbSyncWarn);
+                }
                 session_regenerate_id(true);
                 rotateCsrfToken();
                 recordSecurityEvent('ADMIN_PASSWORD_CHANGED', $auth['identifier'], 'Admin password updated securely.');
@@ -848,6 +885,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             storeWrite('rate_limits', ['buckets' => []]);
             recordSecurityEvent('LOCKOUTS_CLEARED', $auth['identifier'], 'Cleared all login rate-limit lockouts.');
             $flashSuccess = 'All temporary login lockouts have been cleared.';
+        } elseif ($action === 'sync_mysql_now') {
+            $tab = 'security';
+            $errMsg = null;
+            $pdoNow = dbSyncGetPdo($errMsg);
+            if (!$pdoNow) {
+                $flashError = 'MySQL connection failed: ' . ($errMsg ?? 'Unknown error') . ' — check admin/includes/config.php.';
+            } else {
+                $syncRes = dbSyncAllFromStores($pdoNow);
+                $c = $syncRes['counts'] ?? [];
+                $flashSuccess = sprintf(
+                    'Synced to MySQL (mptc_vadakara): %d subjects, %d teachers, %d students, %d parents, %d attendance days, %d mark entries.',
+                    $c['subjects'] ?? 0,
+                    $c['teachers'] ?? 0,
+                    $c['students'] ?? 0,
+                    $c['parents'] ?? 0,
+                    $c['attendance'] ?? 0,
+                    $c['marks'] ?? 0
+                );
+            }
         }
     }
 }
@@ -981,6 +1037,16 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
 
         <?php if ($flashError !== ''): ?>
             <div class="alert alert-error" role="alert"><?= htmlspecialchars($flashError, ENT_QUOTES, 'UTF-8') ?></div>
+        <?php endif; ?>
+
+        <?php if ($dbConnErr !== null): ?>
+            <div class="alert alert-warning" role="status">
+                <strong>MySQL Sync Inactive:</strong> <?= htmlspecialchars($dbConnErr, ENT_QUOTES, 'UTF-8') ?>. Update credentials in <code>admin/includes/config.php</code> if needed.
+            </div>
+        <?php elseif ($dbSyncWarn !== null): ?>
+            <div class="alert alert-warning" role="status">
+                <strong>MySQL Sync Warning:</strong> <?= htmlspecialchars($dbSyncWarn, ENT_QUOTES, 'UTF-8') ?>
+            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'overview'): ?>
@@ -1804,12 +1870,26 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                         <li><strong>HTTP Security Headers:</strong> CSP with nonce, <code>X-Frame-Options: DENY</code>, <code>nosniff</code>, <code>no-store</code></li>
                         <li><strong>Brute-Force Defense:</strong> 5 failed attempts triggers 15-minute lockout</li>
                         <li><strong>Active Lockout Buckets:</strong> <?= count($rateLimits['buckets'] ?? []) ?></li>
+                        <li><strong>MySQL Database Sync:</strong>
+                            <?php if ($syncPdo): ?>
+                                <span class="badge badge-success">Connected (<?= htmlspecialchars(DB_NAME, ENT_QUOTES, 'UTF-8') ?>)</span>
+                            <?php else: ?>
+                                <span class="badge badge-danger">Disconnected (<?= htmlspecialchars((string)$dbConnErr, ENT_QUOTES, 'UTF-8') ?>)</span>
+                            <?php endif; ?>
+                        </li>
                     </ul>
-                    <form method="POST" action="?tab=security">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="action" value="clear_lockouts">
-                        <button type="submit" class="btn btn-danger btn-sm">Clear All Lockout Buckets</button>
-                    </form>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <form method="POST" action="?tab=security">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="action" value="clear_lockouts">
+                            <button type="submit" class="btn btn-danger btn-sm">Clear All Lockout Buckets</button>
+                        </form>
+                        <form method="POST" action="?tab=security">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="action" value="sync_mysql_now">
+                            <button type="submit" class="btn btn-primary btn-sm">Sync All Data to MySQL Now</button>
+                        </form>
+                    </div>
                 </div>
             </div>
 

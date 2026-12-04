@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/academics.php';
+require_once __DIR__ . '/db_sync.php';
 
 const AUTH_MAX_ATTEMPTS = 5;
 const AUTH_LOCK_SECONDS = 900; // 15 minutes
@@ -262,6 +263,86 @@ function attemptLogin(string $role, string $identifier, string $password): array
         }
     }
 
+    $fromDbFallback = false;
+    // Fallback: check MySQL database if user was created directly in DB / admin/*.php
+    if (!$matched) {
+        $pdo = dbSyncGetPdo();
+        if ($pdo) {
+            try {
+                if ($role === 'student') {
+                    $st = $pdo->prepare(
+                        'SELECT u.id AS uid, u.password_hash, u.is_active, s.register_number AS reg_no, s.full_name AS name, d.code AS department, s.current_semester, s.email, s.photo_path
+                         FROM students s
+                         JOIN users u ON u.id = s.user_id
+                         JOIN departments d ON d.id = s.department_id
+                         WHERE s.register_number = :id LIMIT 1'
+                    );
+                    $st->execute(['id' => strtoupper($cleanId)]);
+                    if ($dbRow = $st->fetch()) {
+                        $fromDbFallback = true;
+                        $matched = [
+                            'id' => 'stu-db-' . (int)$dbRow['uid'],
+                            'reg_no' => strtoupper((string)$dbRow['reg_no']),
+                            'name' => (string)$dbRow['name'],
+                            'department' => (string)$dbRow['department'],
+                            'semester' => 'Semester ' . (int)$dbRow['current_semester'],
+                            'photo_path' => (string)($dbRow['photo_path'] ?? ''),
+                            'email' => (string)$dbRow['email'],
+                            'password_hash' => (string)$dbRow['password_hash'],
+                            'active' => (int)$dbRow['is_active'] === 1,
+                            'created_at' => date('c'),
+                        ];
+                    }
+                } elseif ($role === 'teacher') {
+                    $st = $pdo->prepare(
+                        'SELECT u.id AS uid, u.password_hash, u.is_active, t.staff_id, t.full_name, d.code AS department, t.designation, t.assigned_class, t.mobile, t.photo_path
+                         FROM teachers t
+                         JOIN users u ON u.id = t.user_id
+                         LEFT JOIN departments d ON d.id = t.department_id
+                         WHERE t.staff_id = :id LIMIT 1'
+                    );
+                    $st->execute(['id' => strtoupper($cleanId)]);
+                    if ($dbRow = $st->fetch()) {
+                        $fromDbFallback = true;
+                        $matched = [
+                            'id' => 'tch-db-' . (int)$dbRow['uid'],
+                            'staff_id' => strtoupper((string)$dbRow['staff_id']),
+                            'full_name' => (string)$dbRow['full_name'],
+                            'name' => (string)$dbRow['full_name'],
+                            'department' => (string)($dbRow['department'] ?? 'CT'),
+                            'role' => (string)($dbRow['designation'] ?? 'Subject Teacher'),
+                            'designation' => (string)($dbRow['designation'] ?? 'Subject Teacher'),
+                            'assigned_class' => (string)($dbRow['assigned_class'] ?? ''),
+                            'subjects' => [],
+                            'password_hash' => (string)$dbRow['password_hash'],
+                            'mobile' => (string)($dbRow['mobile'] ?? ''),
+                            'photo_path' => (string)($dbRow['photo_path'] ?? ''),
+                            'active' => (int)$dbRow['is_active'] === 1,
+                            'created_at' => date('c'),
+                        ];
+                    }
+                } elseif ($role === 'admin') {
+                    $st = $pdo->prepare(
+                        'SELECT id AS uid, username, password_hash, is_active FROM users WHERE role = \'admin\' AND username = :id LIMIT 1'
+                    );
+                    $st->execute(['id' => strtolower($cleanId)]);
+                    if ($dbRow = $st->fetch()) {
+                        $fromDbFallback = true;
+                        $matched = [
+                            'id' => 'adm-db-' . (int)$dbRow['uid'],
+                            'username' => (string)$dbRow['username'],
+                            'name' => 'College Administrator',
+                            'password_hash' => (string)$dbRow['password_hash'],
+                            'active' => (int)$dbRow['is_active'] === 1,
+                        ];
+                    }
+                }
+            } catch (Throwable $e) {
+                // Ignore fallback DB read error
+            }
+        }
+    }
+
     // Constant-time fallback verification to resist user enumeration timing differences
     $dummyHash = '$2y$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
     $hashToCheck = $matched['password_hash'] ?? $dummyHash;
@@ -292,6 +373,20 @@ function attemptLogin(string $role, string $identifier, string $password): array
     }
 
     clearLoginAttempts($role, $cleanId);
+    if ($fromDbFallback && $matched) {
+        storeUpdate('users', static function (array $u) use ($bucket, $matched, $idField): array {
+            foreach ($u[$bucket] ?? [] as $existing) {
+                if (isset($existing[$idField]) && strcasecmp((string)$existing[$idField], (string)$matched[$idField]) === 0) {
+                    return $u;
+                }
+            }
+            $u[$bucket][] = $matched;
+            return $u;
+        }, ['admins' => [], 'students' => [], 'teachers' => [], 'parents' => []]);
+    }
+    dbRunSync(static function (PDO $pdo) use ($role, $cleanId): void {
+        dbRecordLoginTimestamp($pdo, $role, $cleanId);
+    });
     session_regenerate_id(true);
     rotateCsrfToken();
 

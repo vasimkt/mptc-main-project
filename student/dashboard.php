@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
+require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 $auth = requireAuth('student', '../login/student-login.php');
@@ -122,24 +123,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (strlen($reason) < 5 || strlen($reason) > 500) {
                 $flashError = 'Please enter a request reason (5–500 characters).';
             } else {
-                storeUpdate('communications', static function (array $cData) use ($regNo, $stuName, $deptCode, $semLabel, $reqType, $fromDate, $toDate, $reason): array {
+                $reqEntry = [
+                    'id' => 'req-' . bin2hex(random_bytes(4)),
+                    'reg_no' => $regNo,
+                    'student_name' => $stuName,
+                    'department' => $deptCode,
+                    'semester' => $semLabel,
+                    'type' => in_array($reqType, ['Leave Request', 'Bonafide / Certificate', 'Attendance Review', 'Lab / Exam Query'], true) ? $reqType : 'Leave Request',
+                    'from_date' => $fromDate,
+                    'to_date' => $toDate,
+                    'reason' => $reason,
+                    'status' => 'Pending',
+                    'created_at' => date('c'),
+                ];
+                storeUpdate('communications', static function (array $cData) use ($reqEntry): array {
                     $reqs = $cData['requests'] ?? [];
-                    array_unshift($reqs, [
-                        'id' => 'req-' . bin2hex(random_bytes(4)),
-                        'reg_no' => $regNo,
-                        'student_name' => $stuName,
-                        'department' => $deptCode,
-                        'semester' => $semLabel,
-                        'type' => in_array($reqType, ['Leave Request', 'Bonafide / Certificate', 'Attendance Review', 'Lab / Exam Query'], true) ? $reqType : 'Leave Request',
-                        'from_date' => $fromDate,
-                        'to_date' => $toDate,
-                        'reason' => $reason,
-                        'status' => 'Pending',
-                        'created_at' => date('c'),
-                    ]);
+                    array_unshift($reqs, $reqEntry);
                     $cData['requests'] = array_slice($reqs, 0, 200);
                     return $cData;
                 }, ['notes' => [], 'requests' => []]);
+                dbRunSync(static function (PDO $pdo) use ($reqEntry): void {
+                    dbSyncLeaveRequest($pdo, $reqEntry);
+                });
                 recordSecurityEvent('STUDENT_REQUEST_SUBMITTED', $regNo, "Submitted {$reqType} ({$fromDate} to {$toDate}).");
                 $flashSuccess = 'Your request has been submitted.';
             }

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
+require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 $auth = requireAuth('teacher', '../login/teacher-login.php');
@@ -425,6 +426,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         }
                     }
 
+                    $resolvedRoom = $roomVal !== '' ? $roomVal : ($deptCode . ' Hall ' . ($semVal * 10 + $periodVal));
                     storeUpdate('teacher_timetables', static function (array $ttStore) use (
                         $targetStaffId,
                         $dayVal,
@@ -432,8 +434,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         $semVal,
                         $subCodeVal,
                         $subNameResolved,
-                        $roomVal,
-                        $deptCode
+                        $resolvedRoom
                     ): array {
                         $existingList = is_array($ttStore[$targetStaffId] ?? null) ? $ttStore[$targetStaffId] : [];
                         $filtered = array_values(array_filter(
@@ -446,12 +447,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             'semester' => $semVal,
                             'subject_code' => $subCodeVal,
                             'subject_name' => $subNameResolved,
-                            'room' => $roomVal !== '' ? $roomVal : ($deptCode . ' Hall ' . ($semVal * 10 + $periodVal)),
+                            'room' => $resolvedRoom,
                             'updated_at' => date('c'),
                         ];
                         $ttStore[$targetStaffId] = $filtered;
                         return $ttStore;
                     }, []);
+
+                    dbRunSync(static function (PDO $pdo) use ($targetStaffId, $deptCode, $semVal, $dayVal, $periodVal, $subCodeVal, $subNameResolved, $resolvedRoom): void {
+                        dbSyncTimetableSlot($pdo, $targetStaffId, $deptCode, $semVal, $dayVal, $periodVal, $subCodeVal, $subNameResolved, $resolvedRoom);
+                    });
 
                     recordSecurityEvent('TEACHER_TIMETABLE_UPDATED', $teacherStaffId, "Saved {$dayVal} P{$periodVal} ({$subCodeVal}, Sem {$semVal}) for {$targetStaffId}.");
                     $flashSuccess = "Saved {$dayVal} Period {$periodVal} — {$subCodeVal} (" . formatSemesterAndYear($semVal) . ") for {$targetStaffId}.";
@@ -469,7 +474,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $flashError = 'Please choose a valid date.';
                 } else {
                     $updatedCount = 0;
-                    storeUpdate('academics', static function (array $acad) use ($matrix, $scopedRegMap, $attDate, $targetPeriodFilter, &$updatedCount): array {
+                    $syncedRows = [];
+                    storeUpdate('academics', static function (array $acad) use ($matrix, $scopedRegMap, $attDate, $targetPeriodFilter, &$updatedCount, &$syncedRows): array {
                         foreach ($matrix as $regNo => $periodsInput) {
                             $regKey = (string) $regNo;
                             if (!isset($scopedRegMap[$regKey]) || !is_array($periodsInput)) {
@@ -489,10 +495,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                                 $existing[(string) $p] = in_array($v, ['P', 'A', 'L'], true) ? $v : 'P';
                             }
                             $acad['attendance'][$regKey][$attDate] = $existing;
+                            $syncedRows[$regKey] = $existing;
                             $updatedCount++;
                         }
                         return $acad;
                     });
+                    if (!empty($syncedRows)) {
+                        dbRunSync(static function (PDO $pdo) use ($syncedRows, $attDate, $teacherStaffId): void {
+                            foreach ($syncedRows as $rNo => $pMap) {
+                                dbSyncAttendanceDay($pdo, (string)$rNo, $attDate, $pMap, $teacherStaffId);
+                            }
+                        });
+                    }
                     $pLabel = ($targetPeriodFilter >= 1 && $targetPeriodFilter <= 7) ? "Period {$targetPeriodFilter}" : "Periods 1-7";
                     recordSecurityEvent('TEACHER_ATTENDANCE_BULK', $teacherStaffId, "({$teacherRole}) Saved {$pLabel} attendance for {$updatedCount} {$deptCode} student(s) on {$attDate}.");
                     $flashSuccess = "Saved {$pLabel} attendance for {$updatedCount} student(s) on {$attDate}.";
@@ -520,6 +534,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         ];
                         return $acad;
                     });
+                    dbRunSync(static function (PDO $pdo) use ($regNo, $subCode, $s1, $s2, $assign, $teacherStaffId): void {
+                        dbSyncInternalMarks($pdo, $regNo, $subCode, $s1, $s2, $assign, $teacherStaffId);
+                    });
                     recordSecurityEvent('TEACHER_INTERNALS_UPDATED', $teacherStaffId, "({$teacherRole}) Updated {$subCode} marks for {$regNo}.");
                     $flashSuccess = "Saved marks for {$regNo} ({$subCode}).";
                 }
@@ -539,17 +556,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 if (!isset($scopedRegMap[$regNo]) || $code === '' || $subject === '' || $examDate === '') {
                     $flashError = 'Please complete student, subject code, subject name, and exam date.';
                 } else {
-                    storeUpdate('academics', static function (array $acad) use ($regNo, $code, $subject, $examDate, $grade, $status): array {
-                        $acad['exams'][$regNo][] = [
-                            'id' => 'ex-' . bin2hex(random_bytes(3)),
-                            'code' => $code,
-                            'subject' => $subject,
-                            'exam_date' => $examDate,
-                            'session' => 'FN (09:30 AM)',
-                            'previous_sem_grade' => $grade,
-                            'status' => in_array($status, ['Scheduled', 'Passed', 'Published'], true) ? $status : 'Scheduled',
-                        ];
+                    $examEntry = [
+                        'id' => 'ex-' . bin2hex(random_bytes(3)),
+                        'code' => $code,
+                        'subject' => $subject,
+                        'exam_date' => $examDate,
+                        'session' => 'FN (09:30 AM)',
+                        'previous_sem_grade' => $grade,
+                        'status' => in_array($status, ['Scheduled', 'Passed', 'Published'], true) ? $status : 'Scheduled',
+                    ];
+                    storeUpdate('academics', static function (array $acad) use ($regNo, $examEntry): array {
+                        $acad['exams'][$regNo][] = $examEntry;
                         return $acad;
+                    });
+                    dbRunSync(static function (PDO $pdo) use ($regNo, $examEntry, $teacherStaffId): void {
+                        dbSyncExamRecord($pdo, $regNo, $examEntry, $teacherStaffId);
                     });
                     recordSecurityEvent('TEACHER_EXAM_ADDED', $teacherStaffId, "({$teacherRole}) Added exam record {$code} for {$regNo}.");
                     $flashSuccess = "Saved exam record {$code} for {$regNo}.";
@@ -570,21 +591,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $safeCat = ($teacherRole === 'Lab Assistant')
                     ? 'Lab Notice'
                     : (in_array($category, $allowedCats, true) ? $category : 'Academic Update');
-                storeUpdate('communications', static function (array $cData) use ($regNo, $teacher, $teacherRole, $deptCode, $safeCat, $message): array {
+                $noteEntry = [
+                    'id' => 'note-' . bin2hex(random_bytes(4)),
+                    'reg_no' => $regNo,
+                    'sender_role' => 'teacher',
+                    'sender_id' => $teacher['staff_id'],
+                    'sender_name' => ($teacher['full_name'] ?? $teacher['name']) . " ({$teacherRole} · {$deptCode})",
+                    'category' => $safeCat,
+                    'message' => $message,
+                    'created_at' => date('c'),
+                ];
+                storeUpdate('communications', static function (array $cData) use ($noteEntry): array {
                     $notes = $cData['notes'] ?? [];
-                    array_unshift($notes, [
-                        'id' => 'note-' . bin2hex(random_bytes(4)),
-                        'reg_no' => $regNo,
-                        'sender_role' => 'teacher',
-                        'sender_id' => $teacher['staff_id'],
-                        'sender_name' => ($teacher['full_name'] ?? $teacher['name']) . " ({$teacherRole} · {$deptCode})",
-                        'category' => $safeCat,
-                        'message' => $message,
-                        'created_at' => date('c'),
-                    ]);
+                    array_unshift($notes, $noteEntry);
                     $cData['notes'] = array_slice($notes, 0, 200);
                     return $cData;
                 }, ['notes' => []]);
+                dbRunSync(static function (PDO $pdo) use ($noteEntry): void {
+                    dbSyncNotice($pdo, $noteEntry);
+                });
                 recordSecurityEvent('TEACHER_NOTE_POSTED', $teacherStaffId, "({$teacherRole}) Posted {$safeCat} for {$regNo}.");
                 $flashSuccess = "Remark posted for {$regNo}.";
             }

@@ -2,6 +2,69 @@
 {
     "events": [
         {
+            "time": "2026-12-04T23:59:19+05:30",
+            "ip": "::1",
+            "event": "TEACHER_ADDED",
+            "actor": "admin",
+            "details": "Registered HOD STF123 (test1, CT)."
+        },
+        {
+            "time": "2026-12-04T23:57:58+05:30",
+            "ip": "::1",
+            "event": "LOGIN_SUCCESS",
+            "actor": "admin",
+            "details": "Successful admin sign-in."
+        },
+        {
+            "time": "2026-12-04T23:43:29+05:30",
+            "ip": "::1",
+            "event": "LOGOUT",
+            "actor": "admin",
+            "details": "Admin signed out."
+        },
+        {
+            "time": "2026-12-04T23:43:27+05:30",
+            "ip": "::1",
+            "event": "STUDENT_CREATED",
+            "actor": "admin",
+            "details": "Registered student 24011100 (BM)."
+        },
+        {
+            "time": "2026-12-04T23:42:49+05:30",
+            "ip": "::1",
+            "event": "LOGIN_SUCCESS",
+            "actor": "admin",
+            "details": "Successful admin sign-in."
+        },
+        {
+            "time": "2026-12-04T23:42:06+05:30",
+            "ip": "::1",
+            "event": "LOGOUT",
+            "actor": "admin",
+            "details": "Admin signed out."
+        },
+        {
+            "time": "2026-12-04T23:41:57+05:30",
+            "ip": "::1",
+            "event": "TEACHER_ADDED",
+            "actor": "admin",
+            "details": "Registered HOD STF111 (Test, BM)."
+        },
+        {
+            "time": "2026-12-04T23:38:48+05:30",
+            "ip": "::1",
+            "event": "LOGIN_SUCCESS",
+            "actor": "admin",
+            "details": "Successful admin sign-in."
+        },
+        {
+            "time": "2026-12-04T23:38:13+05:30",
+            "ip": "::1",
+            "event": "LOGIN_FAILED",
+            "actor": "2401111",
+            "details": "Failed student login attempt (1\/5)."
+        },
+        {
             "time": "2026-12-04T23:14:27+05:30",
             "ip": "::1",
             "event": "LOGOUT",

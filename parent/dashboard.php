@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
 require_once __DIR__ . '/../includes/portal_components.php';
+require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 $auth = requireAuth('parent', '../login/parent-login.php');
@@ -65,21 +66,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $flashError = 'Please enter a message between 5 and 500 characters.';
         } else {
             $safeCat = in_array($category, $allowedCats, true) ? $category : 'Leave Request';
-            storeUpdate('communications', static function (array $cData) use ($regNo, $parent, $safeCat, $message): array {
+            $noteEntry = [
+                'id' => 'note-' . bin2hex(random_bytes(4)),
+                'reg_no' => $regNo,
+                'sender_role' => 'parent',
+                'sender_id' => $parent['parent_id'],
+                'sender_name' => (string) $parent['name'] . ' (Parent)',
+                'category' => $safeCat,
+                'message' => $message,
+                'created_at' => date('c'),
+            ];
+            storeUpdate('communications', static function (array $cData) use ($noteEntry): array {
                 $notes = $cData['notes'] ?? [];
-                array_unshift($notes, [
-                    'id' => 'note-' . bin2hex(random_bytes(4)),
-                    'reg_no' => $regNo,
-                    'sender_role' => 'parent',
-                    'sender_id' => $parent['parent_id'],
-                    'sender_name' => (string) $parent['name'] . ' (Parent)',
-                    'category' => $safeCat,
-                    'message' => $message,
-                    'created_at' => date('c'),
-                ]);
+                array_unshift($notes, $noteEntry);
                 $cData['notes'] = array_slice($notes, 0, 200);
                 return $cData;
             }, ['notes' => []]);
+            dbRunSync(static function (PDO $pdo) use ($noteEntry): void {
+                dbSyncNotice($pdo, $noteEntry);
+            });
             recordSecurityEvent('PARENT_NOTE_SENT', $parent['parent_id'], "Sent {$safeCat} for {$regNo}.");
             $flashSuccess = "Your {$safeCat} has been sent to the department faculty.";
             $activeWard = $linkedWards[$regNo];

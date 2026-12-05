@@ -1,0 +1,8 @@
+# Dependencies
+frontend/node_modules/
+node_modules/
+
+# Local config & temp
+admin/includes/config.php
+.DS_Store
+Thumbs.db

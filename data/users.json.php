@@ -23,7 +23,8 @@
             "email": "0002@mptc.local",
             "password_hash": "$2y$12$.obMrbFAz3nL6cKkAj0j8OwVH5HlhBPWIzb\/0qE\/CQ369fP9eFgQi",
             "active": true,
-            "created_at": "2026-12-04T22:04:51+05:30"
+            "created_at": "2026-12-04T22:04:51+05:30",
+            "batch": "B1"
         },
         {
             "id": "stu-05d456f1",
@@ -35,7 +36,8 @@
             "email": "0001@mptc.local",
             "password_hash": "$2y$12$hbc6cXtLksC.lN4phiRBtuthZ7AoeqUIvcmaj.S1lWJnCyb9IhCTW",
             "active": true,
-            "created_at": "2026-12-04T22:25:08+05:30"
+            "created_at": "2026-12-04T22:25:08+05:30",
+            "batch": "B1"
         },
         {
             "id": "stu-eb5f154a",
@@ -47,7 +49,8 @@
             "email": "24011100@mptc.local",
             "password_hash": "$2y$12$I4I.U2q.NriFelD0v7CC2OcSoK0HwEtqQYVx6ZhJ1z\/aVPORDk5ZG",
             "active": true,
-            "created_at": "2026-12-04T23:43:27+05:30"
+            "created_at": "2026-12-04T23:43:27+05:30",
+            "batch": "B1"
         }
     ],
     "teachers": [
@@ -102,6 +105,101 @@
             "photo_path": "..\/uploads\/teachers\/teachers_20261204235918_b62b5441.png",
             "active": true,
             "created_at": "2026-12-04T23:59:18+05:30"
+        },
+        {
+            "id": "tch-hod-ct",
+            "staff_id": "HOD_CT01",
+            "full_name": "Dr. Suresh Babu",
+            "name": "Dr. Suresh Babu",
+            "department": "CT",
+            "role": "HOD",
+            "designation": "Head of Department (CT)",
+            "assigned_class": "",
+            "subjects": [
+                "6131C",
+                "6132A",
+                "5131"
+            ],
+            "password_hash": "$2y$12$uWl5OW8ZcmNF9aHpoh16uOLq7q\/HBdO3ydwTQE3lCSyrSzoTrQENC",
+            "mobile": "9847100001",
+            "active": true,
+            "created_at": "2026-12-05T22:43:49+05:30"
+        },
+        {
+            "id": "tch-subhod-ct",
+            "staff_id": "SUBHOD_CT01",
+            "full_name": "Anitha Krishnan",
+            "name": "Anitha Krishnan",
+            "department": "CT",
+            "role": "Sub HOD",
+            "designation": "Sub HOD · Computer Engineering",
+            "assigned_class": "Semester 4",
+            "subjects": [
+                "4131",
+                "4132",
+                "4136"
+            ],
+            "password_hash": "$2y$12$ulPPgh74HZlUsGoabcbNx.GwB0EvTwdRhM4qj4yVu1msdNKVexQEW",
+            "mobile": "9847100002",
+            "active": true,
+            "created_at": "2026-12-05T22:43:49+05:30"
+        },
+        {
+            "id": "tch-1",
+            "staff_id": "TCH_CT01",
+            "full_name": "Meera Nair",
+            "name": "Meera Nair",
+            "department": "CT",
+            "role": "Teacher",
+            "designation": "Lecturer in Computer Engineering",
+            "assigned_class": "Semester 6",
+            "subjects": [
+                "6131C",
+                "6139C",
+                "4131"
+            ],
+            "password_hash": "$2y$12$nN.PP5BzWKN61hzYCyc3j.3HKrob63PXi4uy7ZYUKkHfT\/kMgSmxq",
+            "mobile": "9847100003",
+            "active": true,
+            "created_at": "2026-12-05T22:43:49+05:30"
+        },
+        {
+            "id": "tch-2",
+            "staff_id": "TCH_BM01",
+            "full_name": "Rajesh Menon",
+            "name": "Rajesh Menon",
+            "department": "BM",
+            "role": "Class Tutor",
+            "designation": "Class Tutor · Biomedical",
+            "assigned_class": "Semester 3",
+            "subjects": [
+                "3061",
+                "3062",
+                "3067"
+            ],
+            "password_hash": "$2y$12$hlDxYukbd88GFofXXIYSEuDAWgMOOzjXPEyNBh9hGWF94uvtFk492",
+            "mobile": "9847100004",
+            "active": true,
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "tch-3",
+            "staff_id": "TCH_EE01",
+            "full_name": "Deepa S",
+            "name": "Deepa S",
+            "department": "EE",
+            "role": "Class Tutor",
+            "designation": "Class Tutor · Electrical & Electronics",
+            "assigned_class": "Semester 6",
+            "subjects": [
+                "6051A",
+                "6057",
+                "6001"
+            ],
+            "password_hash": "$2y$12$vqQkDKhnRy3a.7tctwYbvewBRTvqkmnTari6SPk43JXrwCOQkoMKK",
+            "mobile": "9847100005",
+            "active": true,
+            "created_at": "2026-12-05T22:43:50+05:30"
         }
     ],
     "parents": [

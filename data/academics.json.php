@@ -1938,5 +1938,711 @@
         }
     },
     "internals": [],
-    "exams": []
+    "exams": [],
+    "departments": {
+        "BM": {
+            "code": "BM",
+            "name": "Biomedical Engineering",
+            "short_name": "Biomedical",
+            "active": true
+        },
+        "CT": {
+            "code": "CT",
+            "name": "Computer Engineering",
+            "short_name": "Computer Engg",
+            "active": true
+        },
+        "CG": {
+            "code": "CG",
+            "name": "Computer Science and Technology",
+            "short_name": "Computer Science",
+            "active": true
+        },
+        "EL": {
+            "code": "EL",
+            "name": "Electronics Engineering",
+            "short_name": "Electronics",
+            "active": true
+        },
+        "EE": {
+            "code": "EE",
+            "name": "Electrical & Electronics Engineering",
+            "short_name": "Electrical",
+            "active": true
+        }
+    },
+    "classes": {
+        "BM-S1": {
+            "id": "BM-S1",
+            "department": "BM",
+            "semester": 1,
+            "semester_label": "Semester 1",
+            "year_label": "1st Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "BM-S2": {
+            "id": "BM-S2",
+            "department": "BM",
+            "semester": 2,
+            "semester_label": "Semester 2",
+            "year_label": "2nd Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "BM-S3": {
+            "id": "BM-S3",
+            "department": "BM",
+            "semester": 3,
+            "semester_label": "Semester 3",
+            "year_label": "3rd Semester (2nd Year)",
+            "tutor_staff_id": "TCH_BM01",
+            "academic_year": "2026-2027"
+        },
+        "BM-S4": {
+            "id": "BM-S4",
+            "department": "BM",
+            "semester": 4,
+            "semester_label": "Semester 4",
+            "year_label": "4th Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "BM-S5": {
+            "id": "BM-S5",
+            "department": "BM",
+            "semester": 5,
+            "semester_label": "Semester 5",
+            "year_label": "5th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "BM-S6": {
+            "id": "BM-S6",
+            "department": "BM",
+            "semester": 6,
+            "semester_label": "Semester 6",
+            "year_label": "6th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CT-S1": {
+            "id": "CT-S1",
+            "department": "CT",
+            "semester": 1,
+            "semester_label": "Semester 1",
+            "year_label": "1st Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CT-S2": {
+            "id": "CT-S2",
+            "department": "CT",
+            "semester": 2,
+            "semester_label": "Semester 2",
+            "year_label": "2nd Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CT-S3": {
+            "id": "CT-S3",
+            "department": "CT",
+            "semester": 3,
+            "semester_label": "Semester 3",
+            "year_label": "3rd Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CT-S4": {
+            "id": "CT-S4",
+            "department": "CT",
+            "semester": 4,
+            "semester_label": "Semester 4",
+            "year_label": "4th Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CT-S5": {
+            "id": "CT-S5",
+            "department": "CT",
+            "semester": 5,
+            "semester_label": "Semester 5",
+            "year_label": "5th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CT-S6": {
+            "id": "CT-S6",
+            "department": "CT",
+            "semester": 6,
+            "semester_label": "Semester 6",
+            "year_label": "6th Semester (3rd Year)",
+            "tutor_staff_id": "0001",
+            "academic_year": "2026-2027"
+        },
+        "CG-S1": {
+            "id": "CG-S1",
+            "department": "CG",
+            "semester": 1,
+            "semester_label": "Semester 1",
+            "year_label": "1st Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CG-S2": {
+            "id": "CG-S2",
+            "department": "CG",
+            "semester": 2,
+            "semester_label": "Semester 2",
+            "year_label": "2nd Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CG-S3": {
+            "id": "CG-S3",
+            "department": "CG",
+            "semester": 3,
+            "semester_label": "Semester 3",
+            "year_label": "3rd Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CG-S4": {
+            "id": "CG-S4",
+            "department": "CG",
+            "semester": 4,
+            "semester_label": "Semester 4",
+            "year_label": "4th Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CG-S5": {
+            "id": "CG-S5",
+            "department": "CG",
+            "semester": 5,
+            "semester_label": "Semester 5",
+            "year_label": "5th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "CG-S6": {
+            "id": "CG-S6",
+            "department": "CG",
+            "semester": 6,
+            "semester_label": "Semester 6",
+            "year_label": "6th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EL-S1": {
+            "id": "EL-S1",
+            "department": "EL",
+            "semester": 1,
+            "semester_label": "Semester 1",
+            "year_label": "1st Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EL-S2": {
+            "id": "EL-S2",
+            "department": "EL",
+            "semester": 2,
+            "semester_label": "Semester 2",
+            "year_label": "2nd Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EL-S3": {
+            "id": "EL-S3",
+            "department": "EL",
+            "semester": 3,
+            "semester_label": "Semester 3",
+            "year_label": "3rd Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EL-S4": {
+            "id": "EL-S4",
+            "department": "EL",
+            "semester": 4,
+            "semester_label": "Semester 4",
+            "year_label": "4th Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EL-S5": {
+            "id": "EL-S5",
+            "department": "EL",
+            "semester": 5,
+            "semester_label": "Semester 5",
+            "year_label": "5th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EL-S6": {
+            "id": "EL-S6",
+            "department": "EL",
+            "semester": 6,
+            "semester_label": "Semester 6",
+            "year_label": "6th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EE-S1": {
+            "id": "EE-S1",
+            "department": "EE",
+            "semester": 1,
+            "semester_label": "Semester 1",
+            "year_label": "1st Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EE-S2": {
+            "id": "EE-S2",
+            "department": "EE",
+            "semester": 2,
+            "semester_label": "Semester 2",
+            "year_label": "2nd Semester (1st Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EE-S3": {
+            "id": "EE-S3",
+            "department": "EE",
+            "semester": 3,
+            "semester_label": "Semester 3",
+            "year_label": "3rd Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EE-S4": {
+            "id": "EE-S4",
+            "department": "EE",
+            "semester": 4,
+            "semester_label": "Semester 4",
+            "year_label": "4th Semester (2nd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EE-S5": {
+            "id": "EE-S5",
+            "department": "EE",
+            "semester": 5,
+            "semester_label": "Semester 5",
+            "year_label": "5th Semester (3rd Year)",
+            "tutor_staff_id": "",
+            "academic_year": "2026-2027"
+        },
+        "EE-S6": {
+            "id": "EE-S6",
+            "department": "EE",
+            "semester": 6,
+            "semester_label": "Semester 6",
+            "year_label": "6th Semester (3rd Year)",
+            "tutor_staff_id": "TCH_EE01",
+            "academic_year": "2026-2027"
+        }
+    },
+    "batches": [
+        {
+            "id": "ct-s6-b1",
+            "class_id": "CT-S6",
+            "department": "CT",
+            "semester": 6,
+            "code": "B1",
+            "name": "Batch B1",
+            "lab_code": "CT-LAB1",
+            "active": true
+        },
+        {
+            "id": "ct-s6-b2",
+            "class_id": "CT-S6",
+            "department": "CT",
+            "semester": 6,
+            "code": "B2",
+            "name": "Batch B2",
+            "lab_code": "CT-LAB1",
+            "active": true
+        },
+        {
+            "id": "ct-s6-b3",
+            "class_id": "CT-S6",
+            "department": "CT",
+            "semester": 6,
+            "code": "B3",
+            "name": "Batch B3",
+            "lab_code": "CT-LAB1",
+            "active": true
+        },
+        {
+            "id": "ct-s4-b1",
+            "class_id": "CT-S4",
+            "department": "CT",
+            "semester": 4,
+            "code": "B1",
+            "name": "Batch B1",
+            "lab_code": "CT-LAB2",
+            "active": true
+        },
+        {
+            "id": "ct-s4-b2",
+            "class_id": "CT-S4",
+            "department": "CT",
+            "semester": 4,
+            "code": "B2",
+            "name": "Batch B2",
+            "lab_code": "CT-LAB2",
+            "active": true
+        },
+        {
+            "id": "ct-s4-b3",
+            "class_id": "CT-S4",
+            "department": "CT",
+            "semester": 4,
+            "code": "B3",
+            "name": "Batch B3",
+            "lab_code": "CT-LAB2",
+            "active": true
+        },
+        {
+            "id": "bm-s3-b1",
+            "class_id": "BM-S3",
+            "department": "BM",
+            "semester": 3,
+            "code": "B1",
+            "name": "Batch B1",
+            "lab_code": "BM-LAB1",
+            "active": true
+        },
+        {
+            "id": "bm-s3-b2",
+            "class_id": "BM-S3",
+            "department": "BM",
+            "semester": 3,
+            "code": "B2",
+            "name": "Batch B2",
+            "lab_code": "BM-LAB1",
+            "active": true
+        },
+        {
+            "id": "bm-s3-b3",
+            "class_id": "BM-S3",
+            "department": "BM",
+            "semester": 3,
+            "code": "B3",
+            "name": "Batch B3",
+            "lab_code": "BM-LAB1",
+            "active": true
+        },
+        {
+            "id": "ee-s6-b1",
+            "class_id": "EE-S6",
+            "department": "EE",
+            "semester": 6,
+            "code": "B1",
+            "name": "Batch B1",
+            "lab_code": "EE-LAB1",
+            "active": true
+        },
+        {
+            "id": "ee-s6-b2",
+            "class_id": "EE-S6",
+            "department": "EE",
+            "semester": 6,
+            "code": "B2",
+            "name": "Batch B2",
+            "lab_code": "EE-LAB1",
+            "active": true
+        },
+        {
+            "id": "ee-s6-b3",
+            "class_id": "EE-S6",
+            "department": "EE",
+            "semester": 6,
+            "code": "B3",
+            "name": "Batch B3",
+            "lab_code": "EE-LAB1",
+            "active": true
+        }
+    ],
+    "labs": [
+        {
+            "id": "lab-ct-1",
+            "code": "CT-LAB1",
+            "name": "Software & Web Programming Lab",
+            "department": "CT",
+            "semester": 6,
+            "room_no": "CT Block 201",
+            "capacity": 32,
+            "incharge_staff_id": "0001",
+            "active": true
+        },
+        {
+            "id": "lab-ct-2",
+            "code": "CT-LAB2",
+            "name": "Linux & Computer Networks Lab",
+            "department": "CT",
+            "semester": 4,
+            "room_no": "CT Block 202",
+            "capacity": 30,
+            "incharge_staff_id": "SUBHOD_CT01",
+            "active": true
+        },
+        {
+            "id": "lab-bm-1",
+            "code": "BM-LAB1",
+            "name": "Biomedical Sensors & Instrumentation Lab",
+            "department": "BM",
+            "semester": 3,
+            "room_no": "BM Block 104",
+            "capacity": 28,
+            "incharge_staff_id": "TCH_BM01",
+            "active": true
+        },
+        {
+            "id": "lab-cg-1",
+            "code": "CG-LAB1",
+            "name": "Cloud & Cybersecurity Lab",
+            "department": "CG",
+            "semester": 6,
+            "room_no": "CG Block 301",
+            "capacity": 30,
+            "incharge_staff_id": "",
+            "active": true
+        },
+        {
+            "id": "lab-el-1",
+            "code": "EL-LAB1",
+            "name": "Embedded Systems & PCB Lab",
+            "department": "EL",
+            "semester": 5,
+            "room_no": "EL Block 102",
+            "capacity": 30,
+            "incharge_staff_id": "",
+            "active": true
+        },
+        {
+            "id": "lab-ee-1",
+            "code": "EE-LAB1",
+            "name": "Electrical Machines & CAD Lab",
+            "department": "EE",
+            "semester": 6,
+            "room_no": "EE Workshop 01",
+            "capacity": 30,
+            "incharge_staff_id": "TCH_EE01",
+            "active": true
+        }
+    ],
+    "teacher_assignments": [
+        {
+            "id": "ta-b7d9f8fc",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6001",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-3303aa88",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6002",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-9476cfcb",
+            "staff_id": "STF111",
+            "department": "BM",
+            "semester": 1,
+            "class_id": "BM-S1",
+            "subject_code": "4132",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-dd6d08a0",
+            "staff_id": "STF123",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "1243",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-b5deff63",
+            "staff_id": "HOD_CT01",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6131C",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-9dc013fd",
+            "staff_id": "HOD_CT01",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6132A",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-e631dd1b",
+            "staff_id": "HOD_CT01",
+            "department": "CT",
+            "semester": 5,
+            "class_id": "CT-S5",
+            "subject_code": "5131",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-651f6c25",
+            "staff_id": "SUBHOD_CT01",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4131",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-4b5d7eef",
+            "staff_id": "SUBHOD_CT01",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4132",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-f1fc64f1",
+            "staff_id": "SUBHOD_CT01",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4136",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-c5d873b4",
+            "staff_id": "TCH_CT01",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6131C",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-30d9e672",
+            "staff_id": "TCH_CT01",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6139C",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-4a29507c",
+            "staff_id": "TCH_CT01",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4131",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-043fa817",
+            "staff_id": "TCH_BM01",
+            "department": "BM",
+            "semester": 3,
+            "class_id": "BM-S3",
+            "subject_code": "3061",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-bc6d5ff2",
+            "staff_id": "TCH_BM01",
+            "department": "BM",
+            "semester": 3,
+            "class_id": "BM-S3",
+            "subject_code": "3062",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-086ab451",
+            "staff_id": "TCH_BM01",
+            "department": "BM",
+            "semester": 3,
+            "class_id": "BM-S3",
+            "subject_code": "3067",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-437b0656",
+            "staff_id": "TCH_EE01",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6051A",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-2ae410c0",
+            "staff_id": "TCH_EE01",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6057",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        },
+        {
+            "id": "ta-88164e21",
+            "staff_id": "TCH_EE01",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6001",
+            "batch": "ALL",
+            "assigned_by": "System Seed",
+            "created_at": "2026-12-05T22:43:50+05:30"
+        }
+    ],
+    "attendance_sessions": []
 }

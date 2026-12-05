@@ -125,16 +125,19 @@ if ($tab === 'reports' && in_array('reports', $allowedTabs, true) && (($_GET['ex
     $repStudents = resolveTeacherStudentsForScope($allStudents, $repDept, $repSem, 'ALL');
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="class_report_' . $repDept . '_S' . $repSem . '.csv"');
+    $safeCsv = static function (string $v): string {
+        return ($v !== '' && in_array($v[0], ['=', '+', '-', '@', "\t", "\r"], true)) ? "'" . $v : $v;
+    };
     $out = fopen('php://output', 'w');
     fputcsv($out, ['Reg No', 'Student Name', 'Department', 'Semester', 'Batch', 'Present', 'Late', 'Absent', 'Total Periods', 'Attendance %', 'Att Mark (/5)', 'Eligibility']);
     foreach ($repStudents as $stu) {
         $an = buildStudentAttendanceAnalytics($stu, $academics);
         fputcsv($out, [
-            (string) $stu['reg_no'],
-            (string) ($stu['name'] ?? ''),
-            $repDept,
+            $safeCsv((string) $stu['reg_no']),
+            $safeCsv((string) ($stu['name'] ?? '')),
+            $safeCsv($repDept),
             'Semester ' . $repSem,
-            (string) ($stu['batch'] ?? 'B1'),
+            $safeCsv((string) ($stu['batch'] ?? 'B1')),
             $an['present_count'],
             $an['late_count'],
             $an['absent_count'],

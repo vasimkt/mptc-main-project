@@ -103,13 +103,105 @@ function getStudentOngoingPeriod(array $periodSlots): ?int
     return null;
 }
 
-$validTabs = ['overview', 'attendance', 'marks', 'reports', 'materials', 'timetable', 'profile'];
+$validTabs = ['overview', 'attendance', 'marks', 'reports', 'materials', 'timetable', 'resume', 'profile'];
 $tab = $_GET['tab'] ?? 'overview';
 if (!in_array($tab, $validTabs, true)) {
     $tab = 'overview';
 }
 
 $csrf = getCsrfToken();
+$flashSuccess = '';
+$flashError = '';
+
+if (!function_exists('safeCsvCell')) {
+    function safeCsvCell(string $val): string
+    {
+        if ($val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $val;
+        }
+        return $val;
+    }
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '') === 'save_resume') {
+    $tab = 'resume';
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+        $flashError = 'Security token mismatch. Please refresh and try again.';
+    } else {
+        $rFullName = substr(trim((string) ($_POST['full_name'] ?? $stuName)), 0, 120);
+        $rHeadline = substr(trim((string) ($_POST['headline'] ?? '')), 0, 140);
+        $rPhone = substr(trim((string) ($_POST['phone'] ?? '')), 0, 40);
+        $rEmail = substr(trim((string) ($_POST['email'] ?? '')), 0, 120);
+        $rLocation = substr(trim((string) ($_POST['location'] ?? '')), 0, 120);
+        $rLinkedin = substr(trim((string) ($_POST['linkedin'] ?? '')), 0, 160);
+        $rSummary = substr(trim((string) ($_POST['summary'] ?? '')), 0, 1500);
+        $rEduTitle = substr(trim((string) ($_POST['edu_title'] ?? '')), 0, 160);
+        $rEduInst = substr(trim((string) ($_POST['edu_inst'] ?? '')), 0, 180);
+        $rEduDate = substr(trim((string) ($_POST['edu_date'] ?? '')), 0, 60);
+        $rEduGpa = substr(trim((string) ($_POST['edu_gpa'] ?? '')), 0, 60);
+        $rEdu2Title = substr(trim((string) ($_POST['edu2_title'] ?? '')), 0, 160);
+        $rEdu2Inst = substr(trim((string) ($_POST['edu2_inst'] ?? '')), 0, 180);
+        $rEdu2Date = substr(trim((string) ($_POST['edu2_date'] ?? '')), 0, 60);
+        $rSkills = substr(trim((string) ($_POST['skills'] ?? '')), 0, 1000);
+        $rExpRole = substr(trim((string) ($_POST['exp_role'] ?? '')), 0, 140);
+        $rExpOrg = substr(trim((string) ($_POST['exp_org'] ?? '')), 0, 160);
+        $rExpDate = substr(trim((string) ($_POST['exp_date'] ?? '')), 0, 60);
+        $rExpBullets = substr(trim((string) ($_POST['exp_bullets'] ?? '')), 0, 2000);
+        $rProj1Title = substr(trim((string) ($_POST['proj1_title'] ?? '')), 0, 160);
+        $rProj1Stack = substr(trim((string) ($_POST['proj1_stack'] ?? '')), 0, 160);
+        $rProj1Bullets = substr(trim((string) ($_POST['proj1_bullets'] ?? '')), 0, 1500);
+        $rProj2Title = substr(trim((string) ($_POST['proj2_title'] ?? '')), 0, 160);
+        $rProj2Stack = substr(trim((string) ($_POST['proj2_stack'] ?? '')), 0, 160);
+        $rProj2Bullets = substr(trim((string) ($_POST['proj2_bullets'] ?? '')), 0, 1500);
+        $rCerts = substr(trim((string) ($_POST['certifications'] ?? '')), 0, 1500);
+
+        if (strlen($rFullName) < 2) {
+            $flashError = 'Please enter your full name for the resume.';
+        } else {
+            storeUpdate('resumes', static function (array $all) use (
+                $regNo, $rFullName, $rHeadline, $rPhone, $rEmail, $rLocation, $rLinkedin,
+                $rSummary, $rEduTitle, $rEduInst, $rEduDate, $rEduGpa,
+                $rEdu2Title, $rEdu2Inst, $rEdu2Date, $rSkills,
+                $rExpRole, $rExpOrg, $rExpDate, $rExpBullets,
+                $rProj1Title, $rProj1Stack, $rProj1Bullets,
+                $rProj2Title, $rProj2Stack, $rProj2Bullets, $rCerts
+            ): array {
+                $all[$regNo] = [
+                    'full_name' => $rFullName,
+                    'headline' => $rHeadline,
+                    'phone' => $rPhone,
+                    'email' => $rEmail,
+                    'location' => $rLocation,
+                    'linkedin' => $rLinkedin,
+                    'summary' => $rSummary,
+                    'edu_title' => $rEduTitle,
+                    'edu_inst' => $rEduInst,
+                    'edu_date' => $rEduDate,
+                    'edu_gpa' => $rEduGpa,
+                    'edu2_title' => $rEdu2Title,
+                    'edu2_inst' => $rEdu2Inst,
+                    'edu2_date' => $rEdu2Date,
+                    'skills' => $rSkills,
+                    'exp_role' => $rExpRole,
+                    'exp_org' => $rExpOrg,
+                    'exp_date' => $rExpDate,
+                    'exp_bullets' => $rExpBullets,
+                    'proj1_title' => $rProj1Title,
+                    'proj1_stack' => $rProj1Stack,
+                    'proj1_bullets' => $rProj1Bullets,
+                    'proj2_title' => $rProj2Title,
+                    'proj2_stack' => $rProj2Stack,
+                    'proj2_bullets' => $rProj2Bullets,
+                    'certifications' => $rCerts,
+                    'updated_at' => date('c'),
+                ];
+                return $all;
+            });
+            $flashSuccess = 'Your ATS-friendly resume has been saved.';
+        }
+    }
+}
+
 $analytics = buildStudentAttendanceAnalytics($student, $academics);
 
 // Export own CSV report (view/download only for logged-in student)
@@ -118,14 +210,14 @@ if ($tab === 'reports' && (($_GET['export'] ?? '') === 'csv')) {
     header('Content-Disposition: attachment; filename="academic_report_' . $regNo . '.csv"');
     $out = fopen('php://output', 'w');
     fputcsv($out, ['Register No', 'Name', 'Department', 'Semester', 'Batch', 'Overall Attendance %', 'Eligibility']);
-    fputcsv($out, [$regNo, $stuName, $deptCode, $semLabel, $batchCode, number_format($analytics['overall_pct'], 1) . '%', $analytics['overall_pct'] >= 75 ? 'Eligible' : 'Shortage']);
+    fputcsv($out, [safeCsvCell($regNo), safeCsvCell($stuName), safeCsvCell($deptCode), safeCsvCell($semLabel), safeCsvCell($batchCode), number_format($analytics['overall_pct'], 1) . '%', $analytics['overall_pct'] >= 75 ? 'Eligible' : 'Shortage']);
     fputcsv($out, []);
     fputcsv($out, ['Subject Code', 'Subject Name', 'Test (/20)', 'Assignment (/10)', 'Schematic (/10)', 'Internal (/50)', 'Attendance %', 'Mode', 'Att Mark (/5)']);
     foreach ($classSubjects as $sub) {
         $asmt = computeStudentSubjectAssessment($student, (string) ($sub['code'] ?? ''), $academics, $analytics);
         fputcsv($out, [
-            (string) ($sub['code'] ?? ''),
-            (string) ($sub['name'] ?? ''),
+            safeCsvCell((string) ($sub['code'] ?? '')),
+            safeCsvCell((string) ($sub['name'] ?? '')),
             $asmt['test'],
             $asmt['assignment'],
             $asmt['schematic'],
@@ -325,6 +417,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
             <a class="tab-link" href="?tab=reports" <?= $tab === 'reports' ? 'aria-current="page"' : '' ?>>📄 Reports</a>
             <a class="tab-link" href="?tab=materials" <?= $tab === 'materials' ? 'aria-current="page"' : '' ?>>📚 Notes &amp; Question Banks</a>
             <a class="tab-link" href="?tab=timetable" <?= $tab === 'timetable' ? 'aria-current="page"' : '' ?>>🕒 Timetable</a>
+            <a class="tab-link" href="?tab=resume" <?= $tab === 'resume' ? 'aria-current="page"' : '' ?>>📄 Resume Builder</a>
             <a class="tab-link" href="?tab=profile" <?= $tab === 'profile' ? 'aria-current="page"' : '' ?>>👤 Profile</a>
         </div>
     </nav>
@@ -732,6 +825,330 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                 </div>
             </section>
 
+        <?php elseif ($tab === 'resume'):
+            $allResumes = storeRead('resumes', []);
+            $savedResume = is_array($allResumes[$regNo] ?? null) ? $allResumes[$regNo] : [];
+            $defaultSkills = match ($deptCode) {
+                'CT', 'CG' => 'C | Java | Python | HTML5 | CSS3 | JavaScript | SQL | Linux | Git',
+                'BM' => 'Biomedical Instrumentation | Biosignal Analysis | Medical Imaging | Circuit Design | Lab Safety',
+                'EL' => 'Analog & Digital Electronics | Embedded C | Microcontrollers | PCB Design | MATLAB',
+                'EE' => 'Electrical Machines | Power Electronics | PLC & Automation | Electrical CAD | Wiring & Testing',
+                default => 'Engineering Fundamentals | Technical Documentation | Problem Solving | Team Collaboration',
+            };
+            $resData = array_merge([
+                'full_name' => $stuName,
+                'headline' => "Diploma in {$deptName} Student",
+                'phone' => (string) ($student['mobile'] ?? '+91 90000 00000'),
+                'email' => (string) ($student['email'] ?? strtolower($regNo) . '@mptc.local'),
+                'location' => 'Vadakara, Kozhikode, Kerala',
+                'linkedin' => 'linkedin.com/in/' . strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $stuName)),
+                'summary' => "Detail-oriented {$deptName} diploma student ({$semLabel}) at Model Polytechnic College, Vadakara. Strong foundation in core engineering coursework, hands-on laboratory practice, and collaborative technical projects.",
+                'edu_title' => "Diploma in {$deptName}",
+                'edu_inst' => 'Model Polytechnic College, Vadakara (BTE Kerala)',
+                'edu_date' => '2024 – Present',
+                'edu_gpa' => $semLabel . ' · Reg: ' . $regNo,
+                'edu2_title' => 'SSLC / Higher Secondary Education',
+                'edu2_inst' => 'Kerala Board of Public Examinations',
+                'edu2_date' => '2024',
+                'skills' => $defaultSkills,
+                'exp_role' => 'Industrial Training / Lab Intern',
+                'exp_org' => 'Department Laboratory & Mini-Project Team, Vadakara',
+                'exp_date' => '2025 – Present',
+                'exp_bullets' => "Completed hands-on practical lab sessions in {$deptName}.\nCollaborated with peers on testing, troubleshooting, and technical documentation.\nMaintained lab safety standards and structured project reports.",
+                'proj1_title' => "{$deptName} Academic Mini Project",
+                'proj1_stack' => ($deptCode === 'CT' || $deptCode === 'CG') ? 'PHP, MySQL, HTML/CSS, JavaScript' : 'Hardware Prototype & Lab Testing',
+                'proj1_bullets' => "Designed and implemented a working academic module aligned with BTE Kerala syllabus.\nVerified functionality through structured test cases and faculty review.",
+                'proj2_title' => '',
+                'proj2_stack' => '',
+                'proj2_bullets' => '',
+                'certifications' => "Diploma Coursework — Model Polytechnic College, Vadakara\nActive Participation in Technical Workshops & Seminar",
+            ], $savedResume);
+            $splitLines = static fn(string $raw): array => array_values(array_filter(
+                array_map('trim', preg_split('/\r\n|\r|\n/', $raw) ?: []),
+                static fn(string $x): bool => $x !== ''
+            ));
+        ?>
+            <div class="no-print">
+                <h1 class="section-heading">ATS-Friendly Resume Builder</h1>
+                <p class="section-sub">Edit your personal details below to generate a clean, single-column ATS resume in exact standard section order: Summary → Education → Skills → Experience → Projects → Certifications.</p>
+                <?php if ($flashSuccess !== ''): ?><div class="alert alert-success"><?= htmlspecialchars($flashSuccess, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+                <?php if ($flashError !== ''): ?><div class="alert alert-error"><?= htmlspecialchars($flashError, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+            </div>
+
+            <div class="resume-workspace">
+                <section class="panel no-print resume-editor-panel">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                        <h2 class="panel-title" style="margin:0;">Edit Resume Details</h2>
+                        <button type="button" id="btn-print-resume" class="btn btn-secondary btn-sm">🖨 Print / Save PDF</button>
+                    </div>
+                    <form method="POST" action="?tab=resume" id="resume-form">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action" value="save_resume">
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-name">Full Name</label>
+                                <input type="text" id="res-name" name="full_name" data-preview="pv-name" value="<?= htmlspecialchars($resData['full_name'], ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="field">
+                                <label for="res-head">Role / Headline</label>
+                                <input type="text" id="res-head" name="headline" data-preview="pv-headline" value="<?= htmlspecialchars($resData['headline'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-phone">Phone</label>
+                                <input type="text" id="res-phone" name="phone" data-preview="pv-phone" value="<?= htmlspecialchars($resData['phone'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-email">Email</label>
+                                <input type="email" id="res-email" name="email" data-preview="pv-email" value="<?= htmlspecialchars($resData['email'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-loc">Location</label>
+                                <input type="text" id="res-loc" name="location" data-preview="pv-loc" value="<?= htmlspecialchars($resData['location'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-link">LinkedIn / GitHub</label>
+                                <input type="text" id="res-link" name="linkedin" data-preview="pv-link" value="<?= htmlspecialchars($resData['linkedin'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="res-sum">1. Professional Summary</label>
+                            <textarea id="res-sum" name="summary" rows="3" data-preview="pv-summary"><?= htmlspecialchars($resData['summary'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-edu1">2. Education (Diploma / Degree)</label>
+                                <input type="text" id="res-edu1" name="edu_title" data-preview="pv-edu1-title" value="<?= htmlspecialchars($resData['edu_title'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-edu1-dt">Dates</label>
+                                <input type="text" id="res-edu1-dt" name="edu_date" data-preview="pv-edu1-date" value="<?= htmlspecialchars($resData['edu_date'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-edu1-inst">College / Institution</label>
+                                <input type="text" id="res-edu1-inst" name="edu_inst" data-preview="pv-edu1-inst" value="<?= htmlspecialchars($resData['edu_inst'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-edu1-gpa">Semester / GPA / Score</label>
+                                <input type="text" id="res-edu1-gpa" name="edu_gpa" data-preview="pv-edu1-gpa" value="<?= htmlspecialchars($resData['edu_gpa'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-edu2">Previous Education (Optional)</label>
+                                <input type="text" id="res-edu2" name="edu2_title" data-preview="pv-edu2-title" value="<?= htmlspecialchars($resData['edu2_title'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-edu2-inst">School / Board</label>
+                                <input type="text" id="res-edu2-inst" name="edu2_inst" data-preview="pv-edu2-inst" value="<?= htmlspecialchars($resData['edu2_inst'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-edu2-dt">Year</label>
+                                <input type="text" id="res-edu2-dt" name="edu2_date" data-preview="pv-edu2-date" value="<?= htmlspecialchars($resData['edu2_date'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="res-skills">3. Skills (separate with | )</label>
+                            <textarea id="res-skills" name="skills" rows="2" data-preview="pv-skills"><?= htmlspecialchars($resData['skills'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-exp-role">4. Experience / Internship Role</label>
+                                <input type="text" id="res-exp-role" name="exp_role" data-preview="pv-exp-role" value="<?= htmlspecialchars($resData['exp_role'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-exp-dt">Dates</label>
+                                <input type="text" id="res-exp-dt" name="exp_date" data-preview="pv-exp-date" value="<?= htmlspecialchars($resData['exp_date'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="res-exp-org">Organization &amp; Location</label>
+                            <input type="text" id="res-exp-org" name="exp_org" data-preview="pv-exp-org" value="<?= htmlspecialchars($resData['exp_org'], ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="field">
+                            <label for="res-exp-bul">Experience Bullet Points (one per line)</label>
+                            <textarea id="res-exp-bul" name="exp_bullets" rows="3" data-bullets="pv-exp-bullets"><?= htmlspecialchars($resData['exp_bullets'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-p1-t">5. Project 1 Title</label>
+                                <input type="text" id="res-p1-t" name="proj1_title" data-preview="pv-p1-title" value="<?= htmlspecialchars($resData['proj1_title'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-p1-s">Tech Stack</label>
+                                <input type="text" id="res-p1-s" name="proj1_stack" data-preview="pv-p1-stack" value="<?= htmlspecialchars($resData['proj1_stack'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="res-p1-b">Project 1 Bullet Points (one per line)</label>
+                            <textarea id="res-p1-b" name="proj1_bullets" rows="2" data-bullets="pv-p1-bullets"><?= htmlspecialchars($resData['proj1_bullets'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="res-p2-t">Project 2 Title (Optional)</label>
+                                <input type="text" id="res-p2-t" name="proj2_title" data-preview="pv-p2-title" value="<?= htmlspecialchars($resData['proj2_title'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="res-p2-s">Tech Stack</label>
+                                <input type="text" id="res-p2-s" name="proj2_stack" data-preview="pv-p2-stack" value="<?= htmlspecialchars($resData['proj2_stack'], ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="res-p2-b">Project 2 Bullet Points (one per line)</label>
+                            <textarea id="res-p2-b" name="proj2_bullets" rows="2" data-bullets="pv-p2-bullets"><?= htmlspecialchars($resData['proj2_bullets'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <div class="field">
+                            <label for="res-certs">6. Certifications (one per line)</label>
+                            <textarea id="res-certs" name="certifications" rows="3" data-bullets="pv-certs-bullets"><?= htmlspecialchars($resData['certifications'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" style="width:100%;">Save My Resume</button>
+                    </form>
+                </section>
+
+                <article class="ats-resume-sheet" aria-label="ATS-Friendly Resume Preview">
+                    <div class="ats-bar-top"></div>
+                    <div class="ats-sheet-inner">
+                        <header class="ats-header">
+                            <div class="ats-avatar">
+                                <?php if ($photoPath !== ''): ?>
+                                    <img src="<?= htmlspecialchars($photoPath, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($resData['full_name'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?php else: ?>
+                                    <span><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <div>
+                                <h2 class="ats-name" id="pv-name"><?= htmlspecialchars($resData['full_name'], ENT_QUOTES, 'UTF-8') ?></h2>
+                                <p class="ats-headline" id="pv-headline"><?= htmlspecialchars($resData['headline'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <div class="ats-contact-row">
+                                    <span class="ats-contact-item">📞 <span id="pv-phone"><?= htmlspecialchars($resData['phone'], ENT_QUOTES, 'UTF-8') ?></span></span>
+                                    <span class="ats-contact-item">✉ <span id="pv-email"><?= htmlspecialchars($resData['email'], ENT_QUOTES, 'UTF-8') ?></span></span>
+                                    <span class="ats-contact-item">📍 <span id="pv-loc"><?= htmlspecialchars($resData['location'], ENT_QUOTES, 'UTF-8') ?></span></span>
+                                    <span class="ats-contact-item">🔗 <span id="pv-link"><?= htmlspecialchars($resData['linkedin'], ENT_QUOTES, 'UTF-8') ?></span></span>
+                                </div>
+                            </div>
+                        </header>
+
+                        <section class="ats-section">
+                            <div class="ats-sec-head">
+                                <span class="ats-sec-icon" aria-hidden="true">👤</span>
+                                <h3 class="ats-sec-title">Professional Summary</h3>
+                            </div>
+                            <p class="ats-summary-text" id="pv-summary"><?= htmlspecialchars($resData['summary'], ENT_QUOTES, 'UTF-8') ?></p>
+                        </section>
+
+                        <section class="ats-section">
+                            <div class="ats-sec-head">
+                                <span class="ats-sec-icon" aria-hidden="true">🎓</span>
+                                <h3 class="ats-sec-title">Education</h3>
+                            </div>
+                            <div class="ats-entry">
+                                <div class="ats-entry-top">
+                                    <span class="ats-entry-title" id="pv-edu1-title"><?= htmlspecialchars($resData['edu_title'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="ats-entry-date" id="pv-edu1-date"><?= htmlspecialchars($resData['edu_date'], ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                                <div class="ats-entry-sub" id="pv-edu1-inst"><?= htmlspecialchars($resData['edu_inst'], ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="ats-entry-sub" id="pv-edu1-gpa"><?= htmlspecialchars($resData['edu_gpa'], ENT_QUOTES, 'UTF-8') ?></div>
+                            </div>
+                            <?php if ($resData['edu2_title'] !== ''): ?>
+                                <div class="ats-entry">
+                                    <div class="ats-entry-top">
+                                        <span class="ats-entry-title" id="pv-edu2-title"><?= htmlspecialchars($resData['edu2_title'], ENT_QUOTES, 'UTF-8') ?></span>
+                                        <span class="ats-entry-date" id="pv-edu2-date"><?= htmlspecialchars($resData['edu2_date'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+                                    <div class="ats-entry-sub" id="pv-edu2-inst"><?= htmlspecialchars($resData['edu2_inst'], ENT_QUOTES, 'UTF-8') ?></div>
+                                </div>
+                            <?php endif; ?>
+                        </section>
+
+                        <section class="ats-section">
+                            <div class="ats-sec-head">
+                                <span class="ats-sec-icon" aria-hidden="true">&lt;/&gt;</span>
+                                <h3 class="ats-sec-title">Skills</h3>
+                            </div>
+                            <div class="ats-skills-line" id="pv-skills"><?= htmlspecialchars($resData['skills'], ENT_QUOTES, 'UTF-8') ?></div>
+                        </section>
+
+                        <section class="ats-section">
+                            <div class="ats-sec-head">
+                                <span class="ats-sec-icon" aria-hidden="true">💼</span>
+                                <h3 class="ats-sec-title">Experience</h3>
+                            </div>
+                            <div class="ats-entry">
+                                <div class="ats-entry-top">
+                                    <span class="ats-entry-title" id="pv-exp-role"><?= htmlspecialchars($resData['exp_role'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="ats-entry-date" id="pv-exp-date"><?= htmlspecialchars($resData['exp_date'], ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                                <div class="ats-entry-sub" id="pv-exp-org"><?= htmlspecialchars($resData['exp_org'], ENT_QUOTES, 'UTF-8') ?></div>
+                                <ul class="ats-bullets" id="pv-exp-bullets">
+                                    <?php foreach ($splitLines($resData['exp_bullets']) as $b): ?>
+                                        <li><?= htmlspecialchars($b, ENT_QUOTES, 'UTF-8') ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </div>
+                        </section>
+
+                        <section class="ats-section">
+                            <div class="ats-sec-head">
+                                <span class="ats-sec-icon" aria-hidden="true">🚀</span>
+                                <h3 class="ats-sec-title">Projects</h3>
+                            </div>
+                            <div class="ats-entry">
+                                <div class="ats-entry-top">
+                                    <span class="ats-entry-title"><span id="pv-p1-title"><?= htmlspecialchars($resData['proj1_title'], ENT_QUOTES, 'UTF-8') ?></span> | <em style="font-weight:500;" id="pv-p1-stack"><?= htmlspecialchars($resData['proj1_stack'], ENT_QUOTES, 'UTF-8') ?></em></span>
+                                </div>
+                                <ul class="ats-bullets" id="pv-p1-bullets">
+                                    <?php foreach ($splitLines($resData['proj1_bullets']) as $b): ?>
+                                        <li><?= htmlspecialchars($b, ENT_QUOTES, 'UTF-8') ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </div>
+                            <?php if ($resData['proj2_title'] !== ''): ?>
+                                <div class="ats-entry">
+                                    <div class="ats-entry-top">
+                                        <span class="ats-entry-title"><span id="pv-p2-title"><?= htmlspecialchars($resData['proj2_title'], ENT_QUOTES, 'UTF-8') ?></span> | <em style="font-weight:500;" id="pv-p2-stack"><?= htmlspecialchars($resData['proj2_stack'], ENT_QUOTES, 'UTF-8') ?></em></span>
+                                    </div>
+                                    <ul class="ats-bullets" id="pv-p2-bullets">
+                                        <?php foreach ($splitLines($resData['proj2_bullets']) as $b): ?>
+                                            <li><?= htmlspecialchars($b, ENT_QUOTES, 'UTF-8') ?></li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            <?php endif; ?>
+                        </section>
+
+                        <section class="ats-section">
+                            <div class="ats-sec-head">
+                                <span class="ats-sec-icon" aria-hidden="true">🏅</span>
+                                <h3 class="ats-sec-title">Certifications</h3>
+                            </div>
+                            <ul class="ats-bullets" id="pv-certs-bullets">
+                                <?php foreach ($splitLines($resData['certifications']) as $b): ?>
+                                    <li><?= htmlspecialchars($b, ENT_QUOTES, 'UTF-8') ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </section>
+                    </div>
+                    <div class="ats-bar-bottom"></div>
+                </article>
+            </div>
+
         <?php elseif ($tab === 'profile'): ?>
             <h1 class="section-heading">Student Profile</h1>
             <p class="section-sub">Your academic enrollment, internal batch, class tutor, and account details.</p>
@@ -782,6 +1199,25 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
     <script nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
     (() => {
         document.getElementById('btn-print-student-report')?.addEventListener('click', () => window.print());
+        document.getElementById('btn-print-resume')?.addEventListener('click', () => window.print());
+        document.querySelectorAll('[data-preview]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const target = document.getElementById(el.getAttribute('data-preview'));
+                if (target) target.textContent = el.value;
+            });
+        });
+        document.querySelectorAll('[data-bullets]').forEach((el) => {
+            el.addEventListener('input', () => {
+                const ul = document.getElementById(el.getAttribute('data-bullets'));
+                if (!ul) return;
+                ul.textContent = '';
+                el.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach((line) => {
+                    const li = document.createElement('li');
+                    li.textContent = line;
+                    ul.appendChild(li);
+                });
+            });
+        });
     })();
     </script>
 </body>

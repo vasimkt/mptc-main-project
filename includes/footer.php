@@ -18,9 +18,10 @@ $basePath = $basePath ?? '../';
                 <h4>Quick Links</h4>
                 <ul>
                     <li><a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>index.html">Home</a></li>
+                    <li><a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>resources.php">Question Banks &amp; Notes</a></li>
                     <li><a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>about/">About Us</a></li>
                     <li><a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>administration/">Administration</a></li>
-                    <li><a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>index.html#departments">Departments</a></li>
+                    <li><a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/">Departments</a></li>
                     <li><a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>contact/">Contact Us</a></li>
                 </ul>
             </div>

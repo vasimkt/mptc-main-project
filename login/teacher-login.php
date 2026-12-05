@@ -38,18 +38,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 renderPortalLoginPage([
-    'title' => 'Teacher Login',
+    'title' => 'Faculty Login',
     'heading' => 'Faculty Portal',
-    'pill' => '🔒 Secured: Department RBAC + CSRF + Rate Limit',
+    'pill' => '🔒 HOD · Sub HOD · Class Tutor · Teacher',
     'id_label' => 'Faculty Staff ID',
     'id_name' => 'staff_id',
-    'id_placeholder' => 'e.g. TCH_CE01',
+    'id_placeholder' => 'e.g. HOD_CT01 or 0001',
     'id_value' => $staffIdValue,
     'submit_text' => 'Sign In to Faculty Portal',
     'error' => $error,
     'csrf' => getCsrfToken(),
     'nonce' => $cspNonce,
-    'demo_html' => '<strong>Sample Faculty Accounts:</strong><br><code>TCH_CE01</code> (CE) • <code>TCH_BME01</code> (BME) • <code>TCH_ELE01</code> (ELE)<br>Password: <code>Teacher@2026</code>',
-    'other_href' => 'parent-login.php',
-    'other_text' => 'Parent Login →',
+    'demo_html' => '<strong>Role Accounts (Password: <code>Teacher@2026</code>):</strong><br>HOD: <code>HOD_CT01</code> • Sub HOD: <code>SUBHOD_CT01</code><br>Teacher: <code>TCH_CT01</code> • Class Tutor: <code>TCH_BM01</code> / <code>TCH_EE01</code>',
+    'other_href' => 'student-login.php',
+    'other_text' => 'Student Login →',
 ]);

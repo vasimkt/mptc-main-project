@@ -747,9 +747,17 @@ textarea:focus-visible {
     background: #cbd5e1;
 }
 
-.dot-P { background: #16a34a; }
-.dot-L { background: #ea580c; }
-.dot-A { background: #dc2626; }
+.dot-P {
+    background: #16a34a;
+}
+
+.dot-L {
+    background: #ea580c;
+}
+
+.dot-A {
+    background: #dc2626;
+}
 
 /* RESPONSIVE TABLE */
 .table-wrapper {
@@ -832,6 +840,7 @@ table.portal-table thead th {
 }
 
 @media (max-width: 1024px) {
+
     .periods-strip,
     .period-mark-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -849,6 +858,7 @@ table.portal-table thead th {
 }
 
 @media (max-width: 640px) {
+
     .periods-strip,
     .period-mark-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -871,4 +881,185 @@ table.portal-table thead th {
         gap: 6px;
     }
 }
+/* MODERN PORTAL POLISH, CHECKBOX ATTENDANCE & SUBTLE MOTION */
+.portal-tabs-inner {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+    padding-bottom: 2px;
+}
 
+.tab-link {
+    flex: none;
+    white-space: nowrap;
+}
+
+.kpi-card,
+.panel {
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes panelFadeSlide {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .portal-main > .panel,
+    .portal-main > .kpi-grid,
+    .portal-main > .grid-2,
+    .portal-main > .grid-3,
+    .auth-card {
+        animation: panelFadeSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 26px rgba(15, 61, 46, 0.1);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+}
+
+/* CHECKBOX ATTENDANCE ROWS */
+.att-check-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: var(--bg);
+    cursor: pointer;
+    min-height: 44px;
+    user-select: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.att-check-wrap:has(input:checked) {
+    background: var(--success-bg);
+    border-color: #75cfa0;
+}
+
+.att-check-wrap input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.att-status-text {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.att-check-wrap:has(input:checked) .att-status-text {
+    color: var(--success);
+}
+
+.att-check-wrap:not(:has(input:checked)) .att-status-text {
+    color: var(--danger);
+}
+
+/* RESOURCE CARDS & DRIVE BUTTONS */
+.resource-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 16px;
+}
+
+.resource-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.resource-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 10px 28px rgba(15, 61, 46, 0.1);
+}
+
+.hierarchy-trail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    border: 1px solid #c5ddd1;
+    color: var(--accent-dark);
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 18px;
+}
+
+.hierarchy-trail span.sep {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+/* NATIVE DIALOGS */
+dialog.portal-dialog {
+    margin: auto;
+    max-width: 440px;
+    width: calc(100% - 2rem);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+
+dialog.portal-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.portal-dialog::backdrop {
+    background: rgba(15, 61, 46, 0.45);
+    backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+/* COMPACT INPUTS INSIDE TABLES */
+.tbl-input {
+    width: 100%;
+    min-width: 70px;
+    min-height: 38px;
+    padding: 6px 8px;
+    border: 1.5px solid #96a89f;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13.5px;
+    background: #fff;
+}
+
+@media print {
+    .portal-topbar,
+    .portal-tabs,
+    .no-print {
+        display: none !important;
+    }
+    .portal-main {
+        padding: 0 !important;
+        max-width: 100% !important;
+    }
+    .panel {
+        box-shadow: none !important;
+        border: 1px solid #ccc !important;
+    }
+}

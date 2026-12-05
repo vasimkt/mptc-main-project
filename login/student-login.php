@@ -60,7 +60,7 @@ $csrf = getCsrfToken();
                 </div>
             </div>
 
-            <div class="security-pill">🎓 7-Period Attendance, Internals, Calendar &amp; Surveys</div>
+            <div class="security-pill">🎓 Attendance, Marks, Reports &amp; Question Banks</div>
 
             <?php if ($error !== ''): ?>
                 <div class="alert alert-error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
@@ -102,8 +102,8 @@ $csrf = getCsrfToken();
 
             <div class="demo-box">
                 <strong>Sample Student Accounts:</strong><br>
-                <code>24CE001</code> (CE) • <code>24BME012</code> (BME) • <code>24ELE007</code> (ELE)<br>
-                Password: <code>Student@2026</code>
+                <code>24CT001</code> (CT) • <code>24BM012</code> (BM) • <code>24EE007</code> (EE)<br>
+                Or use your registered college ID (e.g. <code>0002</code>)
             </div>
 
             <div class="auth-links">

@@ -1,73 +1,40 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
-require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 $auth = requireAuth('admin', 'login.php');
 $cspNonce = base64_encode(random_bytes(16));
 sendSecurityHeaders($cspNonce);
 
-$dbConnErr = null;
-$syncPdo = dbSyncGetPdo($dbConnErr);
-if ($syncPdo && empty($_SESSION['mptc_initial_db_synced'])) {
-    dbSyncAllFromStores($syncPdo);
-    $_SESSION['mptc_initial_db_synced'] = true;
-}
-
 function getMptcFiveDepartments(): array
 {
-    return [
-        'BM' => 'Biomedical Engineering',
-        'CT' => 'Computer Engineering',
-        'CG' => 'Computer Science and Technology',
-        'EL' => 'Electronics Engineering',
-        'EE' => 'Electrical & Electronics Engg',
-    ];
+    return getDepartmentNames();
 }
 
 function getFacultyRoleCapabilities(string $role): array
 {
+    $norm = normalizeFacultyRole($role);
     $map = [
         'HOD' => [
-            'label' => 'HOD (Head of Department)',
-            'tabs' => ['overview', 'attendance', 'monthly_report', 'marks', 'notes'],
-            'can_attendance' => true,
-            'can_monthly_report' => true,
-            'can_marks' => true,
-            'can_exams' => true,
-            'can_notes' => true,
+            'label' => 'HOD (Full Institutional & Dept Control)',
+            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance', 'reports', 'structure'],
         ],
-        'Class Teacher' => [
-            'label' => 'Class Teacher',
-            'tabs' => ['overview', 'attendance', 'monthly_report', 'marks', 'notes'],
-            'can_attendance' => true,
-            'can_monthly_report' => true,
-            'can_marks' => true,
-            'can_exams' => false,
-            'can_notes' => true,
+        'Sub HOD' => [
+            'label' => 'Sub HOD (Dept Operations Under HOD)',
+            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance', 'reports', 'structure'],
         ],
-        'Subject Teacher' => [
-            'label' => 'Subject Teacher',
-            'tabs' => ['overview', 'attendance', 'marks', 'notes'],
-            'can_attendance' => true,
-            'can_monthly_report' => false,
-            'can_marks' => true,
-            'can_exams' => true,
-            'can_notes' => true,
+        'Class Tutor' => [
+            'label' => 'Class Tutor (Assigned Class Reports & Teaching)',
+            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance', 'reports'],
         ],
-        'Lab Assistant' => [
-            'label' => 'Lab Assistant',
-            'tabs' => ['overview', 'attendance', 'marks', 'notes'],
-            'can_attendance' => true,
-            'can_monthly_report' => false,
-            'can_marks' => true,
-            'can_exams' => false,
-            'can_notes' => true,
+        'Teacher' => [
+            'label' => 'Teacher (Assigned Classes, Attendance & Marks)',
+            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance'],
         ],
     ];
 
-    return $map[$role] ?? $map['Subject Teacher'];
+    return $map[$norm] ?? $map['Teacher'];
 }
 
 function detectUploadedImageMime(string $tmpPath): string
@@ -159,163 +126,7 @@ function deleteLocalPhoto(?string $photoPath): void
     }
 }
 
-function getDefaultMptcCurriculum(): array
-{
-    $sem1Common = [
-        ['code' => '1001', 'name' => 'Communication Skills in English', 'semester' => 1, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '1002', 'name' => 'Mathematics I', 'semester' => 1, 'type' => 'Theory', 'credits' => 5.0],
-        ['code' => '1003', 'name' => 'Applied Physics I', 'semester' => 1, 'type' => 'Theory', 'credits' => 3.0],
-        ['code' => '1004', 'name' => 'Applied Chemistry', 'semester' => 1, 'type' => 'Theory', 'credits' => 3.0],
-        ['code' => '1005', 'name' => 'Engineering Graphics', 'semester' => 1, 'type' => 'Practical', 'credits' => 1.5],
-        ['code' => '2006', 'name' => 'Applied Physics Lab', 'semester' => 1, 'type' => 'Lab', 'credits' => 1.0],
-        ['code' => '1007', 'name' => 'Applied Chemistry Lab', 'semester' => 1, 'type' => 'Lab', 'credits' => 1.0],
-        ['code' => '1008', 'name' => 'Introduction to IT Systems Lab', 'semester' => 1, 'type' => 'Lab', 'credits' => 2.0],
-        ['code' => '2009', 'name' => 'Engineering Workshop Practice', 'semester' => 1, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '1009', 'name' => 'Sports and Yoga', 'semester' => 1, 'type' => 'Practical', 'credits' => 1.0],
-    ];
-
-    $sem2Common = [
-        ['code' => '2002', 'name' => 'Mathematics II', 'semester' => 2, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '2003', 'name' => 'Applied Physics II', 'semester' => 2, 'type' => 'Theory', 'credits' => 3.0],
-        ['code' => '2001', 'name' => 'Environmental Science', 'semester' => 2, 'type' => 'Theory', 'credits' => 2.0],
-        ['code' => '2008', 'name' => 'Communication Skills in English Lab', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-    ];
-
-    $ctAndCgCore = [
-        ['code' => '2031', 'name' => 'Fundamentals of Electrical & Electronics Engineering', 'semester' => 2, 'type' => 'Theory', 'credits' => 3.0],
-        ['code' => '2131', 'name' => 'Problem Solving and Programming', 'semester' => 2, 'type' => 'Theory', 'credits' => 3.0],
-        ['code' => '2039', 'name' => 'Fundamentals of Electrical & Electronics Engineering Lab', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '2139', 'name' => 'Problem Solving and Programming Lab', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '3131', 'name' => 'Computer Organization & Architecture', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '3132', 'name' => 'Data Structures', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '3133', 'name' => 'Database Management Systems', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '3137', 'name' => 'Data Structures Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '3138', 'name' => 'Database Management Systems Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '4131', 'name' => 'Object Oriented Programming', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '4132', 'name' => 'Operating Systems', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '4133', 'name' => 'Computer Networks', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '4001', 'name' => 'Community Skills in Indian Knowledge System', 'semester' => 4, 'type' => 'Theory', 'credits' => 2.0],
-        ['code' => '4136', 'name' => 'Object Oriented Programming Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '4137', 'name' => 'Operating Systems & Linux Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '4138', 'name' => 'Computer Networks Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '4009', 'name' => 'Minor Project', 'semester' => 4, 'type' => 'Project', 'credits' => 2.0],
-        ['code' => '5001', 'name' => 'Industrial Management and Safety', 'semester' => 5, 'type' => 'Theory', 'credits' => 3.0],
-        ['code' => '5131', 'name' => 'Web Programming', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '5132', 'name' => 'Software Engineering', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '5137', 'name' => 'Web Programming Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '5138', 'name' => 'Full Stack / Application Development Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '5008', 'name' => 'Seminar', 'semester' => 5, 'type' => 'Seminar', 'credits' => 1.5],
-        ['code' => '6001', 'name' => 'Entrepreneurship and Startup', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '6002', 'name' => 'Indian Constitution', 'semester' => 6, 'type' => 'Theory', 'credits' => 2.0],
-        ['code' => '6131C', 'name' => 'Software Testing', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '6132A', 'name' => 'Introduction to IoT', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-        ['code' => '6139C', 'name' => 'Software Testing Lab', 'semester' => 6, 'type' => 'Lab', 'credits' => 1.5],
-        ['code' => '6009', 'name' => 'Major Project', 'semester' => 6, 'type' => 'Project', 'credits' => 4.0],
-    ];
-
-    return [
-        'BM' => array_merge($sem1Common, $sem2Common, [
-            ['code' => '2061', 'name' => 'Human Anatomy & Physiology', 'semester' => 2, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '2062', 'name' => 'Basic Electronics & Circuitry', 'semester' => 2, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '2067', 'name' => 'Human Anatomy & Physiology Lab', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '2068', 'name' => 'Basic Biomedical Workshop', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '3061', 'name' => 'Biomedical Sensors & Transducers', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '3062', 'name' => 'Digital & Linear Integrated Circuits', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '3063', 'name' => 'Biochemistry & Clinical Pathology', 'semester' => 3, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '3067', 'name' => 'Biomedical Sensors & Transducers Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '3068', 'name' => 'Integrated Circuits Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4061', 'name' => 'Biomedical Instrumentation I', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '4062', 'name' => 'Microcontrollers in Medical Devices', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '4063', 'name' => 'Biosignal Processing', 'semester' => 4, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '4001', 'name' => 'Community Skills in Indian Knowledge System', 'semester' => 4, 'type' => 'Theory', 'credits' => 2.0],
-            ['code' => '4067', 'name' => 'Biomedical Instrumentation Lab I', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4068', 'name' => 'Medical Microcontroller Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4009', 'name' => 'Minor Project', 'semester' => 4, 'type' => 'Project', 'credits' => 2.0],
-            ['code' => '5001', 'name' => 'Industrial Management and Safety', 'semester' => 5, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '5061', 'name' => 'Biomedical Instrumentation II & Imaging', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5062', 'name' => 'Hospital Management & Medical Standards', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5067', 'name' => 'Biomedical Instrumentation & Imaging Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '5068', 'name' => 'Hospital Training & Equipment Maintenance Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '5008', 'name' => 'Seminar', 'semester' => 5, 'type' => 'Seminar', 'credits' => 1.5],
-            ['code' => '6001', 'name' => 'Entrepreneurship and Startup', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6002', 'name' => 'Indian Constitution', 'semester' => 6, 'type' => 'Theory', 'credits' => 2.0],
-            ['code' => '6061A', 'name' => 'Telemedicine & Wearable Health Systems', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6067', 'name' => 'Bio-Simulation & Signal Lab', 'semester' => 6, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '6009', 'name' => 'Major Project', 'semester' => 6, 'type' => 'Project', 'credits' => 4.0],
-        ]),
-        'CT' => array_merge($sem1Common, $sem2Common, $ctAndCgCore),
-        'CG' => array_merge($sem1Common, $sem2Common, $ctAndCgCore, [
-            ['code' => '5141', 'name' => 'Cloud & System Administration', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5147', 'name' => 'System & Network Administration Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '6141A', 'name' => 'Cybersecurity & Ethical Hacking Fundamentals', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6147', 'name' => 'Cloud & Security Lab', 'semester' => 6, 'type' => 'Lab', 'credits' => 1.5],
-        ]),
-        'EL' => array_merge($sem1Common, $sem2Common, [
-            ['code' => '2041', 'name' => 'Circuit Theory & Network Analysis', 'semester' => 2, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '2042', 'name' => 'Electronic Devices & Circuits', 'semester' => 2, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '2047', 'name' => 'Electronic Devices & Circuits Lab', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '2048', 'name' => 'Basic Electronics Workshop', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '3041', 'name' => 'Digital Electronics', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '3042', 'name' => 'Analog Circuits', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '3043', 'name' => 'Signals & Systems', 'semester' => 3, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '3047', 'name' => 'Digital Electronics Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '3048', 'name' => 'Analog Circuits Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4041', 'name' => 'Microcontroller and Applications', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '4042', 'name' => 'Electronic Measurements and Instrumentation', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '4043', 'name' => 'Linear Integrated Circuits', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '4001', 'name' => 'Community Skills in Indian Knowledge System', 'semester' => 4, 'type' => 'Theory', 'credits' => 2.0],
-            ['code' => '4046', 'name' => 'Microcontroller and Applications Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4047', 'name' => 'Linear Integrated Circuits Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4048', 'name' => 'PCB and Prototyping Workshop', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4049', 'name' => 'Python Programming Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4009', 'name' => 'Minor Project', 'semester' => 4, 'type' => 'Project', 'credits' => 2.0],
-            ['code' => '5001', 'name' => 'Industrial Management and Safety', 'semester' => 5, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '5041', 'name' => 'Embedded System', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5042', 'name' => 'Industrial Automation', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5043A', 'name' => 'Optical Communication and Networking', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5047', 'name' => 'Embedded System Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '5048', 'name' => 'Industrial Automation Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '5049B', 'name' => 'Digital Communication Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '5008', 'name' => 'Seminar', 'semester' => 5, 'type' => 'Seminar', 'credits' => 1.5],
-            ['code' => '6001', 'name' => 'Entrepreneurship and Startup', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6002', 'name' => 'Indian Constitution', 'semester' => 6, 'type' => 'Theory', 'credits' => 2.0],
-            ['code' => '6041A', 'name' => 'Medical Electronics', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6042A', 'name' => 'Concepts of IoT', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6047', 'name' => 'Simulation Lab with Numerical Software', 'semester' => 6, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '6048', 'name' => 'Computer Hardware and Data Communication Lab', 'semester' => 6, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '6009', 'name' => 'Major Project', 'semester' => 6, 'type' => 'Project', 'credits' => 4.0],
-        ]),
-        'EE' => array_merge($sem1Common, $sem2Common, [
-            ['code' => '2031', 'name' => 'Fundamentals of Electrical & Electronics Engineering', 'semester' => 2, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '2051', 'name' => 'Electrical Circuit Theory', 'semester' => 2, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '2057', 'name' => 'Electrical Circuits & Measurements Lab', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '2058', 'name' => 'Electrical Workshop Practice', 'semester' => 2, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '3051', 'name' => 'DC Machines & Transformers', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '3052', 'name' => 'Electrical Measurements & Measuring Instruments', 'semester' => 3, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '3053', 'name' => 'Analog & Digital Electronics', 'semester' => 3, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '3057', 'name' => 'DC Machines & Transformers Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '3058', 'name' => 'Electronics & Digital Lab', 'semester' => 3, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4051', 'name' => 'AC Machines', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '4052', 'name' => 'Power Generation, Transmission & Distribution', 'semester' => 4, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '4053', 'name' => 'Microcontrollers & Industrial Automation', 'semester' => 4, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '4001', 'name' => 'Community Skills in Indian Knowledge System', 'semester' => 4, 'type' => 'Theory', 'credits' => 2.0],
-            ['code' => '4057', 'name' => 'AC Machines Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4058', 'name' => 'Microcontroller & PLC Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '4009', 'name' => 'Minor Project', 'semester' => 4, 'type' => 'Project', 'credits' => 2.0],
-            ['code' => '5001', 'name' => 'Industrial Management and Safety', 'semester' => 5, 'type' => 'Theory', 'credits' => 3.0],
-            ['code' => '5051', 'name' => 'Switchgear and Protection', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5052', 'name' => 'Power Electronics & Drives', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '5057', 'name' => 'Power Electronics Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '5058', 'name' => 'Protection & Relay Testing Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '5008', 'name' => 'Seminar', 'semester' => 5, 'type' => 'Seminar', 'credits' => 1.5],
-            ['code' => '6001', 'name' => 'Entrepreneurship and Startup', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6002', 'name' => 'Indian Constitution', 'semester' => 6, 'type' => 'Theory', 'credits' => 2.0],
-            ['code' => '6051A', 'name' => 'Electric and Hybrid Vehicles', 'semester' => 6, 'type' => 'Theory', 'credits' => 4.0],
-            ['code' => '6057', 'name' => 'Electrical CAD & Simulation Lab', 'semester' => 6, 'type' => 'Lab', 'credits' => 1.5],
-            ['code' => '6009', 'name' => 'Major Project', 'semester' => 6, 'type' => 'Project', 'credits' => 4.0],
-        ]),
-    ];
-}
+// Curriculum helper getDefaultMptcCurriculum() is provided by includes/academics.php
 
 storeUpdate('academics', static function (array $acad): array {
     $defaults = getDefaultMptcCurriculum();
@@ -339,7 +150,6 @@ if (!in_array($tab, $validTabs, true)) {
 
 $flashSuccess = '';
 $flashError = '';
-$dbSyncWarn = null;
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
@@ -365,9 +175,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $acad['attendance'][$regNo][$date] = $cleanPeriods;
                     return $acad;
                 });
-                dbRunSync(static function (PDO $pdo) use ($regNo, $date, $cleanPeriods): void {
-                    dbSyncAttendanceDay($pdo, $regNo, $date, $cleanPeriods);
-                }, $dbSyncWarn);
                 recordSecurityEvent('ATTENDANCE_UPDATED', $auth['identifier'], "Updated 7-period attendance for {$regNo} on {$date}.");
                 $flashSuccess = "Saved 7-period attendance for {$regNo} on {$date}.";
             }
@@ -385,9 +192,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     }
                     return $acad;
                 });
-                dbRunSync(static function (PDO $pdo) use ($regNo, $date): void {
-                    dbDeleteAttendanceDay($pdo, $regNo, $date);
-                }, $dbSyncWarn);
                 recordSecurityEvent('ATTENDANCE_DELETED', $auth['identifier'], "Deleted attendance for {$regNo} on {$date}.");
                 $flashSuccess = "Deleted attendance record for {$regNo} on {$date}.";
             }
@@ -410,9 +214,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     ];
                     return $acad;
                 });
-                dbRunSync(static function (PDO $pdo) use ($regNo, $subCode, $s1, $s2, $assign): void {
-                    dbSyncInternalMarks($pdo, $regNo, $subCode, $s1, $s2, $assign);
-                }, $dbSyncWarn);
                 recordSecurityEvent('INTERNALS_UPDATED', $auth['identifier'], "Updated internal marks ({$subCode}) for {$regNo}.");
                 $flashSuccess = "Updated internal marks for {$regNo} ({$subCode}).";
             }
@@ -429,22 +230,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($regNo === '' || $code === '' || $subject === '' || $examDate === '') {
                 $flashError = 'Please complete all exam fields.';
             } else {
-                $examEntry = [
-                    'id' => 'ex-' . bin2hex(random_bytes(3)),
-                    'code' => $code,
-                    'subject' => $subject,
-                    'exam_date' => $examDate,
-                    'session' => $session,
-                    'previous_sem_grade' => $grade,
-                    'status' => in_array($status, ['Scheduled', 'Passed', 'Published'], true) ? $status : 'Scheduled',
-                ];
-                storeUpdate('academics', static function (array $acad) use ($regNo, $examEntry): array {
-                    $acad['exams'][$regNo][] = $examEntry;
+                storeUpdate('academics', static function (array $acad) use ($regNo, $code, $subject, $examDate, $session, $grade, $status): array {
+                    $acad['exams'][$regNo][] = [
+                        'id' => 'ex-' . bin2hex(random_bytes(3)),
+                        'code' => $code,
+                        'subject' => $subject,
+                        'exam_date' => $examDate,
+                        'session' => $session,
+                        'previous_sem_grade' => $grade,
+                        'status' => in_array($status, ['Scheduled', 'Passed', 'Published'], true) ? $status : 'Scheduled',
+                    ];
                     return $acad;
                 });
-                dbRunSync(static function (PDO $pdo) use ($regNo, $examEntry): void {
-                    dbSyncExamRecord($pdo, $regNo, $examEntry);
-                }, $dbSyncWarn);
                 recordSecurityEvent('EXAM_ADDED', $auth['identifier'], "Added exam/result {$code} for {$regNo}.");
                 $flashSuccess = "Added exam record {$code} for {$regNo}.";
             }
@@ -452,19 +249,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $tab = 'marks';
             $regNo = trim((string) ($_POST['reg_no'] ?? ''));
             $examIdx = (int) ($_POST['exam_index'] ?? -1);
-            $deletedExamCode = '';
-            storeUpdate('academics', static function (array $acad) use ($regNo, $examIdx, &$deletedExamCode): array {
+            storeUpdate('academics', static function (array $acad) use ($regNo, $examIdx): array {
                 if (isset($acad['exams'][$regNo][$examIdx])) {
-                    $deletedExamCode = (string) ($acad['exams'][$regNo][$examIdx]['code'] ?? '');
                     array_splice($acad['exams'][$regNo], $examIdx, 1);
                 }
                 return $acad;
             });
-            if ($deletedExamCode !== '') {
-                dbRunSync(static function (PDO $pdo) use ($regNo, $deletedExamCode): void {
-                    dbDeleteExamRecord($pdo, $regNo, $deletedExamCode);
-                }, $dbSyncWarn);
-            }
             recordSecurityEvent('EXAM_DELETED', $auth['identifier'], "Deleted exam record #{$examIdx} for {$regNo}.");
             $flashSuccess = "Deleted exam record for {$regNo}.";
         } elseif ($action === 'add_subject') {
@@ -484,21 +274,40 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } elseif ($subCode === '' || strlen($subName) < 2) {
                 $flashError = 'Please enter a valid subject/lab code and name.';
             } else {
-                $subjectEntry = [
-                    'code' => $subCode,
-                    'name' => $subName,
-                    'semester' => $semNum,
-                    'type' => $subType,
-                    'credits' => $credits,
-                ];
-                storeUpdate('academics', static function (array $acad) use ($deptCode, $subjectEntry): array {
-                    $acad['subjects'][$deptCode][] = $subjectEntry;
+                storeUpdate('academics', static function (array $acad) use ($deptCode, $semNum, $subCode, $subName, $subType, $credits): array {
+                    $acad['subjects'][$deptCode][] = [
+                        'code' => $subCode,
+                        'name' => $subName,
+                        'semester' => $semNum,
+                        'type' => $subType,
+                        'credits' => $credits,
+                    ];
                     return $acad;
                 });
 
-                dbRunSync(static function (PDO $pdo) use ($deptCode, $subjectEntry): void {
-                    dbSyncSubject($pdo, $deptCode, $subjectEntry);
-                }, $dbSyncWarn);
+                if (isset($pdo) && $pdo instanceof PDO) {
+                    try {
+                        $dStmt = $pdo->prepare("SELECT id FROM departments WHERE code = :code LIMIT 1");
+                        $dStmt->execute(['code' => $deptCode]);
+                        $deptId = (int) $dStmt->fetchColumn();
+                        if ($deptId > 0) {
+                            $ins = $pdo->prepare("
+                                INSERT IGNORE INTO subjects (code, name, department_id, semester, credits, type, is_active)
+                                VALUES (:code, :name, :dept_id, :sem, :credits, :type, 1)
+                            ");
+                            $ins->execute([
+                                'code' => $subCode,
+                                'name' => $subName,
+                                'dept_id' => $deptId,
+                                'sem' => $semNum,
+                                'credits' => $credits,
+                                'type' => $subType,
+                            ]);
+                        }
+                    } catch (Throwable $dbEx) {
+                        // Ignore DB sync error if table isn't active yet
+                    }
+                }
 
                 recordSecurityEvent('SUBJECT_ADDED', $auth['identifier'], "Added {$subType} {$subCode} ({$subName}) to {$deptCode} Sem {$semNum}.");
                 $flashSuccess = "Added {$subType} {$subCode} — {$subName} to {$deptCode} (Semester {$semNum}).";
@@ -525,9 +334,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $acad;
                 });
 
-                dbRunSync(static function (PDO $pdo) use ($deptCode, $subCode, $semNum): void {
-                    dbDeleteSubject($pdo, $deptCode, $subCode, $semNum);
-                }, $dbSyncWarn);
+                if (isset($pdo) && $pdo instanceof PDO) {
+                    try {
+                        $del = $pdo->prepare("DELETE FROM subjects WHERE code = :code");
+                        $del->execute(['code' => $subCode]);
+                    } catch (Throwable $dbEx) {
+                        // Ignore DB sync error
+                    }
+                }
 
                 recordSecurityEvent('SUBJECT_DELETED', $auth['identifier'], "Deleted subject/lab {$subCode} from {$deptCode}.");
                 $flashSuccess = "Removed {$subCode} from {$deptCode}.";
@@ -538,6 +352,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $name = trim((string) ($_POST['name'] ?? ''));
             $dept = strtoupper(trim((string) ($_POST['department'] ?? 'CT')));
             $sem = trim((string) ($_POST['semester'] ?? 'Semester 4'));
+            $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'B1'))) ?: 'B1';
             $pw = (string) ($_POST['password'] ?? '');
             $depts = getMptcFiveDepartments();
             $uploadErr = '';
@@ -559,26 +374,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $flashError = 'Initial password must be at least 8 characters.';
             } else {
                 $duplicate = false;
-                $newStudentEntry = [
-                    'id' => 'stu-' . bin2hex(random_bytes(4)),
-                    'reg_no' => $regNo,
-                    'name' => $name,
-                    'department' => $dept,
-                    'semester' => $sem,
-                    'photo_path' => $photoPath ?? '',
-                    'email' => strtolower($regNo) . '@mptc.local',
-                    'password_hash' => password_hash($pw, PASSWORD_DEFAULT),
-                    'active' => true,
-                    'created_at' => date('c'),
-                ];
-                storeUpdate('users', static function (array $users) use ($regNo, $newStudentEntry, &$duplicate): array {
+                storeUpdate('users', static function (array $users) use ($regNo, $name, $dept, $sem, $batch, $pw, $photoPath, &$duplicate): array {
                     foreach ($users['students'] ?? [] as $stu) {
                         if (strcasecmp($stu['reg_no'], $regNo) === 0) {
                             $duplicate = true;
                             return $users;
                         }
                     }
-                    $users['students'][] = $newStudentEntry;
+                    $users['students'][] = [
+                        'id' => 'stu-' . bin2hex(random_bytes(4)),
+                        'reg_no' => $regNo,
+                        'name' => $name,
+                        'department' => $dept,
+                        'semester' => $sem,
+                        'batch' => $batch,
+                        'photo_path' => $photoPath ?? '',
+                        'email' => strtolower($regNo) . '@mptc.local',
+                        'password_hash' => password_hash($pw, PASSWORD_DEFAULT),
+                        'active' => true,
+                        'created_at' => date('c'),
+                    ];
                     return $users;
                 });
 
@@ -586,9 +401,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     deleteLocalPhoto($photoPath);
                     $flashError = "A student with register number {$regNo} already exists.";
                 } else {
-                    dbRunSync(static function (PDO $pdo) use ($newStudentEntry): void {
-                        dbSyncStudent($pdo, $newStudentEntry);
-                    }, $dbSyncWarn);
                     recordSecurityEvent('STUDENT_CREATED', $auth['identifier'], "Registered student {$regNo} ({$dept}).");
                     $flashSuccess = "Student {$name} ({$regNo}) registered successfully.";
                 }
@@ -617,9 +429,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     unset($acad['attendance'][$regNo], $acad['internals'][$regNo], $acad['exams'][$regNo]);
                     return $acad;
                 });
-                dbRunSync(static function (PDO $pdo) use ($regNo): void {
-                    dbDeleteStudentByRegNo($pdo, $regNo);
-                }, $dbSyncWarn);
                 recordSecurityEvent('STUDENT_DELETED', $auth['identifier'], "Deleted student {$regNo} and academic records.");
                 $flashSuccess = "Deleted student {$regNo}.";
             }
@@ -630,39 +439,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($regNo === '' || strlen($newPw) < 8) {
                 $flashError = 'Select a student and provide a new password (min 8 characters).';
             } else {
-                $newHash = password_hash($newPw, PASSWORD_DEFAULT);
-                storeUpdate('users', static function (array $users) use ($regNo, $newHash): array {
+                storeUpdate('users', static function (array $users) use ($regNo, $newPw): array {
                     foreach ($users['students'] as &$stu) {
                         if ($stu['reg_no'] === $regNo) {
-                            $stu['password_hash'] = $newHash;
+                            $stu['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
                         }
                     }
                     return $users;
                 });
-                dbRunSync(static function (PDO $pdo) use ($regNo, $newHash): void {
-                    dbUpdateStudentPassword($pdo, $regNo, $newHash);
-                }, $dbSyncWarn);
                 recordSecurityEvent('STUDENT_PASSWORD_RESET', $auth['identifier'], "Reset password for {$regNo}.");
                 $flashSuccess = "Password reset for {$regNo}.";
             }
         } elseif ($action === 'toggle_student') {
             $tab = 'students';
             $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            $toggledActive = null;
-            storeUpdate('users', static function (array $users) use ($regNo, &$toggledActive): array {
+            storeUpdate('users', static function (array $users) use ($regNo): array {
                 foreach ($users['students'] as &$stu) {
                     if ($stu['reg_no'] === $regNo) {
                         $stu['active'] = empty($stu['active']);
-                        $toggledActive = (bool) $stu['active'];
                     }
                 }
                 return $users;
             });
-            if ($toggledActive !== null) {
-                dbRunSync(static function (PDO $pdo) use ($regNo, $toggledActive): void {
-                    dbSetStudentActive($pdo, $regNo, $toggledActive);
-                }, $dbSyncWarn);
-            }
             recordSecurityEvent('STUDENT_STATUS_TOGGLED', $auth['identifier'], "Toggled active status for {$regNo}.");
             $flashSuccess = "Updated account status for {$regNo}.";
         } elseif ($action === 'add_teacher') {
@@ -670,14 +468,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $staffId = strtoupper(trim((string) ($_POST['staff_id'] ?? '')));
             $fullName = trim((string) ($_POST['full_name'] ?? ''));
             $dept = strtoupper(trim((string) ($_POST['department'] ?? 'CT')));
-            $role = trim((string) ($_POST['role'] ?? 'Subject Teacher'));
+            $role = trim((string) ($_POST['role'] ?? 'Teacher'));
             $classSem = trim((string) ($_POST['assigned_class'] ?? ''));
             $subjectsRaw = trim((string) ($_POST['subjects_assigned'] ?? ''));
             $password = (string) ($_POST['password'] ?? '');
             $mobile = trim((string) ($_POST['mobile'] ?? ''));
             $depts = getMptcFiveDepartments();
-            $allowedRoles = ['HOD', 'Class Teacher', 'Subject Teacher', 'Lab Assistant'];
-            $safeRole = in_array($role, $allowedRoles, true) ? $role : 'Subject Teacher';
+            $safeRole = normalizeFacultyRole($role);
             $assignedSubs = $subjectsRaw !== ''
                 ? array_values(array_unique(array_filter(
                     array_map(static fn($c) => strtoupper(trim($c)), explode(',', $subjectsRaw)),
@@ -698,23 +495,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } else {
                 $dupTeacher = false;
                 $pwHash = password_hash($password, PASSWORD_DEFAULT);
-                $newTeacherEntry = [
-                    'id' => 'tch-' . bin2hex(random_bytes(4)),
-                    'staff_id' => $staffId,
-                    'full_name' => $fullName,
-                    'name' => $fullName,
-                    'department' => $dept,
-                    'role' => $safeRole,
-                    'designation' => $safeRole,
-                    'assigned_class' => $classSem,
-                    'subjects' => $assignedSubs,
-                    'password_hash' => $pwHash,
-                    'mobile' => $mobile,
-                    'photo_path' => $photoPath ?? '',
-                    'active' => true,
-                    'created_at' => date('c'),
-                ];
-                storeUpdate('users', static function (array $users) use ($staffId, $newTeacherEntry, &$dupTeacher): array {
+                storeUpdate('users', static function (array $users) use ($staffId, $fullName, $dept, $safeRole, $classSem, $assignedSubs, $pwHash, $mobile, $photoPath, &$dupTeacher): array {
                     $users['teachers'] = $users['teachers'] ?? [];
                     foreach ($users['teachers'] as $t) {
                         if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
@@ -722,17 +503,56 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             return $users;
                         }
                     }
-                    $users['teachers'][] = $newTeacherEntry;
+                    $users['teachers'][] = [
+                        'id' => 'tch-' . bin2hex(random_bytes(4)),
+                        'staff_id' => $staffId,
+                        'full_name' => $fullName,
+                        'name' => $fullName,
+                        'department' => $dept,
+                        'role' => $safeRole,
+                        'designation' => $safeRole,
+                        'assigned_class' => $classSem,
+                        'subjects' => $assignedSubs,
+                        'password_hash' => $pwHash,
+                        'mobile' => $mobile,
+                        'photo_path' => $photoPath ?? '',
+                        'active' => true,
+                        'created_at' => date('c'),
+                    ];
                     return $users;
                 });
+
+                if (!$dupTeacher) {
+                    $semNum = parseSemesterNumber($classSem) ?: 6;
+                    storeUpdate('academics', static function (array $acad) use ($staffId, $dept, $semNum, $safeRole, $assignedSubs): array {
+                        if ($safeRole === 'Class Tutor') {
+                            $cId = makeClassId($dept, $semNum);
+                            $acad['classes'][$cId]['tutor_staff_id'] = $staffId;
+                        }
+                        foreach ($assignedSubs as $subCode) {
+                            $meta = findSubjectMeta($dept, $subCode, $acad);
+                            $subSem = (int) ($meta['semester'] ?? $semNum);
+                            $id = 'ta-' . substr(md5("{$staffId}|{$dept}|{$subSem}|{$subCode}|ALL"), 0, 8);
+                            $acad['teacher_assignments'][] = [
+                                'id' => $id,
+                                'staff_id' => $staffId,
+                                'department' => $dept,
+                                'semester' => $subSem,
+                                'class_id' => makeClassId($dept, $subSem),
+                                'subject_code' => $subCode,
+                                'batch' => 'ALL',
+                                'assigned_by' => 'admin',
+                                'created_at' => date('c'),
+                            ];
+                        }
+                        return $acad;
+                    });
+                }
 
                 if ($dupTeacher) {
                     deleteLocalPhoto($photoPath);
                     $flashError = "A teacher with Staff ID {$staffId} already exists.";
                 } else {
-                    dbRunSync(static function (PDO $pdo) use ($newTeacherEntry): void {
-                        dbSyncTeacher($pdo, $newTeacherEntry);
-                    }, $dbSyncWarn);
                     recordSecurityEvent('TEACHER_ADDED', $auth['identifier'], "Registered {$safeRole} {$staffId} ({$fullName}, {$dept}).");
                     $flashSuccess = "Registered {$safeRole} {$fullName} ({$staffId}) in {$dept}.";
                 }
@@ -744,18 +564,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($staffId === '' || strlen($newPw) < 8) {
                 $flashError = 'Select a teacher and enter a new password (min 8 characters).';
             } else {
-                $newHash = password_hash($newPw, PASSWORD_DEFAULT);
-                storeUpdate('users', static function (array $users) use ($staffId, $newHash): array {
+                storeUpdate('users', static function (array $users) use ($staffId, $newPw): array {
                     foreach ($users['teachers'] as &$t) {
                         if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
-                            $t['password_hash'] = $newHash;
+                            $t['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
                         }
                     }
                     return $users;
                 });
-                dbRunSync(static function (PDO $pdo) use ($staffId, $newHash): void {
-                    dbUpdateTeacherPassword($pdo, $staffId, $newHash);
-                }, $dbSyncWarn);
                 recordSecurityEvent('TEACHER_PASSWORD_RESET', $auth['identifier'], "Reset password for teacher {$staffId}.");
                 $flashSuccess = "Password updated for teacher {$staffId}.";
             }
@@ -779,9 +595,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $users;
                 });
                 deleteLocalPhoto($removedPhoto);
-                dbRunSync(static function (PDO $pdo) use ($staffId): void {
-                    dbDeleteTeacherByStaffId($pdo, $staffId);
-                }, $dbSyncWarn);
                 recordSecurityEvent('TEACHER_DELETED', $auth['identifier'], "Deleted teacher {$staffId}.");
                 $flashSuccess = "Deleted teacher {$staffId}.";
             }
@@ -859,22 +672,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } elseif ($newPw !== $confirmPw) {
                 $flashError = 'New password and confirmation do not match.';
             } else {
-                $updatedAdmin = null;
-                storeUpdate('users', static function (array $users) use ($auth, $newPw, &$updatedAdmin): array {
+                storeUpdate('users', static function (array $users) use ($auth, $newPw): array {
                     foreach ($users['admins'] as &$adm) {
                         if ($adm['username'] === $auth['identifier']) {
                             $adm['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
                             $adm['must_change_password'] = false;
-                            $updatedAdmin = $adm;
                         }
                     }
                     return $users;
                 });
-                if ($updatedAdmin) {
-                    dbRunSync(static function (PDO $pdo) use ($updatedAdmin): void {
-                        dbSyncAdmin($pdo, $updatedAdmin);
-                    }, $dbSyncWarn);
-                }
                 session_regenerate_id(true);
                 rotateCsrfToken();
                 recordSecurityEvent('ADMIN_PASSWORD_CHANGED', $auth['identifier'], 'Admin password updated securely.');
@@ -885,25 +691,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             storeWrite('rate_limits', ['buckets' => []]);
             recordSecurityEvent('LOCKOUTS_CLEARED', $auth['identifier'], 'Cleared all login rate-limit lockouts.');
             $flashSuccess = 'All temporary login lockouts have been cleared.';
-        } elseif ($action === 'sync_mysql_now') {
-            $tab = 'security';
-            $errMsg = null;
-            $pdoNow = dbSyncGetPdo($errMsg);
-            if (!$pdoNow) {
-                $flashError = 'MySQL connection failed: ' . ($errMsg ?? 'Unknown error') . ' — check admin/includes/config.php.';
-            } else {
-                $syncRes = dbSyncAllFromStores($pdoNow);
-                $c = $syncRes['counts'] ?? [];
-                $flashSuccess = sprintf(
-                    'Synced to MySQL (mptc_vadakara): %d subjects, %d teachers, %d students, %d parents, %d attendance days, %d mark entries.',
-                    $c['subjects'] ?? 0,
-                    $c['teachers'] ?? 0,
-                    $c['students'] ?? 0,
-                    $c['parents'] ?? 0,
-                    $c['attendance'] ?? 0,
-                    $c['marks'] ?? 0
-                );
-            }
         }
     }
 }
@@ -999,9 +786,9 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
             </div>
         </a>
         <div class="portal-userbar">
-            <a href="../teacher/dashboard.php" class="btn btn-secondary btn-sm">Faculty View</a>
-            <a href="../student/dashboard.php" class="btn btn-secondary btn-sm">Student View</a>
-            <a href="../parent/dashboard.php" class="btn btn-secondary btn-sm">Parent View</a>
+            <a href="../resources.php" class="btn btn-secondary btn-sm">📚 Q-Banks &amp; Notes</a>
+            <a href="../login/teacher-login.php" class="btn btn-secondary btn-sm">Faculty Portal</a>
+            <a href="../login/student-login.php" class="btn btn-secondary btn-sm">Student Portal</a>
             <span class="user-chip">🛡 <?= htmlspecialchars((string) $auth['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $auth['identifier'], ENT_QUOTES, 'UTF-8') ?>)</span>
             <form action="logout.php" method="POST" style="display:inline;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1037,16 +824,6 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
 
         <?php if ($flashError !== ''): ?>
             <div class="alert alert-error" role="alert"><?= htmlspecialchars($flashError, ENT_QUOTES, 'UTF-8') ?></div>
-        <?php endif; ?>
-
-        <?php if ($dbConnErr !== null): ?>
-            <div class="alert alert-warning" role="status">
-                <strong>MySQL Sync Inactive:</strong> <?= htmlspecialchars($dbConnErr, ENT_QUOTES, 'UTF-8') ?>. Update credentials in <code>admin/includes/config.php</code> if needed.
-            </div>
-        <?php elseif ($dbSyncWarn !== null): ?>
-            <div class="alert alert-warning" role="status">
-                <strong>MySQL Sync Warning:</strong> <?= htmlspecialchars($dbSyncWarn, ENT_QUOTES, 'UTF-8') ?>
-            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'overview'): ?>
@@ -1531,6 +1308,14 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                             </select>
                         </div>
                         <div class="field">
+                            <label for="stu-batch">Internal Batch</label>
+                            <select id="stu-batch" name="batch">
+                                <option value="B1">Batch B1</option>
+                                <option value="B2">Batch B2</option>
+                                <option value="B3">Batch B3</option>
+                            </select>
+                        </div>
+                        <div class="field">
                             <label for="stu-photo">Student Registration Photo (JPG, PNG, WEBP — max 2 MB)</label>
                             <input type="file" id="stu-photo" name="student_photo" accept="image/jpeg,image/png,image/webp">
                         </div>
@@ -1661,10 +1446,10 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                         <div class="field">
                             <label for="tch-role">Role &amp; Access Level</label>
                             <select id="tch-role" name="role">
-                                <option value="HOD">HOD (Full Dept + Monthly Reports + Exams)</option>
-                                <option value="Class Teacher">Class Teacher (Attendance + Monthly Reports + Internals + Notes)</option>
-                                <option value="Subject Teacher" selected>Subject Teacher (Attendance + Internals + Exams + Notes)</option>
-                                <option value="Lab Assistant">Lab Assistant (Attendance + Lab/Assignment Marks + Lab Notes)</option>
+                                <option value="HOD">HOD (Full Control: Departments, Subjects, Batches, Labs, Tutors, All Reports)</option>
+                                <option value="Sub HOD">Sub HOD (Dept Subjects, Assign Teachers, Dept Batches &amp; Labs, Class Tutors)</option>
+                                <option value="Class Tutor">Class Tutor (Extra Permissions &amp; Full Reports for Assigned Class)</option>
+                                <option value="Teacher" selected>Teacher (Period Attendance, Marks, Lesson Plans, Notes, Own Attendance)</option>
                             </select>
                         </div>
                         <div class="field">
@@ -1870,26 +1655,12 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                         <li><strong>HTTP Security Headers:</strong> CSP with nonce, <code>X-Frame-Options: DENY</code>, <code>nosniff</code>, <code>no-store</code></li>
                         <li><strong>Brute-Force Defense:</strong> 5 failed attempts triggers 15-minute lockout</li>
                         <li><strong>Active Lockout Buckets:</strong> <?= count($rateLimits['buckets'] ?? []) ?></li>
-                        <li><strong>MySQL Database Sync:</strong>
-                            <?php if ($syncPdo): ?>
-                                <span class="badge badge-success">Connected (<?= htmlspecialchars(DB_NAME, ENT_QUOTES, 'UTF-8') ?>)</span>
-                            <?php else: ?>
-                                <span class="badge badge-danger">Disconnected (<?= htmlspecialchars((string)$dbConnErr, ENT_QUOTES, 'UTF-8') ?>)</span>
-                            <?php endif; ?>
-                        </li>
                     </ul>
-                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                        <form method="POST" action="?tab=security">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                            <input type="hidden" name="action" value="clear_lockouts">
-                            <button type="submit" class="btn btn-danger btn-sm">Clear All Lockout Buckets</button>
-                        </form>
-                        <form method="POST" action="?tab=security">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                            <input type="hidden" name="action" value="sync_mysql_now">
-                            <button type="submit" class="btn btn-primary btn-sm">Sync All Data to MySQL Now</button>
-                        </form>
-                    </div>
+                    <form method="POST" action="?tab=security">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action" value="clear_lockouts">
+                        <button type="submit" class="btn btn-danger btn-sm">Clear All Lockout Buckets</button>
+                    </form>
                 </div>
             </div>
 

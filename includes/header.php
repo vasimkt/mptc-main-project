@@ -79,24 +79,29 @@ $adminLinks = [
                 </li>
 
                 <li>
-                    <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>index.html#departments" <?= $currentNav === 'departments' ? 'aria-current="page"' : '' ?>>Department ▾</a>
+                    <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/" <?= $currentNav === 'departments' ? 'aria-current="page"' : '' ?>>Departments ▾</a>
                     <div class="dropdown">
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/ce.php">Computer Engineering (CE)</a>
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/bme.php">Biomedical Engineering (BME)</a>
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/che.php">Computer Hardware (CHE)</a>
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/eee.php">Electrical &amp; Electronics (EEE)</a>
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/ele.php">Electronics Engineering (ELE)</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/">All Departments</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/ce.php">Computer Engineering (CT)</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/bme.php">Biomedical Engineering (BM)</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/che.php">Computer Hardware (CG)</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/eee.php">Electrical &amp; Electronics (EE)</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/ele.php">Electronics Engineering (EL)</a>
                         <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>departments/workshop-lab.php">Workshop Labs</a>
                     </div>
                 </li>
 
                 <li>
-                    <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/student-login.php" <?= $currentNav === 'login' ? 'aria-current="page"' : '' ?>>Login ▾</a>
+                    <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>resources.php" <?= $currentNav === 'resources' ? 'aria-current="page"' : '' ?>>Q-Banks &amp; Notes</a>
+                </li>
+
+                <li>
+                    <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/student-login.php" <?= $currentNav === 'login' ? 'aria-current="page"' : '' ?>>Portals ▾</a>
                     <div class="dropdown">
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/student-login.php">Student Login</a>
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/teacher-login.php">Teacher Login</a>
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/parent-login.php">Parent Login</a>
-                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>admin/login.php">Admin Login</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/student-login.php">Student Portal</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/teacher-login.php">Faculty (HOD / Sub HOD / Teacher)</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>login/parent-login.php">Parent Portal</a>
+                        <a href="<?= htmlspecialchars($basePath, ENT_QUOTES, 'UTF-8') ?>admin/login.php">Admin Control Panel</a>
                     </div>
                 </li>
 

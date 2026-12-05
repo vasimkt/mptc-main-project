@@ -1,6 +1,6 @@
 
 <?php
-$pageTitle = "Electrical and Electronics Engineering | Model Polytechnic College, Vadakara";
+$pageTitle = "Electronics Engineering | Model Polytechnic College, Vadakara";
 ?>
 
 <!DOCTYPE html>
@@ -265,10 +265,10 @@ $pageTitle = "Electrical and Electronics Engineering | Model Polytechnic College
 
     <section class="hero">
         <span class="tag">DEPARTMENT</span>
-        <h1>Electrical and Electronics Engineering</h1>
+        <h1>Electronics Engineering</h1>
         <p>
-            Building practical engineering skills in electrical systems,
-            electronics, electric machines and emerging power technologies.
+            Developing technical knowledge and practical skills in electronics,
+            communication systems, embedded technology and modern engineering.
         </p>
     </section>
 
@@ -278,33 +278,40 @@ $pageTitle = "Electrical and Electronics Engineering | Model Polytechnic College
             <h2 class="section-title">About the Department</h2>
 
             <p>
-                Electrical and Electronics Engineering is an integrated branch
-                of engineering. It is concerned with the study, design and
-                application of equipment, devices and systems that use
-                electricity, electronics and electromagnetism.
+                Electronics Engineering at the polytechnic level involves designing,
+                developing and testing electronic equipment used in various systems.
+                The course deals with basic electronics, microprocessors, solid-state
+                devices, digital and analog communication, analog integrated circuits,
+                satellite communication, antennas, mobile communication and wave propagation.
             </p>
 
             <p>
-                Electrical and Electronics Engineers are required in both
-                private and government sectors. The demand for qualified
-                engineers is expected to grow significantly across core
-                industries and various engineering fields.
+                It also covers the manufacturing of electronic devices, circuits and
+                communication equipment. Electronics diploma holders with good technical
+                knowledge and practical skills can work in areas such as design,
+                embedded systems, communication, hardware and networking, and programming.
             </p>
 
             <p>
-                Electrical Engineering is a core and evergreen branch of
-                engineering. Qualified Electrical Engineers are consistently
-                in demand because most industries depend on electricity and
-                electrical machines. Engineers are needed for operations,
-                maintenance and manufacturing activities.
+                Since the beginning of the 20th century, electronics has become an
+                essential part of modern life. Its applications continue to grow rapidly,
+                and it is difficult to imagine today's world without electronic technology.
             </p>
 
             <p>
-                The career opportunities for EEE diploma holders are expected
-                to increase in the coming years due to the growing use of
-                electric vehicles and solar power systems. These emerging
-                technologies create opportunities in electrical installations,
-                power systems, renewable energy and maintenance.
+                Students interested in further specialization can explore areas such as
+                fiber optics, instrumentation, medical electronics, robotics, mechatronics
+                and remote infrastructure management. Various short-term and long-term
+                courses are also available for specialization and higher studies.
+            </p>
+
+            <p>
+                The curriculum also introduces core computer science concepts such as
+                operating systems, databases and mobile computing, along with communication
+                skills. Students develop programming knowledge in languages and platforms
+                such as Java, Android and web technologies. The coursework includes
+                software and hardware concepts, Java and C++, programming language theory,
+                algorithm evaluation and the design of computer-based systems.
             </p>
         </section>
 
@@ -312,10 +319,10 @@ $pageTitle = "Electrical and Electronics Engineering | Model Polytechnic College
             <h2 class="section-title">Laboratories</h2>
 
             <div class="gallery">
-                <img src="https://mptcvadakara.ac.in/images/che3.jpg" alt="EEE Laboratory 1">
-                <img src="https://mptcvadakara.ac.in/images/che4.jpg" alt="EEE Laboratory 2">
-                <img src="https://mptcvadakara.ac.in/images/che2.jpg" alt="EEE Laboratory 3">
-                <img src="https://mptcvadakara.ac.in/images/che5.jpg" alt="EEE Laboratory 4">
+                <img src="https://mptcvadakara.ac.in/images/che3.jpg" alt="Electronics Laboratory 1">
+                <img src="https://mptcvadakara.ac.in/images/che4.jpg" alt="Electronics Laboratory 2">
+                <img src="https://mptcvadakara.ac.in/images/che2.jpg" alt="Electronics Laboratory 3">
+                <img src="https://mptcvadakara.ac.in/images/che5.jpg" alt="Electronics Laboratory 4">
             </div>
         </section>
 
@@ -327,7 +334,7 @@ $pageTitle = "Electrical and Electronics Engineering | Model Polytechnic College
 
                 <li>To enable students to engineer innovative solutions with accuracy, flexibility and modern engineering practices.</li>
 
-                <li>To familiarize students with the latest developments in Electrical and Electronics Engineering.</li>
+                <li>To familiarize students with the latest developments in Electronics Engineering.</li>
 
                 <li>To develop practical and systematic approaches to solving engineering problems.</li>
 
@@ -343,11 +350,10 @@ $pageTitle = "Electrical and Electronics Engineering | Model Polytechnic College
                 <h3>Department Vision</h3>
 
                 <p>
-                    To cultivate proficient technical individuals within the
-                    Department of Computer Engineering, equipping them with
-                    scientific knowledge and skills to tackle global challenges
-                    tailored to specific needs while instilling a strong sense
-                    of social responsibility.
+                    To cultivate proficient technical individuals within the Department
+                    of Computer Engineering, equipping them with scientific knowledge
+                    and skills to tackle global challenges tailored to specific needs
+                    while instilling a strong sense of social responsibility.
                 </p>
             </div>
 

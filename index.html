@@ -4,10 +4,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Model Polytechnic College, Vadakara — IHRD Government of Kerala Diploma Engineering Institution & Academic Portal." />
     <title>Model Polytechnic College, Vadakara</title>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg: #f5f7f6;
@@ -22,7 +23,7 @@
             --shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
         }
 
-        * {
+        *, *::before, *::after {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
@@ -32,7 +33,13 @@
             font-family: 'Inter', system-ui, sans-serif;
             background: var(--bg);
             color: var(--ink);
-            line-height: 1.5;
+            line-height: 1.55;
+        }
+
+        a:focus-visible,
+        button:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
         }
 
         /* TOP BAR */
@@ -54,14 +61,16 @@
 
         .top-bar a:hover {
             color: #fff;
+            text-decoration: underline;
         }
 
         /* NAVBAR */
         .navbar {
-            background: #fff;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
             border-bottom: 1px solid var(--line);
             padding: 0 5vw;
-            height: 74px;
+            min-height: 74px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -69,6 +78,7 @@
             top: 0;
             z-index: 100;
             box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+            gap: 14px;
         }
 
         .nav-brand {
@@ -102,6 +112,22 @@
             color: var(--accent);
         }
 
+        .menu-toggle {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            min-height: 44px;
+            padding: 8px 14px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--bg);
+            color: var(--accent-dark);
+            font: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
         .nav-links {
             display: flex;
             list-style: none;
@@ -109,27 +135,37 @@
             align-items: center;
         }
 
-        .nav-links>li {
+        .nav-links > li {
             position: relative;
         }
 
-        .nav-links>li>a {
+        .nav-links > li > a {
             display: flex;
             align-items: center;
             gap: 4px;
-            padding: 10px 14px;
+            padding: 10px 13px;
             font-size: 14px;
             font-weight: 500;
             color: #333;
             text-decoration: none;
             border-radius: 8px;
-            transition: 0.2s;
+            transition: background-color 0.2s ease, color 0.2s ease;
         }
 
-        .nav-links>li>a:hover,
-        .nav-links>li:hover>a {
+        .nav-links > li > a:hover,
+        .nav-links > li:hover > a {
             background: var(--accent-soft);
             color: var(--accent);
+        }
+
+        .nav-cta {
+            background: var(--accent) !important;
+            color: #fff !important;
+            font-weight: 600 !important;
+        }
+
+        .nav-cta:hover {
+            background: var(--accent-dark) !important;
         }
 
         .dropdown {
@@ -137,19 +173,20 @@
             top: 100%;
             left: 0;
             background: #fff;
-            min-width: 230px;
+            min-width: 240px;
             border-radius: 12px;
             box-shadow: 0 14px 40px rgba(0, 0, 0, 0.12);
             padding: 8px 0;
             opacity: 0;
             visibility: hidden;
             transform: translateY(8px);
-            transition: 0.2s;
+            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
             border: 1px solid var(--line);
             z-index: 50;
         }
 
-        .nav-links>li:hover .dropdown {
+        .nav-links > li:hover .dropdown,
+        .nav-links > li:focus-within .dropdown {
             opacity: 1;
             visibility: visible;
             transform: translateY(0);
@@ -157,7 +194,7 @@
 
         .dropdown a {
             display: block;
-            padding: 11px 18px;
+            padding: 10px 18px;
             font-size: 13.5px;
             color: #333;
             text-decoration: none;
@@ -171,7 +208,7 @@
         /* HERO */
         .hero {
             position: relative;
-            min-height: 440px;
+            min-height: 470px;
             overflow: hidden;
             background: var(--accent-dark);
         }
@@ -186,20 +223,35 @@
             width: 50%;
             height: 100%;
             object-fit: cover;
-            opacity: 0;
-            transform: scale(1.08);
-            transition: opacity 1.6s ease, transform 8s ease;
+            opacity: 0.45;
         }
 
-        .hero.loaded .hero-bg img {
-            opacity: 0.48;
-            transform: scale(1);
+        @media (prefers-reduced-motion: no-preference) {
+            .hero-bg img {
+                opacity: 0;
+                transform: scale(1.06);
+                transition: opacity 1.2s ease, transform 6s ease;
+            }
+            .hero.loaded .hero-bg img {
+                opacity: 0.48;
+                transform: scale(1);
+            }
+            .hero-content > * {
+                animation: heroReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+            }
+            .hero-content > *:nth-child(2) { animation-delay: 0.08s; }
+            .hero-content > *:nth-child(3) { animation-delay: 0.16s; }
+            .hero-content > *:nth-child(4) { animation-delay: 0.24s; }
+            @keyframes heroReveal {
+                from { opacity: 0; transform: translateY(14px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
         }
 
         .hero-overlay {
             position: absolute;
             inset: 0;
-            background: linear-gradient(to right, rgba(15, 61, 46, 0.85) 0%, rgba(15, 61, 46, 0.6) 55%, rgba(15, 61, 46, 0.75) 100%);
+            background: linear-gradient(105deg, rgba(15, 61, 46, 0.92) 0%, rgba(15, 61, 46, 0.72) 55%, rgba(15, 61, 46, 0.82) 100%);
         }
 
         .hero-content {
@@ -207,8 +259,8 @@
             z-index: 2;
             max-width: 1200px;
             margin: 0 auto;
-            padding: 50px 5vw;
-            min-height: 440px;
+            padding: 58px 5vw;
+            min-height: 470px;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -225,37 +277,105 @@
 
         .hero h1 {
             font-family: 'Instrument Serif', Georgia, serif;
-            font-size: clamp(30px, 4.8vw, 48px);
+            font-size: clamp(32px, 4.8vw, 52px);
             color: #fff;
             margin-bottom: 14px;
-            max-width: 560px;
-            line-height: 1.15;
+            max-width: 600px;
+            line-height: 1.12;
         }
 
         .hero .sub {
             font-size: 15.5px;
-            color: #c5ddd1;
-            max-width: 440px;
+            color: #d2e6dc;
+            max-width: 500px;
             line-height: 1.6;
+            margin-bottom: 24px;
+        }
+
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            max-width: 620px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 46px;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .btn-white {
+            background: #ffffff;
+            color: var(--accent-dark);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+        }
+
+        .btn-white:hover {
+            background: var(--accent-soft);
+            transform: translateY(-2px);
+        }
+
+        .btn-glass {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(6px);
+        }
+
+        .btn-glass:hover {
+            background: rgba(255, 255, 255, 0.22);
+            transform: translateY(-2px);
+        }
+
+        .btn-accent {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .btn-accent:hover {
+            background: var(--accent-dark);
+            transform: translateY(-2px);
+        }
+
+        .btn-outline {
+            background: #fff;
+            color: var(--accent-dark);
+            border: 1.5px solid var(--line);
+        }
+
+        .btn-outline:hover {
+            border-color: var(--accent);
+            background: var(--accent-soft);
         }
 
         .floating-buildings {
             position: absolute;
             right: 5vw;
-            bottom: 32px;
+            bottom: 34px;
             display: flex;
             gap: 11px;
             z-index: 3;
         }
 
         .float-card {
-            width: 130px;
-            height: 92px;
+            width: 128px;
+            height: 90px;
             border-radius: 11px;
             overflow: hidden;
             border: 2.5px solid rgba(255, 255, 255, 0.35);
             box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
-            transition: transform 0.3s;
+            transition: transform 0.3s ease;
         }
 
         .float-card:hover {
@@ -268,37 +388,25 @@
             object-fit: cover;
         }
 
-        .float-card:nth-child(2) {
-            transform: translateY(12px);
-        }
+        .float-card:nth-child(2) { transform: translateY(12px); }
+        .float-card:nth-child(3) { transform: translateY(5px); }
+        .float-card:nth-child(4) { transform: translateY(16px); }
 
-        .float-card:nth-child(2):hover {
-            transform: translateY(4px);
-        }
-
-        .float-card:nth-child(3) {
-            transform: translateY(5px);
-        }
-
-        .float-card:nth-child(4) {
-            transform: translateY(16px);
-        }
-
-        /* DEPARTMENTS */
-        .departments {
+        /* SECTIONS */
+        .section-wrap {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 60px 5vw 70px;
+            padding: 56px 5vw;
         }
 
         .section-header {
             text-align: center;
-            margin-bottom: 36px;
+            margin-bottom: 34px;
         }
 
         .section-header h2 {
             font-family: 'Instrument Serif', Georgia, serif;
-            font-size: 30px;
+            font-size: 32px;
             color: var(--accent-dark);
             margin-bottom: 8px;
         }
@@ -306,8 +414,142 @@
         .section-header p {
             color: var(--muted);
             font-size: 15px;
+            max-width: 640px;
+            margin: 0 auto;
         }
 
+        /* QUESTION BANKS & NOTES SPOTLIGHT */
+        .resources-banner {
+            background: linear-gradient(135deg, #ffffff 0%, #eef6f1 100%);
+            border: 1px solid #c9dcd1;
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: var(--shadow);
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 28px;
+            align-items: center;
+        }
+
+        .resources-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent-dark);
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .resources-banner h2 {
+            font-family: 'Instrument Serif', Georgia, serif;
+            font-size: 30px;
+            color: var(--accent-dark);
+            margin-bottom: 10px;
+            line-height: 1.15;
+        }
+
+        .resources-banner p {
+            color: var(--muted);
+            font-size: 14.5px;
+            margin-bottom: 20px;
+        }
+
+        .drive-cards {
+            display: grid;
+            gap: 12px;
+        }
+
+        .drive-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 16px 18px;
+            border-radius: 14px;
+            background: #fff;
+            border: 1px solid var(--line);
+            text-decoration: none;
+            color: var(--ink);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .drive-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--accent);
+            box-shadow: 0 10px 24px rgba(15, 61, 46, 0.08);
+        }
+
+        .drive-card strong {
+            display: block;
+            font-size: 15px;
+            color: var(--accent-dark);
+        }
+
+        .drive-card span {
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+        /* PORTAL ROLES STRIP */
+        .roles-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 18px;
+        }
+
+        .role-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 22px;
+            text-decoration: none;
+            color: inherit;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .role-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent);
+            box-shadow: 0 14px 32px rgba(15, 61, 46, 0.1);
+        }
+
+        .role-card .role-tag {
+            display: inline-block;
+            width: fit-content;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent-dark);
+            font-size: 11.5px;
+            font-weight: 700;
+        }
+
+        .role-card h3 {
+            font-size: 17px;
+            color: var(--accent-dark);
+        }
+
+        .role-card p {
+            font-size: 13.5px;
+            color: var(--muted);
+        }
+
+        .role-card .cta {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        /* DEPARTMENTS */
         .dept-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -320,7 +562,7 @@
             overflow: hidden;
             border: 1px solid var(--line);
             box-shadow: var(--shadow);
-            transition: 0.25s;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
             text-decoration: none;
             color: inherit;
             display: block;
@@ -353,7 +595,7 @@
             top: 12px;
             left: 12px;
             z-index: 2;
-            background: rgba(0, 0, 0, 0.6);
+            background: rgba(0, 0, 0, 0.65);
             color: #fff;
             font-size: 11px;
             font-weight: 600;
@@ -388,8 +630,16 @@
             gap: 4px;
         }
 
-        .dept-card:hover .dept-link {
-            gap: 8px;
+        @media (prefers-reduced-motion: no-preference) {
+            .reveal-on-scroll {
+                opacity: 0;
+                transform: translateY(16px);
+                transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .reveal-on-scroll.is-visible {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         /* FOOTER */
@@ -487,17 +737,43 @@
             color: #7a8a82;
         }
 
-        @media (max-width: 900px) {
+        @media (max-width: 960px) {
             .floating-buildings {
                 display: none;
             }
-
+            .resources-banner {
+                grid-template-columns: 1fr;
+            }
             .footer-grid {
                 grid-template-columns: 1fr 1fr;
             }
-
+            .menu-toggle {
+                display: inline-flex;
+            }
             .nav-links {
                 display: none;
+                position: absolute;
+                top: 74px;
+                left: 0;
+                right: 0;
+                background: #fff;
+                flex-direction: column;
+                align-items: stretch;
+                padding: 12px 5vw 18px;
+                border-bottom: 1px solid var(--line);
+                box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08);
+            }
+            .nav-links.is-open {
+                display: flex;
+            }
+            .dropdown {
+                position: static;
+                opacity: 1;
+                visibility: visible;
+                transform: none;
+                box-shadow: none;
+                border: none;
+                padding-left: 16px;
             }
         }
 
@@ -505,15 +781,12 @@
             .footer-grid {
                 grid-template-columns: 1fr;
             }
-
             .hero-bg img {
                 width: 100%;
             }
-
             .hero-bg img.right {
                 display: none;
             }
-
             .dept-grid {
                 grid-template-columns: 1fr;
             }
@@ -533,13 +806,17 @@
     </div>
 
     <!-- NAVBAR -->
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Primary navigation">
         <a href="index.html" class="nav-brand">
             <img src="assets/college-logo.png" alt="MPTC Logo">
             <span>Model Polytechnic College<small>Vadakara</small></span>
         </a>
 
-        <ul class="nav-links">
+        <button class="menu-toggle" type="button" id="menu-toggle" aria-expanded="false" aria-controls="primary-nav-list">
+            <span aria-hidden="true">☰</span> Menu
+        </button>
+
+        <ul class="nav-links" id="primary-nav-list">
             <li><a href="index.html">Home</a></li>
 
             <li>
@@ -547,31 +824,34 @@
                 <div class="dropdown">
                     <a href="administration/principal.php">Principal</a>
                     <a href="administration/organization-chart.php">Organization Chart</a>
-                    <a href="administration/pta.php">Parents & Teachers Association</a>
+                    <a href="administration/pta.php">Parents &amp; Teachers Association</a>
                     <a href="administration/staff-club.php">Staff Club</a>
                     <a href="administration/about-ihrd.php">About IHRD</a>
                 </div>
             </li>
 
             <li>
-                <a>Department ▾</a>
+                <a href="departments/">Departments ▾</a>
                 <div class="dropdown">
-                    <a href="departments/ce.php">Computer Engineering (CE)</a>
-                    <a href="departments/bme.php">Biomedical Engineering (BME)</a>
-                    <a href="departments/che.php">Computer Hardware (CHE)</a>
-                    <a href="departments/eee.php">Electrical & Electronics (EEE)</a>
-                    <a href="departments/ele.php">Electronics Engineering (ELE)</a>
+                    <a href="departments/">All Departments</a>
+                    <a href="departments/ce.php">Computer Engineering (CT)</a>
+                    <a href="departments/bme.php">Biomedical Engineering (BM)</a>
+                    <a href="departments/che.php">Computer Hardware (CG)</a>
+                    <a href="departments/eee.php">Electrical &amp; Electronics (EE)</a>
+                    <a href="departments/ele.php">Electronics Engineering (EL)</a>
                     <a href="departments/workshop-lab.php">Workshop Labs</a>
                 </div>
             </li>
 
+            <li><a href="resources.php" class="nav-cta">Question Banks &amp; Notes</a></li>
+
             <li>
-                <a>Login ▾</a>
+                <a href="login/student-login.php">Portals ▾</a>
                 <div class="dropdown">
-                    <a href="login/student-login.php">Student Login</a>
-                    <a href="login/teacher-login.php">Teacher Login</a>
-                    <a href="login/parent-login.php">Parent Login</a>
-                    <a href="admin/login.php">Admin Login</a>
+                    <a href="login/student-login.php">Student Portal</a>
+                    <a href="login/teacher-login.php">Faculty (HOD / Sub HOD / Teacher)</a>
+                    <a href="login/parent-login.php">Parent Portal</a>
+                    <a href="admin/login.php">Admin Control Panel</a>
                 </div>
             </li>
 
@@ -590,10 +870,14 @@
         <div class="hero-content">
             <p class="eyebrow">Model Polytechnic College · Vadakara</p>
             <h1>Welcome to Model Polytechnic College</h1>
-            <p class="sub">Affiliated to Board of Technical Education, Kerala.<br>Cherusseri Road, Nut Street PO,
-                Vadakara – 673104</p>
+            <p class="sub">Affiliated to Board of Technical Education, Kerala.<br>Cherusseri Road, Nut Street PO, Vadakara – 673104</p>
+            <div class="hero-actions">
+                <a href="resources.php" class="btn btn-white">📚 Question Banks &amp; Notes</a>
+                <a href="login/teacher-login.php" class="btn btn-glass">👩‍🏫 Faculty &amp; HOD Portal</a>
+                <a href="login/student-login.php" class="btn btn-glass">🎓 Student Portal</a>
+            </div>
         </div>
-        <div class="floating-buildings">
+        <div class="floating-buildings" aria-hidden="true">
             <div class="float-card"><img src="assets/college-building.webp" alt=""></div>
             <div class="float-card"><img src="assets/college-courtyard.png" alt=""></div>
             <div class="float-card"><img src="assets/image.png" alt=""></div>
@@ -601,91 +885,162 @@
         </div>
     </section>
 
-    <!-- DEPARTMENTS with real images -->
-    <section class="departments" id="departments">
+    <!-- QUESTION BANKS & STUDY NOTES (GOOGLE DRIVE / ONEDRIVE) -->
+    <section class="section-wrap reveal-on-scroll" id="resources">
+        <div class="resources-banner">
+            <div>
+                <div class="resources-pill">📁 Academic Resource Hub · View &amp; Download</div>
+                <h2>Question Banks &amp; Study Notes</h2>
+                <p>
+                    Access department-wise lecture notes, BTE Kerala previous question banks, solved papers, and lab manuals
+                    shared by Model Polytechnic College faculty via Google Drive and OneDrive.
+                </p>
+                <div style="display:flex; flex-wrap:wrap; gap:12px;">
+                    <a href="resources.php" class="btn btn-accent">Browse All Question Banks &amp; Notes →</a>
+                    <a href="login/teacher-login.php" class="btn btn-outline">Teacher Upload Portal</a>
+                </div>
+            </div>
+
+            <div class="drive-cards">
+                <a href="https://drive.google.com/drive/folders/" target="_blank" rel="noopener noreferrer" class="drive-card">
+                    <div>
+                        <strong>Google Drive Repository</strong>
+                        <span>Lecture Notes, BTE Question Papers &amp; Lab Manuals</span>
+                    </div>
+                    <span style="font-weight:700; color:var(--accent);">Open Drive ↗</span>
+                </a>
+                <a href="https://onedrive.live.com/" target="_blank" rel="noopener noreferrer" class="drive-card">
+                    <div>
+                        <strong>OneDrive Study Archive</strong>
+                        <span>Department Slides, Schematics &amp; Reference PDFs</span>
+                    </div>
+                    <span style="font-weight:700; color:var(--accent);">Open OneDrive ↗</span>
+                </a>
+                <a href="resources.php" class="drive-card">
+                    <div>
+                        <strong>Filter by Department &amp; Semester</strong>
+                        <span>Search BM, CT, CG, EL, EE (Semesters 1–6)</span>
+                    </div>
+                    <span style="font-weight:700; color:var(--accent);">Search Hub →</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ROLE-BASED ACADEMIC PORTALS -->
+    <section class="section-wrap reveal-on-scroll" style="padding-top:10px;">
+        <div class="section-header">
+            <h2>Academic Operations Portals</h2>
+            <p>Role-based access connecting Departments, Classes, Internal Batches, Subjects, Faculty, and Students</p>
+        </div>
+
+        <div class="roles-grid">
+            <a href="login/teacher-login.php" class="role-card">
+                <div>
+                    <span class="role-tag">HOD &amp; Sub HOD</span>
+                    <h3 style="margin-top:10px;">Department Governance</h3>
+                    <p>Manage departments, subjects, internal batches (B1–B3), labs, Class Tutors, teacher assignments, and full reports.</p>
+                </div>
+                <span class="cta">Sign In as HOD / Sub HOD →</span>
+            </a>
+
+            <a href="login/teacher-login.php" class="role-card">
+                <div>
+                    <span class="role-tag">Teacher &amp; Class Tutor</span>
+                    <h3 style="margin-top:10px;">Teaching &amp; Assessment</h3>
+                    <p>Take period-wise checkbox attendance, enter internal/assignment/test/schematic marks, lesson plans, and upload notes.</p>
+                </div>
+                <span class="cta">Sign In as Faculty →</span>
+            </a>
+
+            <a href="login/student-login.php" class="role-card">
+                <div>
+                    <span class="role-tag">Student</span>
+                    <h3 style="margin-top:10px;">Student Academic View</h3>
+                    <p>View period-wise attendance, internal &amp; test marks, academic reports, and download Question Banks &amp; Notes.</p>
+                </div>
+                <span class="cta">Sign In as Student →</span>
+            </a>
+
+            <a href="admin/login.php" class="role-card">
+                <div>
+                    <span class="role-tag">Administration</span>
+                    <h3 style="margin-top:10px;">College Admin Panel</h3>
+                    <p>Register students and faculty roles, manage curriculum, review audit logs, and oversee college operations.</p>
+                </div>
+                <span class="cta">Sign In to Admin →</span>
+            </a>
+        </div>
+    </section>
+
+    <!-- DEPARTMENTS -->
+    <section class="section-wrap reveal-on-scroll" id="departments" style="padding-top:10px; padding-bottom:70px;">
         <div class="section-header">
             <h2>Our Departments</h2>
             <p>Explore the diploma programmes offered at Model Polytechnic College, Vadakara</p>
         </div>
 
         <div class="dept-grid">
-
-            <!-- BME -->
             <a href="departments/bme.php" class="dept-card">
                 <div class="dept-image">
-                    <img src="departments/bme-image.webp" alt="Biomedical Engineering"
-                        onerror="this.src='departments/bme-image.jpg'">
-                    <span class="dept-badge">BME</span>
+                    <img src="departments/bme-image.webp" alt="Biomedical Engineering">
+                    <span class="dept-badge">BM</span>
                 </div>
                 <div class="dept-body">
                     <h3>Biomedical Engineering</h3>
-                    <p>Bridging engineering principles with medical instrumentation, clinical equipment maintenance, and
-                        healthcare technology.</p>
-                    <span class="dept-link">View Department & Faculty →</span>
+                    <p>Bridging engineering principles with medical instrumentation, clinical equipment maintenance, and healthcare technology.</p>
+                    <span class="dept-link">View Department &amp; Faculty →</span>
                 </div>
             </a>
 
-            <!-- CE -->
             <a href="departments/ce.php" class="dept-card">
                 <div class="dept-image">
-                    <img src="departments/ce-image.webp" alt="Computer Engineering"
-                        onerror="this.src='departments/ce-image.jpg'">
-                    <span class="dept-badge">CE</span>
+                    <img src="departments/ce-image.webp" alt="Computer Engineering">
+                    <span class="dept-badge">CT</span>
                 </div>
                 <div class="dept-body">
                     <h3>Computer Engineering</h3>
-                    <p>Core software development, databases, operating systems, computer networks, mobile computing, and
-                        AI fundamentals.</p>
-                    <span class="dept-link">View Department & Faculty →</span>
+                    <p>Core software development, databases, operating systems, computer networks, mobile computing, and AI fundamentals.</p>
+                    <span class="dept-link">View Department &amp; Faculty →</span>
                 </div>
             </a>
 
-            <!-- CHE -->
             <a href="departments/che.php" class="dept-card">
                 <div class="dept-image">
-                    <img src="departments/che-image.webp" alt="Computer Hardware"
-                        onerror="this.src='departments/che-image.jpg'">
-                    <span class="dept-badge">CHE</span>
+                    <img src="departments/che-image.webp" alt="Computer Science and Technology">
+                    <span class="dept-badge">CG</span>
                 </div>
                 <div class="dept-body">
-                    <h3>Computer Hardware Engineering</h3>
-                    <p>Computer architecture, microprocessor systems, hardware maintenance, networking infrastructure,
-                        and embedded computing.</p>
-                    <span class="dept-link">View Department & Faculty →</span>
+                    <h3>Computer Science &amp; Hardware</h3>
+                    <p>Computer architecture, microprocessor systems, hardware maintenance, networking infrastructure, and embedded computing.</p>
+                    <span class="dept-link">View Department &amp; Faculty →</span>
                 </div>
             </a>
 
-            <!-- ELE -->
             <a href="departments/ele.php" class="dept-card">
                 <div class="dept-image">
-                    <img src="departments/ele-image.webp" alt="Electronics Engineering"
-                        onerror="this.src='departments/ele-image.jpg'">
-                    <span class="dept-badge">ELE</span>
+                    <img src="departments/ele-image.webp" alt="Electronics Engineering">
+                    <span class="dept-badge">EL</span>
                 </div>
                 <div class="dept-body">
                     <h3>Electronics Engineering</h3>
-                    <p>Analog & digital electronics, communication systems, VLSI, microcontrollers, and industrial
-                        automation.</p>
-                    <span class="dept-link">View Department & Faculty →</span>
+                    <p>Analog &amp; digital electronics, communication systems, VLSI, microcontrollers, and industrial automation.</p>
+                    <span class="dept-link">View Department &amp; Faculty →</span>
                 </div>
             </a>
 
-            <!-- EEE -->
             <a href="departments/eee.php" class="dept-card">
                 <div class="dept-image">
-                    <img src="departments/eee-image.webp" alt="Electrical & Electronics"
-                        onerror="this.src='departments/eee-image.jpg'">
-                    <span class="dept-badge">EEE</span>
+                    <img src="departments/eee-image.webp" alt="Electrical &amp; Electronics">
+                    <span class="dept-badge">EE</span>
                 </div>
                 <div class="dept-body">
-                    <h3>Electrical & Electronics Engg</h3>
-                    <p>Power systems, electrical machines, power electronics, control systems, and renewable energy
-                        applications.</p>
-                    <span class="dept-link">View Department & Faculty →</span>
+                    <h3>Electrical &amp; Electronics Engg</h3>
+                    <p>Power systems, electrical machines, power electronics, control systems, and renewable energy applications.</p>
+                    <span class="dept-link">View Department &amp; Faculty →</span>
                 </div>
             </a>
 
-            <!-- WORKSHOP LABS -->
             <a href="departments/workshop-lab.php" class="dept-card">
                 <div class="dept-image">
                     <img src="departments/workshop-lab-image.webp" alt="Workshop Labs">
@@ -693,12 +1048,10 @@
                 </div>
                 <div class="dept-body">
                     <h3>Workshop Labs</h3>
-                    <p>Practical learning spaces for hands-on training, technical skills, tools, equipment, and
-                        workshop-based activities.</p>
+                    <p>Practical learning spaces for hands-on training, technical skills, tools, equipment, and workshop-based activities.</p>
                     <span class="dept-link">Explore Workshop Labs →</span>
                 </div>
             </a>
-
         </div>
     </section>
 
@@ -716,6 +1069,7 @@
                 </div>
                 <div class="map-box">
                     <iframe
+                        title="Model Polytechnic College Vadakara Map"
                         src="https://maps.google.com/maps?q=Model+Polytechnic+College+Vadakara&t=&z=15&ie=UTF8&iwloc=&output=embed"
                         loading="lazy"></iframe>
                 </div>
@@ -725,6 +1079,7 @@
                 <h4>Quick Links</h4>
                 <ul>
                     <li><a href="index.html">Home</a></li>
+                    <li><a href="resources.php">Question Banks &amp; Notes</a></li>
                     <li><a href="about/">About Us</a></li>
                     <li><a href="administration/">Administration</a></li>
                     <li><a href="departments/">Departments</a></li>
@@ -738,14 +1093,14 @@
                     <li><a href="departments/ce.php">Computer Engineering</a></li>
                     <li><a href="departments/bme.php">Biomedical Engineering</a></li>
                     <li><a href="departments/che.php">Computer Hardware</a></li>
-                    <li><a href="departments/eee.php">Electrical & Electronics</a></li>
+                    <li><a href="departments/eee.php">Electrical &amp; Electronics</a></li>
                     <li><a href="departments/ele.php">Electronics Engineering</a></li>
                     <li><a href="departments/workshop-lab.php">Workshop Labs</a></li>
                 </ul>
             </div>
 
-            <div class="footer-col">
-                <h4>Location & Contact</h4>
+            <div class="footer-col footer-contact">
+                <h4>Location &amp; Contact</h4>
                 <p>📍 Cherusseri Road, Nut Street PO,<br>Vadakara – 673104, Kerala</p>
                 <p>📞 0496-2524920</p>
                 <p>📱 8547005079</p>
@@ -759,8 +1114,32 @@
 
     <script>
         window.addEventListener('load', () => {
-            document.getElementById('hero').classList.add('loaded');
+            document.getElementById('hero')?.classList.add('loaded');
         });
+
+        const toggle = document.getElementById('menu-toggle');
+        const navList = document.getElementById('primary-nav-list');
+        if (toggle && navList) {
+            toggle.addEventListener('click', () => {
+                const isOpen = navList.classList.toggle('is-open');
+                toggle.setAttribute('aria-expanded', String(isOpen));
+            });
+        }
+
+        const revealEls = document.querySelectorAll('.reveal-on-scroll');
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.08 });
+            revealEls.forEach((el) => observer.observe(el));
+        } else {
+            revealEls.forEach((el) => el.classList.add('is-visible'));
+        }
     </script>
 </body>
 

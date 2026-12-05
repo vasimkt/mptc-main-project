@@ -65,12 +65,12 @@ export default function HomePage({ overview }) {
 
   const departments = overview?.departments?.length ? overview.departments : FALLBACK_DEPARTMENTS;
   const stats = overview?.stats || {
-    departments: 5,
-    students: 3,
-    faculty: 8,
-    subjects: 219,
+    departments: 6,
+    students: 60,
+    faculty: 55,
+    subjects: 220,
     labs: 6,
-    materials: 4,
+    materials: 0,
   };
   const driveLinks = overview?.drive_links || {
     google_drive: 'https://drive.google.com/drive/folders/',

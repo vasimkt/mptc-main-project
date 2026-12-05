@@ -249,6 +249,20 @@ if ($action === 'department') {
     $subjects = $code === 'WORKSHOP' ? [] : ($academics['subjects'][$code] ?? []);
     $labs = $code === 'WORKSHOP' ? ($academics['labs'] ?? []) : getDepartmentLabs($code, $academics);
     $materials = $code === 'WORKSHOP' ? getStudyMaterials(['type' => 'Lab Manual']) : getStudyMaterials(['department' => $code]);
+    $allUsers = storeRead('users', ['teachers' => []]);
+    $deptFaculty = [];
+    foreach ($allUsers['teachers'] ?? [] as $t) {
+        if (!($t['active'] ?? true)) {
+            continue;
+        }
+        if (normalizeDeptCode((string) ($t['department'] ?? '')) === $code) {
+            $deptFaculty[] = [
+                'name' => (string) ($t['full_name'] ?? $t['name'] ?? ''),
+                'role' => normalizeFacultyRole((string) ($t['role'] ?? 'Teacher')),
+                'designation' => (string) ($t['designation'] ?? ''),
+            ];
+        }
+    }
 
     jsonOut([
         'ok' => true,
@@ -264,6 +278,7 @@ if ($action === 'department') {
         'subjects' => array_values($subjects),
         'labs' => array_values($labs),
         'materials' => array_values($materials),
+        'faculty' => $deptFaculty,
     ]);
 }
 

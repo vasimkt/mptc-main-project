@@ -397,17 +397,14 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
 
     if ($action === 'delete_lesson_plan') {
         $tab = 'lessons';
+        if (!$perms['full_dept_access'] && !$perms['full_college_access']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete lesson plans. Teachers can add or update status.'];
+        }
         $planId = trim((string) ($_POST['plan_id'] ?? ''));
-        storeUpdate('lesson_plans', static function (array $lp) use ($planId, $staffId, $perms): array {
+        storeUpdate('lesson_plans', static function (array $lp) use ($planId): array {
             $lp['plans'] = array_values(array_filter(
                 $lp['plans'] ?? [],
-                static function (array $p) use ($planId, $staffId, $perms): bool {
-                    if (($p['id'] ?? '') !== $planId) {
-                        return true;
-                    }
-                    $isOwner = strcasecmp((string) ($p['staff_id'] ?? ''), $staffId) === 0;
-                    return !($isOwner || $perms['full_dept_access'] || $perms['full_college_access']);
-                }
+                static fn(array $p): bool => ($p['id'] ?? '') !== $planId
             ));
             return $lp;
         }, ['plans' => []]);
@@ -482,17 +479,14 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
 
     if ($action === 'delete_material') {
         $tab = 'materials';
+        if (!$perms['full_dept_access'] && !$perms['full_college_access']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete study materials. Teachers can add or update.'];
+        }
         $matId = trim((string) ($_POST['material_id'] ?? ''));
-        storeUpdate('materials', static function (array $mat) use ($matId, $staffId, $perms): array {
+        storeUpdate('materials', static function (array $mat) use ($matId): array {
             $mat['items'] = array_values(array_filter(
                 $mat['items'] ?? [],
-                static function (array $item) use ($matId, $staffId, $perms): bool {
-                    if (($item['id'] ?? '') !== $matId) {
-                        return true;
-                    }
-                    $isOwner = strcasecmp((string) ($item['uploaded_by_id'] ?? ''), $staffId) === 0;
-                    return !($isOwner || $perms['full_dept_access'] || $perms['full_college_access']);
-                }
+                static fn(array $item): bool => ($item['id'] ?? '') !== $matId
             ));
             return $mat;
         });
@@ -854,6 +848,274 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
 
         recordSecurityEvent('CLASS_TUTOR_ASSIGNED', $staffId, "Assigned {$tutorStaffId} as Class Tutor for {$classId}.");
         return ['success' => "Assigned {$tutorStaffId} as Class Tutor for {$classId}.", 'error' => ''];
+    }
+
+    if ($action === 'save_faculty') {
+        $tab = 'structure';
+        if (!$perms['full_dept_access'] && !$perms['full_college_access']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can add or edit faculty accounts.'];
+        }
+        $origStaffId = strtoupper(trim((string) ($_POST['orig_staff_id'] ?? '')));
+        $newStaffId = strtoupper(trim((string) ($_POST['staff_id'] ?? $origStaffId)));
+        $fullName = trim((string) ($_POST['full_name'] ?? ''));
+        $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        $role = normalizeFacultyRole((string) ($_POST['role'] ?? 'Teacher'));
+        $designation = trim((string) ($_POST['designation'] ?? '')) ?: $role;
+        $assignedClass = trim((string) ($_POST['assigned_class'] ?? ''));
+        $mobile = trim((string) ($_POST['mobile'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
+
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'Sub HOD can only manage faculty within their own department.'];
+        }
+        if ($newStaffId === '' || strlen($fullName) < 2) {
+            return ['success' => '', 'error' => 'Staff ID and Full Name are required.'];
+        }
+        if ($origStaffId === '' && strlen($password) < 8) {
+            return ['success' => '', 'error' => 'New faculty password must be at least 8 characters.'];
+        }
+
+        $errMsg = '';
+        storeUpdate('users', static function (array $u) use ($origStaffId, $newStaffId, $fullName, $dept, $role, $designation, $assignedClass, $mobile, $password, &$errMsg): array {
+            $list = $u['teachers'] ?? [];
+            if ($origStaffId !== '') {
+                $found = false;
+                foreach ($list as &$t) {
+                    if (strcasecmp((string) ($t['staff_id'] ?? ''), $origStaffId) === 0) {
+                        $t['staff_id'] = $newStaffId;
+                        $t['full_name'] = $fullName;
+                        $t['name'] = $fullName;
+                        $t['department'] = $dept;
+                        $t['role'] = $role;
+                        $t['designation'] = $designation;
+                        $t['assigned_class'] = $assignedClass;
+                        $t['mobile'] = $mobile;
+                        if (strlen($password) >= 8) {
+                            $t['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+                        }
+                        $found = true;
+                        break;
+                    }
+                }
+                if (!$found) {
+                    $errMsg = 'Faculty record not found.';
+                }
+            } else {
+                foreach ($list as $t) {
+                    if (strcasecmp((string) ($t['staff_id'] ?? ''), $newStaffId) === 0) {
+                        $errMsg = "Staff ID {$newStaffId} already exists.";
+                        return $u;
+                    }
+                }
+                $list[] = [
+                    'id' => 'tch-' . bin2hex(random_bytes(4)),
+                    'staff_id' => $newStaffId,
+                    'full_name' => $fullName,
+                    'name' => $fullName,
+                    'department' => $dept,
+                    'role' => $role,
+                    'designation' => $designation,
+                    'assigned_class' => $assignedClass,
+                    'subjects' => [],
+                    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                    'mobile' => $mobile,
+                    'photo_path' => '',
+                    'active' => true,
+                    'created_at' => date('c'),
+                ];
+            }
+            $u['teachers'] = $list;
+            return $u;
+        });
+
+        if ($errMsg !== '') {
+            return ['success' => '', 'error' => $errMsg];
+        }
+        recordSecurityEvent('FACULTY_SAVED', $staffId, "Saved faculty {$newStaffId} ({$fullName}, {$role}, {$dept}).");
+        return ['success' => "Saved faculty {$fullName} ({$newStaffId}).", 'error' => ''];
+    }
+
+    if ($action === 'delete_faculty') {
+        $tab = 'structure';
+        if (!$perms['full_dept_access'] && !$perms['full_college_access']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete faculty accounts.'];
+        }
+        $targetId = strtoupper(trim((string) ($_POST['staff_id'] ?? '')));
+        if ($targetId === '' || strcasecmp($targetId, $staffId) === 0) {
+            return ['success' => '', 'error' => 'Invalid faculty selection (cannot delete yourself).'];
+        }
+        storeUpdate('users', static function (array $u) use ($targetId, $perms): array {
+            $u['teachers'] = array_values(array_filter(
+                $u['teachers'] ?? [],
+                static function (array $t) use ($targetId, $perms): bool {
+                    if (strcasecmp((string) ($t['staff_id'] ?? ''), $targetId) !== 0) {
+                        return true;
+                    }
+                    if (!$perms['full_college_access'] && normalizeDeptCode((string) ($t['department'] ?? '')) !== $perms['dept_scope']) {
+                        return true;
+                    }
+                    return false;
+                }
+            ));
+            return $u;
+        });
+        recordSecurityEvent('FACULTY_DELETED', $staffId, "Deleted faculty {$targetId}.");
+        return ['success' => "Removed faculty {$targetId}.", 'error' => ''];
+    }
+
+    if ($action === 'save_student') {
+        $tab = 'structure';
+        if (!$perms['full_dept_access'] && !$perms['full_college_access']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can add or edit students.'];
+        }
+        $origReg = strtoupper(trim((string) ($_POST['orig_reg_no'] ?? '')));
+        $regNo = strtoupper(trim((string) ($_POST['reg_no'] ?? $origReg)));
+        $name = trim((string) ($_POST['name'] ?? ''));
+        $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        $semNum = max(1, min(6, (int) ($_POST['semester'] ?? 5)));
+        $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'B1'))) ?: 'B1';
+        $rollNo = (int) ($_POST['roll_no'] ?? 0);
+        $password = (string) ($_POST['password'] ?? '');
+
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'Sub HOD can only manage students within their own department.'];
+        }
+        if ($regNo === '' || strlen($name) < 2) {
+            return ['success' => '', 'error' => 'Register Number (PRN) and Student Name are required.'];
+        }
+        if ($origReg === '' && strlen($password) < 8) {
+            return ['success' => '', 'error' => 'New student password must be at least 8 characters.'];
+        }
+
+        $errMsg = '';
+        storeUpdate('users', static function (array $u) use ($origReg, $regNo, $name, $dept, $semNum, $batch, $rollNo, $password, &$errMsg): array {
+            $list = $u['students'] ?? [];
+            if ($origReg !== '') {
+                $found = false;
+                foreach ($list as &$s) {
+                    if (strcasecmp((string) ($s['reg_no'] ?? ''), $origReg) === 0) {
+                        $s['reg_no'] = $regNo;
+                        $s['name'] = $name;
+                        $s['department'] = $dept;
+                        $s['semester'] = 'Semester ' . $semNum;
+                        $s['batch'] = $batch;
+                        if ($rollNo > 0) {
+                            $s['roll_no'] = $rollNo;
+                        }
+                        if (strlen($password) >= 8) {
+                            $s['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+                        }
+                        $found = true;
+                        break;
+                    }
+                }
+                if (!$found) {
+                    $errMsg = 'Student record not found.';
+                }
+            } else {
+                foreach ($list as $s) {
+                    if (strcasecmp((string) ($s['reg_no'] ?? ''), $regNo) === 0) {
+                        $errMsg = "Student {$regNo} already exists.";
+                        return $u;
+                    }
+                }
+                $list[] = [
+                    'id' => 'stu-' . bin2hex(random_bytes(4)),
+                    'roll_no' => $rollNo > 0 ? $rollNo : (count($list) + 1),
+                    'reg_no' => $regNo,
+                    'name' => $name,
+                    'department' => $dept,
+                    'semester' => 'Semester ' . $semNum,
+                    'batch' => $batch,
+                    'email' => strtolower($regNo) . '@mptc.local',
+                    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                    'photo_path' => '',
+                    'active' => true,
+                    'created_at' => date('c'),
+                ];
+            }
+            $u['students'] = $list;
+            return $u;
+        });
+
+        if ($errMsg !== '') {
+            return ['success' => '', 'error' => $errMsg];
+        }
+        recordSecurityEvent('STUDENT_SAVED', $staffId, "Saved student {$regNo} ({$name}, {$dept} S{$semNum}).");
+        return ['success' => "Saved student {$name} ({$regNo}).", 'error' => ''];
+    }
+
+    if ($action === 'delete_student') {
+        $tab = 'structure';
+        if (!$perms['full_dept_access'] && !$perms['full_college_access']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete students.'];
+        }
+        $regNo = strtoupper(trim((string) ($_POST['reg_no'] ?? '')));
+        if ($regNo === '') {
+            return ['success' => '', 'error' => 'Invalid student selected.'];
+        }
+        storeUpdate('users', static function (array $u) use ($regNo, $perms): array {
+            $u['students'] = array_values(array_filter(
+                $u['students'] ?? [],
+                static function (array $s) use ($regNo, $perms): bool {
+                    if (strcasecmp((string) ($s['reg_no'] ?? ''), $regNo) !== 0) {
+                        return true;
+                    }
+                    if (!$perms['full_college_access'] && normalizeDeptCode((string) ($s['department'] ?? '')) !== $perms['dept_scope']) {
+                        return true;
+                    }
+                    return false;
+                }
+            ));
+            return $u;
+        });
+        recordSecurityEvent('STUDENT_DELETED', $staffId, "Deleted student {$regNo}.");
+        return ['success' => "Removed student {$regNo}.", 'error' => ''];
+    }
+
+    if ($action === 'delete_subject') {
+        $tab = 'structure';
+        if (!$perms['can_manage_subjects']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete subjects.'];
+        }
+        $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
+        $sem = (int) ($_POST['semester'] ?? 0);
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'Sub HOD can only delete subjects in their own department.'];
+        }
+        storeUpdate('academics', static function (array $acad) use ($dept, $subCode, $sem): array {
+            $acad['subjects'][$dept] = array_values(array_filter(
+                $acad['subjects'][$dept] ?? [],
+                static fn(array $s): bool => !(strcasecmp((string) ($s['code'] ?? ''), $subCode) === 0 && ($sem <= 0 || (int) ($s['semester'] ?? 0) === $sem))
+            ));
+            return $acad;
+        });
+        return ['success' => "Deleted subject {$subCode} from {$dept}.", 'error' => ''];
+    }
+
+    if ($action === 'delete_lab') {
+        $tab = 'structure';
+        if (!$perms['can_manage_labs']) {
+            return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete labs.'];
+        }
+        $labId = trim((string) ($_POST['lab_id'] ?? ''));
+        storeUpdate('academics', static function (array $acad) use ($labId, $perms): array {
+            $acad['labs'] = array_values(array_filter(
+                $acad['labs'] ?? [],
+                static function (array $l) use ($labId, $perms): bool {
+                    if (($l['id'] ?? '') !== $labId) {
+                        return true;
+                    }
+                    if (!$perms['full_college_access'] && normalizeDeptCode((string) ($l['department'] ?? '')) !== $perms['dept_scope']) {
+                        return true;
+                    }
+                    return false;
+                }
+            ));
+            return $acad;
+        });
+        return ['success' => 'Lab removed.', 'error' => ''];
     }
 
     if ($action === 'post_note') {

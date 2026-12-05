@@ -199,23 +199,38 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $tab = 'marks';
             $regNo = trim((string) ($_POST['reg_no'] ?? ''));
             $subCode = trim((string) ($_POST['subject_code'] ?? ''));
-            $s1 = max(0, min(20, (int) ($_POST['series1'] ?? 0)));
-            $s2 = max(0, min(20, (int) ($_POST['series2'] ?? 0)));
-            $assign = max(0, min(10, (int) ($_POST['assignment'] ?? 0)));
+            $s1 = round(max(0.0, min(20.0, (float) ($_POST['series1'] ?? 0))), 2);
+            $s2 = round(max(0.0, min(20.0, (float) ($_POST['series2'] ?? 0))), 2);
+            $assign = round(max(0.0, min(10.0, (float) ($_POST['assignment'] ?? 0))), 2);
+            $testAvg = round(($s1 + $s2) / 2, 2);
 
             if ($regNo === '' || $subCode === '') {
                 $flashError = 'Student and subject code are required.';
             } else {
-                storeUpdate('academics', static function (array $acad) use ($regNo, $subCode, $s1, $s2, $assign): array {
-                    $acad['internals'][$regNo][$subCode] = [
+                storeUpdate('academics', static function (array $acad) use ($regNo, $subCode, $s1, $s2, $assign, $testAvg): array {
+                    $existing = $acad['internals'][$regNo][$subCode] ?? [];
+                    $acad['internals'][$regNo][$subCode] = array_merge($existing, [
                         'series1' => $s1,
                         'series2' => $s2,
+                        'test' => $testAvg,
                         'assignment' => $assign,
-                    ];
+                    ]);
                     return $acad;
                 });
                 recordSecurityEvent('INTERNALS_UPDATED', $auth['identifier'], "Updated internal marks ({$subCode}) for {$regNo}.");
                 $flashSuccess = "Updated internal marks for {$regNo} ({$subCode}).";
+            }
+        } elseif ($action === 'delete_internal') {
+            $tab = 'marks';
+            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
+            $subCode = trim((string) ($_POST['subject_code'] ?? ''));
+            if ($regNo !== '' && $subCode !== '') {
+                storeUpdate('academics', static function (array $acad) use ($regNo, $subCode): array {
+                    unset($acad['internals'][$regNo][$subCode]);
+                    return $acad;
+                });
+                recordSecurityEvent('INTERNALS_DELETED', $auth['identifier'], "Deleted internal marks ({$subCode}) for {$regNo}.");
+                $flashSuccess = "Deleted internal marks for {$regNo} ({$subCode}).";
             }
         } elseif ($action === 'add_exam') {
             $tab = 'marks';
@@ -312,6 +327,41 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 recordSecurityEvent('SUBJECT_ADDED', $auth['identifier'], "Added {$subType} {$subCode} ({$subName}) to {$deptCode} Sem {$semNum}.");
                 $flashSuccess = "Added {$subType} {$subCode} — {$subName} to {$deptCode} (Semester {$semNum}).";
             }
+        } elseif ($action === 'edit_subject') {
+            $tab = 'subjects';
+            $deptCode = strtoupper(trim((string) ($_POST['department'] ?? '')));
+            $origCode = strtoupper(trim((string) ($_POST['orig_code'] ?? '')));
+            $origSem = max(1, min(6, (int) ($_POST['orig_semester'] ?? 1)));
+            $semNum = max(1, min(6, (int) ($_POST['semester'] ?? $origSem)));
+            $subCode = strtoupper(trim((string) ($_POST['code'] ?? $origCode)));
+            $subName = trim((string) ($_POST['name'] ?? ''));
+            $subType = in_array($_POST['type'] ?? '', ['Theory', 'Lab', 'Practical', 'Project', 'Seminar'], true)
+                ? $_POST['type']
+                : 'Theory';
+            $credits = max(0.5, min(10.0, (float) ($_POST['credits'] ?? 3.0)));
+            $depts = getMptcFiveDepartments();
+
+            if (!array_key_exists($deptCode, $depts) || $origCode === '' || $subCode === '' || strlen($subName) < 2) {
+                $flashError = 'Valid department, code, and subject name are required.';
+            } else {
+                storeUpdate('academics', static function (array $acad) use ($deptCode, $origCode, $origSem, $semNum, $subCode, $subName, $subType, $credits): array {
+                    $list = $acad['subjects'][$deptCode] ?? [];
+                    foreach ($list as &$item) {
+                        if (strcasecmp((string) ($item['code'] ?? ''), $origCode) === 0 && (int) ($item['semester'] ?? 0) === $origSem) {
+                            $item['code'] = $subCode;
+                            $item['name'] = $subName;
+                            $item['semester'] = $semNum;
+                            $item['type'] = $subType;
+                            $item['credits'] = $credits;
+                            break;
+                        }
+                    }
+                    $acad['subjects'][$deptCode] = $list;
+                    return $acad;
+                });
+                recordSecurityEvent('SUBJECT_UPDATED', $auth['identifier'], "Updated subject {$subCode} ({$subName}) in {$deptCode}.");
+                $flashSuccess = "Updated {$subCode} — {$subName} in {$deptCode}.";
+            }
         } elseif ($action === 'delete_subject') {
             $tab = 'subjects';
             $deptCode = strtoupper(trim((string) ($_POST['department'] ?? '')));
@@ -345,6 +395,43 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
                 recordSecurityEvent('SUBJECT_DELETED', $auth['identifier'], "Deleted subject/lab {$subCode} from {$deptCode}.");
                 $flashSuccess = "Removed {$subCode} from {$deptCode}.";
+            }
+        } elseif ($action === 'edit_student') {
+            $tab = 'students';
+            $origReg = strtoupper(trim((string) ($_POST['orig_reg_no'] ?? '')));
+            $name = trim((string) ($_POST['name'] ?? ''));
+            $dept = strtoupper(trim((string) ($_POST['department'] ?? 'CT')));
+            $sem = trim((string) ($_POST['semester'] ?? 'Semester 5'));
+            $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'B1'))) ?: 'B1';
+            $rollNo = (int) ($_POST['roll_no'] ?? 0);
+            $email = trim((string) ($_POST['email'] ?? ''));
+            $active = isset($_POST['active']) && $_POST['active'] === '1';
+            $depts = getMptcFiveDepartments();
+
+            if ($origReg === '' || strlen($name) < 2 || !array_key_exists($dept, $depts)) {
+                $flashError = 'Valid Register Number, Name, and Department are required.';
+            } else {
+                storeUpdate('users', static function (array $users) use ($origReg, $name, $dept, $sem, $batch, $rollNo, $email, $active): array {
+                    foreach ($users['students'] ?? [] as &$stu) {
+                        if (strcasecmp((string) ($stu['reg_no'] ?? ''), $origReg) === 0) {
+                            $stu['name'] = $name;
+                            $stu['department'] = $dept;
+                            $stu['semester'] = $sem;
+                            $stu['batch'] = $batch;
+                            if ($rollNo > 0) {
+                                $stu['roll_no'] = $rollNo;
+                            }
+                            if ($email !== '') {
+                                $stu['email'] = $email;
+                            }
+                            $stu['active'] = $active;
+                            break;
+                        }
+                    }
+                    return $users;
+                });
+                recordSecurityEvent('STUDENT_UPDATED', $auth['identifier'], "Updated student {$origReg} ({$name}).");
+                $flashSuccess = "Updated student {$name} ({$origReg}).";
             }
         } elseif ($action === 'add_student') {
             $tab = 'students';
@@ -574,6 +661,74 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 });
                 recordSecurityEvent('TEACHER_PASSWORD_RESET', $auth['identifier'], "Reset password for teacher {$staffId}.");
                 $flashSuccess = "Password updated for teacher {$staffId}.";
+            }
+        } elseif ($action === 'edit_teacher') {
+            $tab = 'teachers';
+            $origStaffId = strtoupper(trim((string) ($_POST['orig_staff_id'] ?? '')));
+            $fullName = trim((string) ($_POST['full_name'] ?? ''));
+            $dept = strtoupper(trim((string) ($_POST['department'] ?? 'CT')));
+            $role = trim((string) ($_POST['role'] ?? 'Teacher'));
+            $designation = trim((string) ($_POST['designation'] ?? ''));
+            $classSem = trim((string) ($_POST['assigned_class'] ?? ''));
+            $subjectsRaw = trim((string) ($_POST['subjects_assigned'] ?? ''));
+            $mobile = trim((string) ($_POST['mobile'] ?? ''));
+            $active = isset($_POST['active']) && $_POST['active'] === '1';
+            $depts = getMptcFiveDepartments();
+            $safeRole = normalizeFacultyRole($role);
+            $assignedSubs = $subjectsRaw !== ''
+                ? array_values(array_unique(array_filter(
+                    array_map(static fn($c) => strtoupper(trim($c)), explode(',', $subjectsRaw)),
+                    static fn($c) => $c !== ''
+                )))
+                : [];
+
+            if ($origStaffId === '' || strlen($fullName) < 2 || !array_key_exists($dept, $depts)) {
+                $flashError = 'Valid Staff ID, Full Name, and Department are required.';
+            } else {
+                storeUpdate('users', static function (array $users) use ($origStaffId, $fullName, $dept, $safeRole, $designation, $classSem, $assignedSubs, $mobile, $active): array {
+                    foreach ($users['teachers'] ?? [] as &$t) {
+                        if (strcasecmp((string) ($t['staff_id'] ?? ''), $origStaffId) === 0) {
+                            $t['full_name'] = $fullName;
+                            $t['name'] = $fullName;
+                            $t['department'] = $dept;
+                            $t['role'] = $safeRole;
+                            $t['designation'] = $designation !== '' ? $designation : $safeRole;
+                            $t['assigned_class'] = $classSem;
+                            $t['subjects'] = $assignedSubs;
+                            $t['mobile'] = $mobile;
+                            $t['active'] = $active;
+                            break;
+                        }
+                    }
+                    return $users;
+                });
+
+                if ($safeRole === 'Class Tutor' && ($semNum = parseSemesterNumber($classSem)) >= 1) {
+                    storeUpdate('academics', static function (array $acad) use ($origStaffId, $dept, $semNum): array {
+                        $cId = makeClassId($dept, $semNum);
+                        $acad['classes'][$cId]['tutor_staff_id'] = $origStaffId;
+                        return $acad;
+                    });
+                }
+
+                recordSecurityEvent('TEACHER_UPDATED', $auth['identifier'], "Updated faculty {$origStaffId} ({$fullName}, {$safeRole}, {$dept}).");
+                $flashSuccess = "Updated {$fullName} ({$origStaffId}).";
+            }
+        } elseif ($action === 'toggle_teacher') {
+            $tab = 'teachers';
+            $staffId = strtoupper(trim((string) ($_POST['staff_id'] ?? '')));
+            if ($staffId !== '') {
+                storeUpdate('users', static function (array $users) use ($staffId): array {
+                    foreach ($users['teachers'] ?? [] as &$t) {
+                        if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
+                            $t['active'] = !($t['active'] ?? true);
+                            break;
+                        }
+                    }
+                    return $users;
+                });
+                recordSecurityEvent('TEACHER_TOGGLED', $auth['identifier'], "Toggled status for faculty {$staffId}.");
+                $flashSuccess = "Updated status for faculty {$staffId}.";
             }
         } elseif ($action === 'delete_teacher') {
             $tab = 'teachers';
@@ -1034,16 +1189,25 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     <td><strong><?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                                     <td><?= htmlspecialchars((string) $sub['name'], ENT_QUOTES, 'UTF-8') ?></td>
                                     <td colspan="4">
-                                        <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" class="form-grid-inline">
-                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="hidden" name="action" value="save_internal">
-                                            <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="hidden" name="subject_code" value="<?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="number" name="series1" min="0" max="20" value="<?= (int) $m['series1'] ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
-                                            <input type="number" name="series2" min="0" max="20" value="<?= (int) $m['series2'] ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
-                                            <input type="number" name="assignment" min="0" max="10" value="<?= (int) $m['assignment'] ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
-                                            <button type="submit" class="btn btn-primary btn-sm">Save</button>
-                                        </form>
+                                        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                                            <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" class="form-grid-inline" style="flex:1;">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="action" value="save_internal">
+                                                <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="subject_code" value="<?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="number" step="0.5" name="series1" min="0" max="20" value="<?= (float) ($m['series1'] ?? 0) ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
+                                                <input type="number" step="0.5" name="series2" min="0" max="20" value="<?= (float) ($m['series2'] ?? 0) ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
+                                                <input type="number" step="0.5" name="assignment" min="0" max="10" value="<?= (float) ($m['assignment'] ?? 0) ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
+                                                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                            </form>
+                                            <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" onsubmit="return confirm('Delete internal marks for <?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>?');">
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="action" value="delete_internal">
+                                                <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="subject_code" value="<?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>">
+                                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                            </form>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -1145,12 +1309,65 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                 }
                 $semBuckets[$sNum][] = $subItem;
             }
+            $editSubCode = strtoupper(trim((string) ($_GET['edit_sub'] ?? '')));
+            $editSubSem = (int) ($_GET['edit_sem'] ?? 0);
+            $editingSubject = null;
+            if ($editSubCode !== '') {
+                foreach ($deptSubjects as $subItem) {
+                    if (strcasecmp((string) ($subItem['code'] ?? ''), $editSubCode) === 0 && ($editSubSem <= 0 || (int) ($subItem['semester'] ?? 0) === $editSubSem)) {
+                        $editingSubject = $subItem;
+                        break;
+                    }
+                }
+            }
         ?>
-            <h1 class="section-heading">Semester-Wise Subjects &amp; Labs (All 5 Departments)</h1>
-            <p class="section-sub">Semesters 1–6 subjects and labs for BM, CT, CG, EL, and EE—add or delete entries anytime.</p>
+            <h1 class="section-heading">Semester-Wise Subjects &amp; Labs (All Departments)</h1>
+            <p class="section-sub">Semesters 1–6 subjects and labs — add, edit, or delete entries anytime.</p>
 
             <div class="grid-2">
                 <div class="panel">
+                    <?php if ($editingSubject): ?>
+                        <h2 class="panel-title">Edit Subject / Lab (<?= htmlspecialchars((string) $editingSubject['code'], ENT_QUOTES, 'UTF-8') ?>)</h2>
+                        <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="action" value="edit_subject">
+                            <input type="hidden" name="department" value="<?= htmlspecialchars($filterDept, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="orig_code" value="<?= htmlspecialchars((string) $editingSubject['code'], ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="orig_semester" value="<?= (int) ($editingSubject['semester'] ?? 1) ?>">
+                            <div class="field">
+                                <label for="esub-sem">Semester (1–6)</label>
+                                <select id="esub-sem" name="semester">
+                                    <?php for ($s = 1; $s <= 6; $s++): ?>
+                                        <option value="<?= $s ?>" <?= (int) ($editingSubject['semester'] ?? 1) === $s ? 'selected' : '' ?>>Semester <?= $s ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="esub-type">Type</label>
+                                <select id="esub-type" name="type">
+                                    <?php foreach (['Theory', 'Lab', 'Practical', 'Project', 'Seminar'] as $tp): ?>
+                                        <option value="<?= $tp ?>" <?= ($editingSubject['type'] ?? 'Theory') === $tp ? 'selected' : '' ?>><?= $tp ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="esub-code">Subject / Lab Code</label>
+                                <input type="text" id="esub-code" name="code" value="<?= htmlspecialchars((string) ($editingSubject['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="field">
+                                <label for="esub-name">Subject / Lab Name</label>
+                                <input type="text" id="esub-name" name="name" value="<?= htmlspecialchars((string) ($editingSubject['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="field">
+                                <label for="esub-credits">Credits</label>
+                                <input type="number" id="esub-credits" name="credits" step="0.5" min="0.5" max="10" value="<?= htmlspecialchars((string) ($editingSubject['credits'] ?? '3.0'), ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div style="display:flex; gap:8px;">
+                                <button type="submit" class="btn btn-primary">Update Subject</button>
+                                <a class="btn btn-secondary" href="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>">Cancel</a>
+                            </div>
+                        </form>
+                    <?php else: ?>
                     <h2 class="panel-title">Add Subject or Lab to Semester</h2>
                     <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1204,6 +1421,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
 
                         <button type="submit" class="btn btn-primary">Add Subject / Lab</button>
                     </form>
+                    <?php endif; ?>
                 </div>
 
                 <div class="panel">
@@ -1241,7 +1459,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                 <th scope="col">Subject / Lab</th>
                                                 <th scope="col">Type</th>
                                                 <th scope="col">Credits</th>
-                                                <th scope="col">Delete</th>
+                                                <th scope="col">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1252,14 +1470,17 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                     <td><span class="badge badge-info"><?= htmlspecialchars((string) ($row['type'] ?? 'Theory'), ENT_QUOTES, 'UTF-8') ?></span></td>
                                                     <td><?= htmlspecialchars((string) ($row['credits'] ?? '3.0'), ENT_QUOTES, 'UTF-8') ?></td>
                                                     <td>
-                                                        <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>" onsubmit="return confirm('Delete this subject/lab?');">
-                                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                                            <input type="hidden" name="action" value="delete_subject">
-                                                            <input type="hidden" name="department" value="<?= htmlspecialchars($filterDept, ENT_QUOTES, 'UTF-8') ?>">
-                                                            <input type="hidden" name="semester" value="<?= $s ?>">
-                                                            <input type="hidden" name="code" value="<?= htmlspecialchars((string) ($row['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                                        </form>
+                                                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                                            <a class="btn btn-secondary btn-sm" href="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>&amp;edit_sub=<?= urlencode((string) ($row['code'] ?? '')) ?>&amp;edit_sem=<?= $s ?>">Edit</a>
+                                                            <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>" onsubmit="return confirm('Delete this subject/lab?');">
+                                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                                <input type="hidden" name="action" value="delete_subject">
+                                                                <input type="hidden" name="department" value="<?= htmlspecialchars($filterDept, ENT_QUOTES, 'UTF-8') ?>">
+                                                                <input type="hidden" name="semester" value="<?= $s ?>">
+                                                                <input type="hidden" name="code" value="<?= htmlspecialchars((string) ($row['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                                            </form>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             <?php endforeach; ?>
@@ -1272,12 +1493,78 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                 </div>
             </div>
 
-        <?php elseif ($tab === 'students'): ?>
+        <?php elseif ($tab === 'students'):
+            $editStuReg = strtoupper(trim((string) ($_GET['edit_stu'] ?? '')));
+            $editingStudent = null;
+            if ($editStuReg !== '') {
+                foreach ($students as $sRow) {
+                    if (strcasecmp((string) ($sRow['reg_no'] ?? ''), $editStuReg) === 0) {
+                        $editingStudent = $sRow;
+                        break;
+                    }
+                }
+            }
+        ?>
             <h1 class="section-heading">Student Registration &amp; Accounts</h1>
-            <p class="section-sub">Register students with photo upload across all 5 departments, delete accounts, reset passwords, or toggle status.</p>
+            <p class="section-sub">Add, edit, enable/disable, reset passwords, or delete student accounts across all departments.</p>
 
             <div class="grid-2">
                 <div class="panel">
+                    <?php if ($editingStudent): ?>
+                        <h2 class="panel-title">Edit Student (<?= htmlspecialchars((string) $editingStudent['reg_no'], ENT_QUOTES, 'UTF-8') ?>)</h2>
+                        <form method="POST" action="?tab=students">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="action" value="edit_student">
+                            <input type="hidden" name="orig_reg_no" value="<?= htmlspecialchars((string) $editingStudent['reg_no'], ENT_QUOTES, 'UTF-8') ?>">
+                            <div class="field">
+                                <label for="estu-name">Full Name</label>
+                                <input type="text" id="estu-name" name="name" value="<?= htmlspecialchars((string) ($editingStudent['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="field">
+                                <label for="estu-dept">Department</label>
+                                <select id="estu-dept" name="department">
+                                    <?php foreach ($depts as $code => $label): ?>
+                                        <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>" <?= ($editingStudent['department'] ?? '') === $code ? 'selected' : '' ?>><?= htmlspecialchars($code . ' — ' . $label, ENT_QUOTES, 'UTF-8') ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="estu-sem">Semester</label>
+                                <select id="estu-sem" name="semester">
+                                    <?php for ($s = 1; $s <= 6; $s++): $semOpt = "Semester {$s}"; ?>
+                                        <option value="<?= $semOpt ?>" <?= ($editingStudent['semester'] ?? '') === $semOpt ? 'selected' : '' ?>><?= $semOpt ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="estu-batch">Internal Batch</label>
+                                <select id="estu-batch" name="batch">
+                                    <?php foreach (['B1', 'B2', 'B3'] as $bOpt): ?>
+                                        <option value="<?= $bOpt ?>" <?= strtoupper((string) ($editingStudent['batch'] ?? 'B1')) === $bOpt ? 'selected' : '' ?>>Batch <?= $bOpt ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="estu-roll">Roll No.</label>
+                                <input type="number" id="estu-roll" name="roll_no" min="1" value="<?= (int) ($editingStudent['roll_no'] ?? 0) ?>">
+                            </div>
+                            <div class="field">
+                                <label for="estu-email">Email</label>
+                                <input type="email" id="estu-email" name="email" value="<?= htmlspecialchars((string) ($editingStudent['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="estu-active">Status</label>
+                                <select id="estu-active" name="active">
+                                    <option value="1" <?= !empty($editingStudent['active']) ? 'selected' : '' ?>>Active</option>
+                                    <option value="0" <?= empty($editingStudent['active']) ? 'selected' : '' ?>>Disabled</option>
+                                </select>
+                            </div>
+                            <div style="display:flex; gap:8px;">
+                                <button type="submit" class="btn btn-primary">Update Student</button>
+                                <a class="btn btn-secondary" href="?tab=students">Cancel</a>
+                            </div>
+                        </form>
+                    <?php else: ?>
                     <h2 class="panel-title">Register New Student</h2>
                     <form method="POST" action="?tab=students" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1325,6 +1612,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                         </div>
                         <button type="submit" class="btn btn-primary">Register Student</button>
                     </form>
+                    <?php endif; ?>
 
                     <hr style="border:0; border-top:1px solid var(--line); margin:22px 0;">
                     <h2 class="panel-title">Reset Student Password</h2>
@@ -1392,6 +1680,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                         </td>
                                         <td>
                                             <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                                <a class="btn btn-secondary btn-sm" href="?tab=students&amp;edit_stu=<?= urlencode((string) $stu['reg_no']) ?>">Edit</a>
                                                 <form method="POST" action="?tab=students" style="display:inline;">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="toggle_student">
@@ -1416,12 +1705,79 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                 </div>
             </div>
 
-        <?php elseif ($tab === 'teachers'): ?>
-            <h1 class="section-heading">Teacher Registration &amp; Role Access</h1>
-            <p class="section-sub">Register HOD, Class Teacher, Subject Teacher, and Lab Assistant accounts with password, photo, and role-specific access.</p>
+        <?php elseif ($tab === 'teachers'):
+            $editTchId = strtoupper(trim((string) ($_GET['edit_tch'] ?? '')));
+            $editingTeacher = null;
+            if ($editTchId !== '') {
+                foreach ($teachers as $tRow) {
+                    if (strcasecmp((string) ($tRow['staff_id'] ?? ''), $editTchId) === 0) {
+                        $editingTeacher = $tRow;
+                        break;
+                    }
+                }
+            }
+        ?>
+            <h1 class="section-heading">Faculty Management &amp; Role Access</h1>
+            <p class="section-sub">Add, edit, disable, reset passwords, or delete HOD, Sub HOD, Class Tutor, Lecturer, Demonstrator, and Tradesman accounts.</p>
 
             <div class="grid-2">
                 <div class="panel">
+                    <?php if ($editingTeacher): ?>
+                        <h2 class="panel-title">Edit Faculty (<?= htmlspecialchars((string) $editingTeacher['staff_id'], ENT_QUOTES, 'UTF-8') ?>)</h2>
+                        <form method="POST" action="?tab=teachers">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="action" value="edit_teacher">
+                            <input type="hidden" name="orig_staff_id" value="<?= htmlspecialchars((string) $editingTeacher['staff_id'], ENT_QUOTES, 'UTF-8') ?>">
+                            <div class="field">
+                                <label for="etch-name">Full Name</label>
+                                <input type="text" id="etch-name" name="full_name" value="<?= htmlspecialchars((string) ($editingTeacher['full_name'] ?? $editingTeacher['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="field">
+                                <label for="etch-dept">Department</label>
+                                <select id="etch-dept" name="department">
+                                    <?php foreach ($depts as $code => $label): ?>
+                                        <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>" <?= ($editingTeacher['department'] ?? '') === $code ? 'selected' : '' ?>><?= htmlspecialchars($code . ' — ' . $label, ENT_QUOTES, 'UTF-8') ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="etch-role">Role &amp; Access Level</label>
+                                <select id="etch-role" name="role">
+                                    <?php $curRole = normalizeFacultyRole((string) ($editingTeacher['role'] ?? 'Teacher')); ?>
+                                    <?php foreach (['HOD', 'Sub HOD', 'Class Tutor', 'Teacher'] as $rOpt): ?>
+                                        <option value="<?= $rOpt ?>" <?= $curRole === $rOpt ? 'selected' : '' ?>><?= $rOpt ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="etch-desig">Designation</label>
+                                <input type="text" id="etch-desig" name="designation" value="<?= htmlspecialchars((string) ($editingTeacher['designation'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Lecturer in Computer Engineering">
+                            </div>
+                            <div class="field">
+                                <label for="etch-class">Assigned Class / Semester</label>
+                                <input type="text" id="etch-class" name="assigned_class" value="<?= htmlspecialchars((string) ($editingTeacher['assigned_class'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Semester 5">
+                            </div>
+                            <div class="field">
+                                <label for="etch-subs">Subject / Lab Codes (comma-separated)</label>
+                                <input type="text" id="etch-subs" name="subjects_assigned" value="<?= htmlspecialchars(implode(', ', (array) ($editingTeacher['subjects'] ?? [])), ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="etch-mob">Mobile</label>
+                                <input type="text" id="etch-mob" name="mobile" value="<?= htmlspecialchars((string) ($editingTeacher['mobile'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="field">
+                                <label for="etch-active">Status</label>
+                                <select id="etch-active" name="active">
+                                    <option value="1" <?= ($editingTeacher['active'] ?? true) ? 'selected' : '' ?>>Active</option>
+                                    <option value="0" <?= !($editingTeacher['active'] ?? true) ? 'selected' : '' ?>>Disabled</option>
+                                </select>
+                            </div>
+                            <div style="display:flex; gap:8px;">
+                                <button type="submit" class="btn btn-primary">Update Faculty</button>
+                                <a class="btn btn-secondary" href="?tab=teachers">Cancel</a>
+                            </div>
+                        </form>
+                    <?php else: ?>
                     <h2 class="panel-title">Register Teacher</h2>
                     <form method="POST" action="?tab=teachers" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1474,6 +1830,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                         </div>
                         <button type="submit" class="btn btn-primary">Register Teacher</button>
                     </form>
+                    <?php endif; ?>
 
                     <hr style="border:0; border-top:1px solid var(--line); margin:22px 0;">
                     <h2 class="panel-title">Reset Teacher Password</h2>
@@ -1508,10 +1865,10 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                 <tr>
                                     <th scope="col">Photo</th>
                                     <th scope="col">Staff ID</th>
-                                    <th scope="col">Name</th>
+                                    <th scope="col">Name &amp; Designation</th>
                                     <th scope="col">Dept</th>
                                     <th scope="col">Role</th>
-                                    <th scope="col">Delete</th>
+                                    <th scope="col">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1519,6 +1876,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     $tPhoto = trim((string) ($t['photo_path'] ?? ''));
                                     $tDisplayName = (string) ($t['full_name'] ?? $t['name'] ?? 'Teacher');
                                     $tRole = (string) ($t['role'] ?? $t['designation'] ?? 'Subject Teacher');
+                                    $tDesig = (string) ($t['designation'] ?? '');
                                 ?>
                                     <tr>
                                         <td>
@@ -1529,16 +1887,24 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                             <?php endif; ?>
                                         </td>
                                         <td><strong><?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                        <td><?= htmlspecialchars($tDisplayName, ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <?= htmlspecialchars($tDisplayName, ENT_QUOTES, 'UTF-8') ?>
+                                            <?php if ($tDesig !== '' && $tDesig !== $tRole): ?>
+                                                <div style="font-size:12px; color:var(--muted);"><?= htmlspecialchars($tDesig, ENT_QUOTES, 'UTF-8') ?></div>
+                                            <?php endif; ?>
+                                        </td>
                                         <td><?= htmlspecialchars((string) ($t['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><span class="badge badge-info"><?= htmlspecialchars($tRole, ENT_QUOTES, 'UTF-8') ?></span></td>
                                         <td>
-                                            <form method="POST" action="?tab=teachers" onsubmit="return confirm('Delete teacher <?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
-                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="action" value="delete_teacher">
-                                                <input type="hidden" name="staff_id" value="<?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                            </form>
+                                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                                <a class="btn btn-secondary btn-sm" href="?tab=teachers&amp;edit_tch=<?= urlencode((string) ($t['staff_id'] ?? '')) ?>">Edit</a>
+                                                <form method="POST" action="?tab=teachers" onsubmit="return confirm('Delete teacher <?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="action" value="delete_teacher">
+                                                    <input type="hidden" name="staff_id" value="<?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

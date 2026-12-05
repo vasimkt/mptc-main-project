@@ -43,6 +43,7 @@ function defaultDepartmentsCatalog(): array
         'CG' => ['code' => 'CG', 'name' => 'Computer Science and Technology', 'short_name' => 'Computer Science', 'active' => true],
         'EL' => ['code' => 'EL', 'name' => 'Electronics Engineering', 'short_name' => 'Electronics', 'active' => true],
         'EE' => ['code' => 'EE', 'name' => 'Electrical & Electronics Engineering', 'short_name' => 'Electrical', 'active' => true],
+        'WORKSHOP' => ['code' => 'WORKSHOP', 'name' => 'General Science & Mechanical Workshop', 'short_name' => 'Science & Workshop', 'active' => true],
     ];
 }
 
@@ -75,6 +76,7 @@ function getDepartmentNames(?array $academics = null): array
         'CG' => 'Computer Science and Technology',
         'EL' => 'Electronics Engineering',
         'EE' => 'Electrical & Electronics Engineering',
+        'WORKSHOP' => 'General Science & Mechanical Workshop',
     ];
 }
 
@@ -170,6 +172,7 @@ function getDefaultMptcCurriculum(): array
         ['code' => '4138', 'name' => 'Computer Networks Lab', 'semester' => 4, 'type' => 'Lab', 'credits' => 1.5],
         ['code' => '4009', 'name' => 'Minor Project', 'semester' => 4, 'type' => 'Project', 'credits' => 2.0],
         ['code' => '5001', 'name' => 'Industrial Management and Safety', 'semester' => 5, 'type' => 'Theory', 'credits' => 3.0],
+        ['code' => '5002', 'name' => 'Project Management and Software Engineering', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
         ['code' => '5131', 'name' => 'Web Programming', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
         ['code' => '5132', 'name' => 'Software Engineering', 'semester' => 5, 'type' => 'Theory', 'credits' => 4.0],
         ['code' => '5137', 'name' => 'Web Programming Lab', 'semester' => 5, 'type' => 'Lab', 'credits' => 1.5],
@@ -289,110 +292,23 @@ function getDefaultMptcCurriculum(): array
 
 function defaultSeedTeachers(): array
 {
-    return [
-        [
-            'id' => 'tch-hod-ct',
-            'staff_id' => 'HOD_CT01',
-            'full_name' => 'Dr. Suresh Babu',
-            'name' => 'Dr. Suresh Babu',
-            'department' => 'CT',
-            'role' => 'HOD',
-            'designation' => 'Head of Department (CT)',
-            'assigned_class' => '',
-            'subjects' => ['6131C', '6132A', '5131'],
-            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
-            'mobile' => '9847100001',
-            'active' => true,
-            'created_at' => date('c'),
-        ],
-        [
-            'id' => 'tch-subhod-ct',
-            'staff_id' => 'SUBHOD_CT01',
-            'full_name' => 'Anitha Krishnan',
-            'name' => 'Anitha Krishnan',
-            'department' => 'CT',
-            'role' => 'Sub HOD',
-            'designation' => 'Sub HOD · Computer Engineering',
-            'assigned_class' => 'Semester 4',
-            'subjects' => ['4131', '4132', '4136'],
-            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
-            'mobile' => '9847100002',
-            'active' => true,
-            'created_at' => date('c'),
-        ],
-        [
-            'id' => 'tch-1',
-            'staff_id' => 'TCH_CT01',
-            'full_name' => 'Meera Nair',
-            'name' => 'Meera Nair',
-            'department' => 'CT',
-            'role' => 'Teacher',
-            'designation' => 'Lecturer in Computer Engineering',
-            'assigned_class' => 'Semester 6',
-            'subjects' => ['6131C', '6139C', '4131'],
-            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
-            'mobile' => '9847100003',
-            'active' => true,
-            'created_at' => date('c'),
-        ],
-        [
-            'id' => 'tch-2',
-            'staff_id' => 'TCH_BM01',
-            'full_name' => 'Rajesh Menon',
-            'name' => 'Rajesh Menon',
-            'department' => 'BM',
-            'role' => 'Class Tutor',
-            'designation' => 'Class Tutor · Biomedical',
-            'assigned_class' => 'Semester 3',
-            'subjects' => ['3061', '3062', '3067'],
-            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
-            'mobile' => '9847100004',
-            'active' => true,
-            'created_at' => date('c'),
-        ],
-        [
-            'id' => 'tch-3',
-            'staff_id' => 'TCH_EE01',
-            'full_name' => 'Deepa S',
-            'name' => 'Deepa S',
-            'department' => 'EE',
-            'role' => 'Class Tutor',
-            'designation' => 'Class Tutor · Electrical & Electronics',
-            'assigned_class' => 'Semester 6',
-            'subjects' => ['6051A', '6057', '6001'],
-            'password_hash' => password_hash('Teacher@2026', PASSWORD_DEFAULT),
-            'mobile' => '9847100005',
-            'active' => true,
-            'created_at' => date('c'),
-        ],
-    ];
+    return [];
 }
 
 function defaultSeedParents(): array
 {
-    return [
-        [
-            'id' => 'par-1',
-            'parent_id' => 'PAR_24CE001',
-            'name' => 'Suresh K',
-            'phone' => '9847001122',
-            'linked_students' => ['24CE001'],
-            'password_hash' => password_hash('Parent@2026', PASSWORD_DEFAULT),
-            'active' => true,
-            'created_at' => date('c'),
-        ],
-    ];
+    return [];
 }
 
 function defaultLabsSeed(): array
 {
     return [
         ['id' => 'lab-ct-1', 'code' => 'CT-LAB1', 'name' => 'Software & Web Programming Lab', 'department' => 'CT', 'semester' => 6, 'room_no' => 'CT Block 201', 'capacity' => 32, 'incharge_staff_id' => '0001', 'active' => true],
-        ['id' => 'lab-ct-2', 'code' => 'CT-LAB2', 'name' => 'Linux & Computer Networks Lab', 'department' => 'CT', 'semester' => 4, 'room_no' => 'CT Block 202', 'capacity' => 30, 'incharge_staff_id' => 'SUBHOD_CT01', 'active' => true],
-        ['id' => 'lab-bm-1', 'code' => 'BM-LAB1', 'name' => 'Biomedical Sensors & Instrumentation Lab', 'department' => 'BM', 'semester' => 3, 'room_no' => 'BM Block 104', 'capacity' => 28, 'incharge_staff_id' => 'TCH_BM01', 'active' => true],
+        ['id' => 'lab-ct-2', 'code' => 'CT-LAB2', 'name' => 'Linux & Computer Networks Lab', 'department' => 'CT', 'semester' => 4, 'room_no' => 'CT Block 202', 'capacity' => 30, 'incharge_staff_id' => '', 'active' => true],
+        ['id' => 'lab-bm-1', 'code' => 'BM-LAB1', 'name' => 'Biomedical Sensors & Instrumentation Lab', 'department' => 'BM', 'semester' => 3, 'room_no' => 'BM Block 104', 'capacity' => 28, 'incharge_staff_id' => '', 'active' => true],
         ['id' => 'lab-cg-1', 'code' => 'CG-LAB1', 'name' => 'Cloud & Cybersecurity Lab', 'department' => 'CG', 'semester' => 6, 'room_no' => 'CG Block 301', 'capacity' => 30, 'incharge_staff_id' => '', 'active' => true],
         ['id' => 'lab-el-1', 'code' => 'EL-LAB1', 'name' => 'Embedded Systems & PCB Lab', 'department' => 'EL', 'semester' => 5, 'room_no' => 'EL Block 102', 'capacity' => 30, 'incharge_staff_id' => '', 'active' => true],
-        ['id' => 'lab-ee-1', 'code' => 'EE-LAB1', 'name' => 'Electrical Machines & CAD Lab', 'department' => 'EE', 'semester' => 6, 'room_no' => 'EE Workshop 01', 'capacity' => 30, 'incharge_staff_id' => 'TCH_EE01', 'active' => true],
+        ['id' => 'lab-ee-1', 'code' => 'EE-LAB1', 'name' => 'Electrical Machines & CAD Lab', 'department' => 'EE', 'semester' => 6, 'room_no' => 'EE Workshop 01', 'capacity' => 30, 'incharge_staff_id' => '', 'active' => true],
     ];
 }
 
@@ -400,6 +316,7 @@ function defaultBatchesSeed(): array
 {
     $batches = [];
     $seedClasses = [
+        ['CT', 5, 'CT-LAB1'],
         ['CT', 6, 'CT-LAB1'],
         ['CT', 4, 'CT-LAB2'],
         ['BM', 3, 'BM-LAB1'],
@@ -443,63 +360,23 @@ function ensureSeedData(): void
                     'created_at' => date('c'),
                 ],
             ],
-            'students' => [
-                [
-                    'id' => 'stu-1',
-                    'reg_no' => '24CT001',
-                    'name' => 'Aravind K',
-                    'department' => 'CT',
-                    'semester' => 'Semester 6',
-                    'batch' => 'B1',
-                    'email' => 'aravind.24ct001@mptc.local',
-                    'password_hash' => password_hash('Student@2026', PASSWORD_DEFAULT),
-                    'active' => true,
-                    'created_at' => date('c'),
-                ],
-                [
-                    'id' => 'stu-2',
-                    'reg_no' => '24BM012',
-                    'name' => 'Sneha M',
-                    'department' => 'BM',
-                    'semester' => 'Semester 3',
-                    'batch' => 'B1',
-                    'email' => 'sneha.24bm012@mptc.local',
-                    'password_hash' => password_hash('Student@2026', PASSWORD_DEFAULT),
-                    'active' => true,
-                    'created_at' => date('c'),
-                ],
-                [
-                    'id' => 'stu-3',
-                    'reg_no' => '24EE007',
-                    'name' => 'Rahul P',
-                    'department' => 'EE',
-                    'semester' => 'Semester 6',
-                    'batch' => 'B2',
-                    'email' => 'rahul.24ee007@mptc.local',
-                    'password_hash' => password_hash('Student@2026', PASSWORD_DEFAULT),
-                    'active' => true,
-                    'created_at' => date('c'),
-                ],
-            ],
-            'teachers' => defaultSeedTeachers(),
-            'parents' => defaultSeedParents(),
+            'students' => [],
+            'teachers' => [],
+            'parents' => [],
         ];
         storeWrite('users', $users);
     } else {
-        // Non-destructive upgrade: add seed role accounts if missing and ensure student batches exist
+        // Non-destructive check: ensure top-level collections and student batch field exist
         $existingUsers = storeRead('users', []);
         $needsUserUpdate = false;
 
-        $existingTeachers = $existingUsers['teachers'] ?? [];
-        $existingStaffIds = array_map(
-            static fn($t) => strtoupper((string) ($t['staff_id'] ?? '')),
-            $existingTeachers
-        );
-        foreach (defaultSeedTeachers() as $seedTch) {
-            if (!in_array(strtoupper($seedTch['staff_id']), $existingStaffIds, true)) {
-                $existingTeachers[] = $seedTch;
-                $needsUserUpdate = true;
-            }
+        if (!isset($existingUsers['teachers']) || !is_array($existingUsers['teachers'])) {
+            $existingUsers['teachers'] = [];
+            $needsUserUpdate = true;
+        }
+        if (!isset($existingUsers['parents']) || !is_array($existingUsers['parents'])) {
+            $existingUsers['parents'] = [];
+            $needsUserUpdate = true;
         }
 
         $existingStudents = $existingUsers['students'] ?? [];
@@ -511,17 +388,14 @@ function ensureSeedData(): void
         }
         unset($stu);
 
-        if (!isset($existingUsers['parents'])) {
-            $existingUsers['parents'] = defaultSeedParents();
-            $needsUserUpdate = true;
-        }
-
         if ($needsUserUpdate) {
-            storeUpdate('users', static function (array $u) use ($existingTeachers, $existingStudents): array {
-                $u['teachers'] = $existingTeachers;
+            storeUpdate('users', static function (array $u) use ($existingStudents): array {
                 $u['students'] = $existingStudents;
-                if (!isset($u['parents'])) {
-                    $u['parents'] = defaultSeedParents();
+                if (!isset($u['teachers']) || !is_array($u['teachers'])) {
+                    $u['teachers'] = [];
+                }
+                if (!isset($u['parents']) || !is_array($u['parents'])) {
+                    $u['parents'] = [];
                 }
                 return $u;
             });
@@ -680,121 +554,13 @@ function ensureSeedData(): void
                 'google_drive' => 'https://drive.google.com/drive/folders/',
                 'onedrive' => 'https://onedrive.live.com/',
             ],
-            'items' => [
-                [
-                    'id' => 'mat-1',
-                    'title' => 'Software Testing — Complete Module Notes & Question Bank',
-                    'type' => 'Question Bank',
-                    'department' => 'CT',
-                    'semester' => 6,
-                    'subject_code' => '6131C',
-                    'subject_name' => 'Software Testing',
-                    'provider' => 'Google Drive',
-                    'url' => 'https://drive.google.com/drive/folders/',
-                    'description' => 'BTE Kerala previous semester question papers, unit-wise important questions, and black-box/white-box testing notes.',
-                    'uploaded_by_id' => '0001',
-                    'uploaded_by_name' => 'HARMIYA',
-                    'uploaded_by_role' => 'Class Tutor',
-                    'created_at' => date('c'),
-                ],
-                [
-                    'id' => 'mat-2',
-                    'title' => 'Database Management Systems (DBMS) — Lecture Notes & SQL Lab Guide',
-                    'type' => 'Study Notes',
-                    'department' => 'CT',
-                    'semester' => 3,
-                    'subject_code' => '3133',
-                    'subject_name' => 'Database Management Systems',
-                    'provider' => 'OneDrive',
-                    'url' => 'https://onedrive.live.com/',
-                    'description' => 'ER diagrams, normalization solved examples, and SQL query lab exercises for diploma students.',
-                    'uploaded_by_id' => 'HOD_CT01',
-                    'uploaded_by_name' => 'Dr. Suresh Babu',
-                    'uploaded_by_role' => 'HOD',
-                    'created_at' => date('c'),
-                ],
-                [
-                    'id' => 'mat-3',
-                    'title' => 'Biomedical Sensors & Transducers — Question Bank',
-                    'type' => 'Question Bank',
-                    'department' => 'BM',
-                    'semester' => 3,
-                    'subject_code' => '3061',
-                    'subject_name' => 'Biomedical Sensors & Transducers',
-                    'provider' => 'Google Drive',
-                    'url' => 'https://drive.google.com/drive/folders/',
-                    'description' => 'Previous 5 years BTE question papers and schematic circuit diagrams.',
-                    'uploaded_by_id' => 'TCH_BM01',
-                    'uploaded_by_name' => 'Rajesh Menon',
-                    'uploaded_by_role' => 'Class Tutor',
-                    'created_at' => date('c'),
-                ],
-                [
-                    'id' => 'mat-4',
-                    'title' => 'Electric & Hybrid Vehicles — Unit Notes & Test Bank',
-                    'type' => 'Study Notes',
-                    'department' => 'EE',
-                    'semester' => 6,
-                    'subject_code' => '6051A',
-                    'subject_name' => 'Electric and Hybrid Vehicles',
-                    'provider' => 'OneDrive',
-                    'url' => 'https://onedrive.live.com/',
-                    'description' => 'Drivetrain architectures, BMS schematics, and motor control notes.',
-                    'uploaded_by_id' => 'TCH_EE01',
-                    'uploaded_by_name' => 'Deepa S',
-                    'uploaded_by_role' => 'Class Tutor',
-                    'created_at' => date('c'),
-                ],
-            ],
+            'items' => [],
         ]);
     }
 
     if (!is_file(storePath('lesson_plans'))) {
         storeWrite('lesson_plans', [
-            'plans' => [
-                [
-                    'id' => 'lp-1',
-                    'staff_id' => '0001',
-                    'teacher_name' => 'HARMIYA',
-                    'department' => 'CT',
-                    'semester' => 6,
-                    'batch' => 'ALL',
-                    'subject_code' => '6131C',
-                    'subject_name' => 'Software Testing',
-                    'unit_no' => 'Unit 1',
-                    'topic' => 'Software Testing Fundamentals, STLC & Defect Life Cycle',
-                    'objectives' => 'Understand verification vs validation, test plan structure, and bug reporting.',
-                    'teaching_method' => 'Lecture + Live Bug Tracker Demo',
-                    'planned_date' => date('Y-m-d'),
-                    'hours' => 2.0,
-                    'status' => 'Completed',
-                    'completed_date' => date('Y-m-d'),
-                    'remarks' => 'Covered with real diploma project test case examples.',
-                    'created_at' => date('c'),
-                    'updated_at' => date('c'),
-                ],
-                [
-                    'id' => 'lp-2',
-                    'staff_id' => 'TCH_CT01',
-                    'teacher_name' => 'Meera Nair',
-                    'department' => 'CT',
-                    'semester' => 6,
-                    'batch' => 'B1',
-                    'subject_code' => '6139C',
-                    'subject_name' => 'Software Testing Lab',
-                    'unit_no' => 'Lab 3',
-                    'topic' => 'Automated Test Case Execution & Boundary Value Testing',
-                    'objectives' => 'Execute boundary value and equivalence partitioning cases in lab batch B1.',
-                    'teaching_method' => 'Hands-on Lab Session',
-                    'planned_date' => date('Y-m-d', strtotime('+2 days')),
-                    'hours' => 3.0,
-                    'status' => 'Planned',
-                    'completed_date' => '',
-                    'remarks' => 'Lab sheet uploaded to shared Drive.',
-                    'created_at' => date('c'),
-                    'updated_at' => date('c'),
-                ],
-            ],
+            'plans' => [],
         ]);
     }
 
@@ -804,15 +570,7 @@ function ensureSeedData(): void
 
     if (!is_file(storePath('surveys'))) {
         storeWrite('surveys', [
-            'surveys' => [
-                [
-                    'id' => 'srv-1',
-                    'title' => 'Mid-Semester Teaching & Laboratory Feedback',
-                    'description' => 'Share your rating on theory clarity, practical lab sessions, and syllabus pacing.',
-                    'active' => true,
-                    'created_at' => date('c'),
-                ],
-            ],
+            'surveys' => [],
             'responses' => [],
         ]);
     }

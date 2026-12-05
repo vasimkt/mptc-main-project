@@ -444,6 +444,13 @@
                 "semester": 6,
                 "type": "Project",
                 "credits": 4
+            },
+            {
+                "code": "5002",
+                "name": "Project Management and Software Engineering",
+                "semester": 5,
+                "type": "Theory",
+                "credits": 4
             }
         ],
         "EL": [
@@ -1924,20 +1931,909 @@
             ]
         }
     },
-    "attendance": {
-        "0002": {
-            "2026-12-04": {
-                "1": "P",
-                "2": "P",
-                "3": "P",
-                "4": "P",
-                "5": "A",
-                "6": "A",
-                "7": "A"
+    "attendance": [],
+    "internals": {
+        "2401130167": {
+            "5002": {
+                "series1": 19,
+                "series2": 16,
+                "test": 17.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 17.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130168": {
+            "5002": {
+                "series1": 3,
+                "series2": 7,
+                "test": 5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130169": {
+            "5002": {
+                "series1": 16,
+                "series2": 16,
+                "test": 16,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 16,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130170": {
+            "5002": {
+                "series1": 18,
+                "series2": 19,
+                "test": 18.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 18.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130172": {
+            "5002": {
+                "series1": 13,
+                "series2": 8,
+                "test": 10.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 10.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130173": {
+            "5002": {
+                "series1": 18,
+                "series2": 19,
+                "test": 18.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 18.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130174": {
+            "5002": {
+                "series1": 18,
+                "series2": 17,
+                "test": 17.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 17.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130175": {
+            "5002": {
+                "series1": 15,
+                "series2": 15,
+                "test": 15,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 15,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130176": {
+            "5002": {
+                "series1": 3,
+                "series2": 5,
+                "test": 4,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 4,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130177": {
+            "5002": {
+                "series1": 18,
+                "series2": 11,
+                "test": 14.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 14.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130178": {
+            "5002": {
+                "series1": 19,
+                "series2": 19,
+                "test": 19,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 19,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130180": {
+            "5002": {
+                "series1": 10,
+                "series2": 0,
+                "test": 5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130182": {
+            "5002": {
+                "series1": 16,
+                "series2": 17,
+                "test": 16.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 16.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130183": {
+            "5002": {
+                "series1": 12,
+                "series2": 0,
+                "test": 6,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 6,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130184": {
+            "5002": {
+                "series1": 19,
+                "series2": 19,
+                "test": 19,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 19,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130186": {
+            "5002": {
+                "series1": 18,
+                "series2": 19,
+                "test": 18.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 18.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130187": {
+            "5002": {
+                "series1": 15,
+                "series2": 16,
+                "test": 15.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 15.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130192": {
+            "5002": {
+                "series1": 11,
+                "series2": 8,
+                "test": 9.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 9.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130193": {
+            "5002": {
+                "series1": 17,
+                "series2": 18,
+                "test": 17.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 17.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130194": {
+            "5002": {
+                "series1": 16,
+                "series2": 12,
+                "test": 14,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 14,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130197": {
+            "5002": {
+                "series1": 20,
+                "series2": 19,
+                "test": 19.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 19.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130198": {
+            "5002": {
+                "series1": 11,
+                "series2": 10,
+                "test": 10.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 10.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130201": {
+            "5002": {
+                "series1": 8,
+                "series2": 6,
+                "test": 7,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 7,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130203": {
+            "5002": {
+                "series1": 19,
+                "series2": 19,
+                "test": 19,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 19,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130207": {
+            "5002": {
+                "series1": 13,
+                "series2": 9,
+                "test": 11,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 11,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130208": {
+            "5002": {
+                "series1": 19,
+                "series2": 20,
+                "test": 19.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 19.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130209": {
+            "5002": {
+                "series1": 11,
+                "series2": 6,
+                "test": 8.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 8.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130212": {
+            "5002": {
+                "series1": 19,
+                "series2": 19,
+                "test": 19,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 19,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130213": {
+            "5002": {
+                "series1": 15,
+                "series2": 15,
+                "test": 15,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 15,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130214": {
+            "5002": {
+                "series1": 13,
+                "series2": 10,
+                "test": 11.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 11.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130215": {
+            "5002": {
+                "series1": 11,
+                "series2": 8,
+                "test": 9.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 9.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130216": {
+            "5002": {
+                "series1": 19,
+                "series2": 20,
+                "test": 19.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 19.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130217": {
+            "5002": {
+                "series1": 14,
+                "series2": 10,
+                "test": 12,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 12,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130218": {
+            "5002": {
+                "series1": 18,
+                "series2": 18,
+                "test": 18,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 18,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130220": {
+            "5002": {
+                "series1": 12,
+                "series2": 0,
+                "test": 6,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 6,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130222": {
+            "5002": {
+                "series1": 12,
+                "series2": 7,
+                "test": 9.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 9.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130223": {
+            "5002": {
+                "series1": 14,
+                "series2": 5,
+                "test": 9.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 9.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130224": {
+            "5002": {
+                "series1": 13,
+                "series2": 4,
+                "test": 8.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 8.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130225": {
+            "5002": {
+                "series1": 18,
+                "series2": 18,
+                "test": 18,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 18,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130226": {
+            "5002": {
+                "series1": 18,
+                "series2": 13,
+                "test": 15.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 15.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130227": {
+            "5002": {
+                "series1": 13,
+                "series2": 12,
+                "test": 12.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 12.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401130228": {
+            "5002": {
+                "series1": 13,
+                "series2": 12,
+                "test": 12.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 12.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133369": {
+            "5002": {
+                "series1": 18,
+                "series2": 16,
+                "test": 17,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 17,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133370": {
+            "5002": {
+                "series1": 9,
+                "series2": 7,
+                "test": 8,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 8,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133371": {
+            "5002": {
+                "series1": 10,
+                "series2": 5,
+                "test": 7.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 7.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133372": {
+            "5002": {
+                "series1": 18,
+                "series2": 13,
+                "test": 15.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 15.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133373": {
+            "5002": {
+                "series1": 10,
+                "series2": 5,
+                "test": 7.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 7.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133374": {
+            "5002": {
+                "series1": 17,
+                "series2": 13,
+                "test": 15,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 15,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133375": {
+            "5002": {
+                "series1": 0,
+                "series2": 15,
+                "test": 7.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 7.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133376": {
+            "5002": {
+                "series1": 16,
+                "series2": 13,
+                "test": 14.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 14.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133377": {
+            "5002": {
+                "series1": 14,
+                "series2": 9,
+                "test": 11.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 11.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133378": {
+            "5002": {
+                "series1": 8,
+                "series2": 8,
+                "test": 8,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 8,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133379": {
+            "5002": {
+                "series1": 9,
+                "series2": 9,
+                "test": 9,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 9,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133380": {
+            "5002": {
+                "series1": 13,
+                "series2": 13,
+                "test": 13,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 13,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133381": {
+            "5002": {
+                "series1": 11,
+                "series2": 10,
+                "test": 10.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 10.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133382": {
+            "5002": {
+                "series1": 0,
+                "series2": 9,
+                "test": 4.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 4.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133383": {
+            "5002": {
+                "series1": 11,
+                "series2": 7,
+                "test": 9,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 9,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133384": {
+            "5002": {
+                "series1": 13,
+                "series2": 15,
+                "test": 14,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 14,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133385": {
+            "5002": {
+                "series1": 16,
+                "series2": 19,
+                "test": 17.5,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 17.5,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
+            }
+        },
+        "2401133386": {
+            "5002": {
+                "series1": 20,
+                "series2": 20,
+                "test": 20,
+                "assignment": 0,
+                "schematic": 0,
+                "internal": 20,
+                "attendance_mode": "auto",
+                "attendance_pct": 0,
+                "remarks": "Imported from Internal Exam Result Analysis (5002)",
+                "updated_by": "admin",
+                "updated_at": "2026-12-05T23:07:14+05:30"
             }
         }
     },
-    "internals": [],
     "exams": [],
     "departments": {
         "BM": {
@@ -1969,6 +2865,12 @@
             "name": "Electrical & Electronics Engineering",
             "short_name": "Electrical",
             "active": true
+        },
+        "WORKSHOP": {
+            "code": "WORKSHOP",
+            "name": "General Science & Mechanical Workshop",
+            "short_name": "Science & Workshop",
+            "active": true
         }
     },
     "classes": {
@@ -1996,7 +2898,7 @@
             "semester": 3,
             "semester_label": "Semester 3",
             "year_label": "3rd Semester (2nd Year)",
-            "tutor_staff_id": "TCH_BM01",
+            "tutor_staff_id": "",
             "academic_year": "2026-2027"
         },
         "BM-S4": {
@@ -2239,7 +3141,7 @@
             "semester": 6,
             "semester_label": "Semester 6",
             "year_label": "6th Semester (3rd Year)",
-            "tutor_staff_id": "TCH_EE01",
+            "tutor_staff_id": "",
             "academic_year": "2026-2027"
         }
     },
@@ -2363,6 +3265,36 @@
             "name": "Batch B3",
             "lab_code": "EE-LAB1",
             "active": true
+        },
+        {
+            "id": "ct-s5-b1",
+            "class_id": "CT-S5",
+            "department": "CT",
+            "semester": 5,
+            "code": "B1",
+            "name": "Batch B1",
+            "lab_code": "CT-LAB1",
+            "active": true
+        },
+        {
+            "id": "ct-s5-b2",
+            "class_id": "CT-S5",
+            "department": "CT",
+            "semester": 5,
+            "code": "B2",
+            "name": "Batch B2",
+            "lab_code": "CT-LAB1",
+            "active": true
+        },
+        {
+            "id": "ct-s5-b3",
+            "class_id": "CT-S5",
+            "department": "CT",
+            "semester": 5,
+            "code": "B3",
+            "name": "Batch B3",
+            "lab_code": "CT-LAB1",
+            "active": true
         }
     ],
     "labs": [
@@ -2385,7 +3317,7 @@
             "semester": 4,
             "room_no": "CT Block 202",
             "capacity": 30,
-            "incharge_staff_id": "SUBHOD_CT01",
+            "incharge_staff_id": "",
             "active": true
         },
         {
@@ -2396,7 +3328,7 @@
             "semester": 3,
             "room_no": "BM Block 104",
             "capacity": 28,
-            "incharge_staff_id": "TCH_BM01",
+            "incharge_staff_id": "",
             "active": true
         },
         {
@@ -2429,7 +3361,7 @@
             "semester": 6,
             "room_no": "EE Workshop 01",
             "capacity": 30,
-            "incharge_staff_id": "TCH_EE01",
+            "incharge_staff_id": "",
             "active": true
         }
     ],
@@ -2457,191 +3389,15 @@
             "created_at": "2026-12-05T22:43:50+05:30"
         },
         {
-            "id": "ta-9476cfcb",
-            "staff_id": "STF111",
-            "department": "BM",
-            "semester": 1,
-            "class_id": "BM-S1",
-            "subject_code": "4132",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-dd6d08a0",
-            "staff_id": "STF123",
-            "department": "CT",
-            "semester": 4,
-            "class_id": "CT-S4",
-            "subject_code": "1243",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-b5deff63",
-            "staff_id": "HOD_CT01",
-            "department": "CT",
-            "semester": 6,
-            "class_id": "CT-S6",
-            "subject_code": "6131C",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-9dc013fd",
-            "staff_id": "HOD_CT01",
-            "department": "CT",
-            "semester": 6,
-            "class_id": "CT-S6",
-            "subject_code": "6132A",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-e631dd1b",
-            "staff_id": "HOD_CT01",
+            "id": "ta-b90a3372",
+            "staff_id": "0001",
             "department": "CT",
             "semester": 5,
             "class_id": "CT-S5",
-            "subject_code": "5131",
+            "subject_code": "5002",
             "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-651f6c25",
-            "staff_id": "SUBHOD_CT01",
-            "department": "CT",
-            "semester": 4,
-            "class_id": "CT-S4",
-            "subject_code": "4131",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-4b5d7eef",
-            "staff_id": "SUBHOD_CT01",
-            "department": "CT",
-            "semester": 4,
-            "class_id": "CT-S4",
-            "subject_code": "4132",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-f1fc64f1",
-            "staff_id": "SUBHOD_CT01",
-            "department": "CT",
-            "semester": 4,
-            "class_id": "CT-S4",
-            "subject_code": "4136",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-c5d873b4",
-            "staff_id": "TCH_CT01",
-            "department": "CT",
-            "semester": 6,
-            "class_id": "CT-S6",
-            "subject_code": "6131C",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-30d9e672",
-            "staff_id": "TCH_CT01",
-            "department": "CT",
-            "semester": 6,
-            "class_id": "CT-S6",
-            "subject_code": "6139C",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-4a29507c",
-            "staff_id": "TCH_CT01",
-            "department": "CT",
-            "semester": 4,
-            "class_id": "CT-S4",
-            "subject_code": "4131",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-043fa817",
-            "staff_id": "TCH_BM01",
-            "department": "BM",
-            "semester": 3,
-            "class_id": "BM-S3",
-            "subject_code": "3061",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-bc6d5ff2",
-            "staff_id": "TCH_BM01",
-            "department": "BM",
-            "semester": 3,
-            "class_id": "BM-S3",
-            "subject_code": "3062",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-086ab451",
-            "staff_id": "TCH_BM01",
-            "department": "BM",
-            "semester": 3,
-            "class_id": "BM-S3",
-            "subject_code": "3067",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-437b0656",
-            "staff_id": "TCH_EE01",
-            "department": "EE",
-            "semester": 6,
-            "class_id": "EE-S6",
-            "subject_code": "6051A",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-2ae410c0",
-            "staff_id": "TCH_EE01",
-            "department": "EE",
-            "semester": 6,
-            "class_id": "EE-S6",
-            "subject_code": "6057",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
-        },
-        {
-            "id": "ta-88164e21",
-            "staff_id": "TCH_EE01",
-            "department": "EE",
-            "semester": 6,
-            "class_id": "EE-S6",
-            "subject_code": "6001",
-            "batch": "ALL",
-            "assigned_by": "System Seed",
-            "created_at": "2026-12-05T22:43:50+05:30"
+            "assigned_by": "System",
+            "created_at": "2026-12-05T23:34:00+05:30"
         }
     ],
     "attendance_sessions": []

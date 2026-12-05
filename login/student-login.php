@@ -76,7 +76,7 @@ $csrf = getCsrfToken();
                         id="reg_no"
                         name="reg_no"
                         value="<?= htmlspecialchars($regNoValue, ENT_QUOTES, 'UTF-8') ?>"
-                        placeholder="e.g. 24CE001"
+                        placeholder="e.g. 2401130167"
                         autocomplete="username"
                         autocorrect="off"
                         autocapitalize="characters"
@@ -101,9 +101,8 @@ $csrf = getCsrfToken();
             </form>
 
             <div class="demo-box">
-                <strong>Sample Student Accounts:</strong><br>
-                <code>24CT001</code> (CT) • <code>24BM012</code> (BM) • <code>24EE007</code> (EE)<br>
-                Or use your registered college ID (e.g. <code>0002</code>)
+                <strong>Student Access:</strong> Sign in with your 10-digit PRN / Register Number (e.g. <code>2401130167</code>).<br>
+                Initial password for newly imported batches: <code>Student@2026</code> — please change it after login.
             </div>
 
             <div class="auth-links">

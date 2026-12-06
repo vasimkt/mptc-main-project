@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/faculty_service.php';
+require_once __DIR__ . '/../includes/portal_timetable_exam_ui.php';
 
 ensureSeedData();
 $auth = requireAuth('teacher', '../login/teacher-login.php');
@@ -38,7 +39,10 @@ $depts = getDepartmentNames($academics);
 $deptName = $depts[$teacherDept] ?? $teacherDept;
 $periodSlots = getPeriodSlots();
 
-$allowedTabs = ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance'];
+$allowedTabs = ['overview', 'timetable', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance'];
+if ($roleName === 'HOD') {
+    $allowedTabs[] = 'dept_timetable';
+}
 if ($perms['can_view_class_reports'] || $perms['can_view_all_reports'] || $perms['full_dept_access']) {
     $allowedTabs[] = 'reports';
 }
@@ -51,6 +55,8 @@ $tab = $_GET['tab'] ?? 'overview';
 if (!in_array($tab, $allowedTabs, true)) {
     $tab = 'overview';
 }
+
+handleHODTimetableExport($tab, $perms, $teacherDept, $users);
 
 $flashSuccess = '';
 $flashError = '';
@@ -271,6 +277,10 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
     <nav class="portal-tabs" aria-label="Faculty portal sections">
         <div class="portal-tabs-inner">
             <a class="tab-link" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>🏠 Overview</a>
+            <a class="tab-link" href="?tab=timetable" <?= $tab === 'timetable' ? 'aria-current="page"' : '' ?>>🕒 My Timetable</a>
+            <?php if (in_array('dept_timetable', $allowedTabs, true)): ?>
+                <a class="tab-link" href="?tab=dept_timetable" <?= $tab === 'dept_timetable' ? 'aria-current="page"' : '' ?>>📅 Dept Timetables</a>
+            <?php endif; ?>
             <a class="tab-link" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>☑ Period Attendance</a>
             <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Marks &amp; Assessments</a>
             <a class="tab-link" href="?tab=lessons" <?= $tab === 'lessons' ? 'aria-current="page"' : '' ?>>📖 Lesson Plans</a>
@@ -306,12 +316,34 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
             <span>🎓 <?= count($allClassStudents) ?> Class Student(s)</span>
         </div>
 
-        <?php if ($tab === 'overview'): ?>
+        <?php if ($tab === 'overview'):
+            $liveTch = getTeacherTimetableBundle($teacherStaffId, '', '', false);
+            $liveCur = $liveTch['current_class'];
+            $liveClk = $liveTch['clock'];
+        ?>
             <h1 class="section-heading">Welcome, <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?></h1>
             <p class="section-sub">
                 <span class="role-pill"><?= htmlspecialchars($roleName, ENT_QUOTES, 'UTF-8') ?></span>
                 <span style="margin-left:8px;"><?= htmlspecialchars($perms['label'], ENT_QUOTES, 'UTF-8') ?></span>
             </p>
+
+            <div class="live-status-banner <?= $liveCur ? '' : 'free' ?>">
+                <div>
+                    <span class="live-pill"><?= htmlspecialchars($liveClk['date_label'] . ' · ' . $liveClk['time_label'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <?php if ($liveCur): ?>
+                        <div style="font-size:18px; font-weight:700; margin-top:6px;">
+                            Ongoing Period P<?= (int) $liveCur['period'] ?>: <?= htmlspecialchars($liveCur['subject_code'] . ' — ' . $liveCur['subject_name'], ENT_QUOTES, 'UTF-8') ?>
+                        </div>
+                        <div style="font-size:13.5px; opacity:0.9;">Class: <?= htmlspecialchars($liveCur['class_label'] . ' · Room: ' . $liveCur['room_code'], ENT_QUOTES, 'UTF-8') ?> · <?= (int) $liveClk['remaining_minutes'] ?> min remaining</div>
+                    <?php else: ?>
+                        <div style="font-size:18px; font-weight:700; margin-top:6px;">Currently Free</div>
+                        <div style="font-size:13.5px; opacity:0.9;">
+                            <?= $liveTch['next_class'] ? htmlspecialchars('Next Class: P' . $liveTch['next_class']['period'] . ' (' . $liveTch['next_class']['start'] . ') — ' . $liveTch['next_class']['subject_code'] . ' · ' . $liveTch['next_class']['class_label'], ENT_QUOTES, 'UTF-8') : 'No remaining classes scheduled today.' ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="?tab=timetable">Open My Timetable →</a>
+            </div>
 
             <div class="kpi-grid">
                 <div class="kpi-card">
@@ -1684,6 +1716,15 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     </div>
                 </div>
             </div>
+
+        <?php elseif ($tab === 'timetable'):
+            renderTeacherPersonalTimetableTab($teacher, 'timetable');
+        ?>
+
+        <?php elseif ($tab === 'dept_timetable' && in_array('dept_timetable', $allowedTabs, true)):
+            renderHODDepartmentTimetableTab($teacherDept, $users, $academics);
+        ?>
+
         <?php endif; ?>
     </main>
 
@@ -1747,6 +1788,9 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
         });
 
         document.getElementById('btn-print-report')?.addEventListener('click', () => window.print());
+        document.querySelectorAll('.btn-print-trigger').forEach((btn) => {
+            btn.addEventListener('click', () => window.print());
+        });
     })();
     </script>
 </body>

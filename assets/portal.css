@@ -1241,14 +1241,211 @@ dialog.portal-dialog::backdrop {
     .ats-sheet-inner {
         padding: 18px 16px 22px;
     }
+
     .ats-header {
         flex-direction: column;
         align-items: flex-start;
         gap: 12px;
     }
+
     .ats-name {
         font-size: 20px;
     }
+}
+
+/* TIMETABLE & LIVE PERIOD MONITOR */
+.live-status-banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #0f3d2e 0%, #1a5c45 100%);
+    color: #ffffff;
+    margin-bottom: 20px;
+    box-shadow: 0 12px 28px rgba(15, 61, 46, 0.16);
+}
+
+.live-status-banner.free {
+    background: linear-gradient(135deg, #254a3e 0%, #3a6b5b 100%);
+}
+
+.live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.tt-slot-card {
+    background: #f5f9f6;
+    border: 1px solid #d5e2db;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.35;
+}
+
+.tt-slot-card.active-now {
+    background: #e3f5ec;
+    border-color: #1a5c45;
+    box-shadow: 0 0 0 2px rgba(26, 92, 69, 0.2);
+}
+
+.tt-slot-card .tt-sub {
+    font-weight: 700;
+    color: #0f3d2e;
+    display: block;
+}
+
+.tt-slot-card .tt-meta {
+    color: #465d53;
+    font-size: 11.5px;
+}
+
+.cal-month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.cal-day-hdr {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #365044;
+    padding: 6px 4px;
+    background: #eef4f0;
+    border-radius: 8px;
+}
+
+.cal-day-cell {
+    min-height: 92px;
+    border: 1px solid #dce6e0;
+    border-radius: 10px;
+    padding: 8px;
+    background: #ffffff;
+    font-size: 11.5px;
+}
+
+.cal-day-cell.holiday {
+    background: #f7f9f8;
+    color: #7c8d85;
+}
+
+.cal-day-cell.today {
+    border-color: #1a5c45;
+    box-shadow: 0 0 0 2px rgba(26, 92, 69, 0.15);
+}
+
+.cal-day-num {
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+}
+
+@media (max-width: 780px) {
+    .cal-month-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cal-day-hdr {
+        display: none;
+    }
+}
+
+/* VISUAL CLASSROOM EXAMINATION SEATING GRID */
+.seat-room-card {
+    background: #ffffff;
+    border: 1px solid #d4e0da;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 20px;
+    page-break-inside: avoid;
+}
+
+.seat-board-banner {
+    text-align: center;
+    padding: 6px 12px;
+    background: #eef4f0;
+    border: 1px dashed #93aba0;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #214537;
+    margin-bottom: 14px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.seat-matrix {
+    display: grid;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+}
+
+.seat-box {
+    border: 1.5px solid #cbd9d2;
+    border-radius: 9px;
+    padding: 8px 6px;
+    background: #f9fbfa;
+    text-align: center;
+    font-size: 11.5px;
+    min-width: 104px;
+}
+
+.seat-box.occupied {
+    background: #e8f4ee;
+    border-color: #2a7056;
+}
+
+.seat-box.empty {
+    background: #f4f6f5;
+    border-style: dashed;
+    color: #7d8f86;
+}
+
+.seat-box .s-num {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #0f3d2e;
+    text-transform: uppercase;
+}
+
+.seat-box .s-reg {
+    font-weight: 800;
+    color: #0c261d;
+    margin-top: 2px;
+    word-break: break-all;
+}
+
+.seat-box .s-dept {
+    font-size: 10.5px;
+    color: #365749;
+}
+
+.slip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+}
+
+.slip-card {
+    border: 1.5px solid #1a5c45;
+    border-radius: 12px;
+    padding: 14px;
+    background: #ffffff;
+    page-break-inside: avoid;
 }
 
 @media print {
@@ -1263,6 +1460,7 @@ dialog.portal-dialog::backdrop {
     body {
         background: #ffffff !important;
     }
+
     .portal-main {
         padding: 0 !important;
         max-width: 100% !important;
@@ -1272,11 +1470,13 @@ dialog.portal-dialog::backdrop {
     .resume-workspace {
         display: block !important;
     }
+
     .ats-resume-sheet {
         border: 0 !important;
         border-radius: 0 !important;
         box-shadow: none !important;
     }
+
     .panel {
         box-shadow: none !important;
         border: 1px solid #ccc !important;

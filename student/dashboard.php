@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
+require_once __DIR__ . '/../includes/portal_timetable_exam_ui.php';
 
 ensureSeedData();
 $auth = requireAuth('student', '../login/student-login.php');
@@ -103,7 +104,7 @@ function getStudentOngoingPeriod(array $periodSlots): ?int
     return null;
 }
 
-$validTabs = ['overview', 'attendance', 'marks', 'reports', 'materials', 'timetable', 'resume', 'profile'];
+$validTabs = ['overview', 'attendance', 'marks', 'reports', 'materials', 'timetable', 'exams', 'resume', 'profile'];
 $tab = $_GET['tab'] ?? 'overview';
 if (!in_array($tab, $validTabs, true)) {
     $tab = 'overview';
@@ -417,6 +418,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
             <a class="tab-link" href="?tab=reports" <?= $tab === 'reports' ? 'aria-current="page"' : '' ?>>📄 Reports</a>
             <a class="tab-link" href="?tab=materials" <?= $tab === 'materials' ? 'aria-current="page"' : '' ?>>📚 Notes &amp; Question Banks</a>
             <a class="tab-link" href="?tab=timetable" <?= $tab === 'timetable' ? 'aria-current="page"' : '' ?>>🕒 Timetable</a>
+            <a class="tab-link" href="?tab=exams" <?= $tab === 'exams' ? 'aria-current="page"' : '' ?>>🪑 Exams &amp; Seating</a>
             <a class="tab-link" href="?tab=resume" <?= $tab === 'resume' ? 'aria-current="page"' : '' ?>>📄 Resume Builder</a>
             <a class="tab-link" href="?tab=profile" <?= $tab === 'profile' ? 'aria-current="page"' : '' ?>>👤 Profile</a>
         </div>
@@ -791,39 +793,134 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                 <?php endif; ?>
             </section>
 
-        <?php elseif ($tab === 'timetable'): ?>
-            <h1 class="section-heading">Weekly Class Timetable (<?= htmlspecialchars($deptCode . ' · ' . $semLabel, ENT_QUOTES, 'UTF-8') ?>)</h1>
-            <p class="section-sub">7-period weekly class schedule.</p>
+        <?php elseif ($tab === 'timetable'):
+            $stuDiv = strtoupper(trim((string) ($student['division'] ?? 'A'))) ?: 'A';
+            $sView = in_array($_GET['sview'] ?? '', ['daily', 'weekly', 'monthly'], true) ? $_GET['sview'] : 'weekly';
+            $sYm = trim((string) ($_GET['ym'] ?? date('Y-m')));
+            $pubTT = getStudentPublishedTimetable($deptCode, $semNum, $stuDiv, $sYm);
+            $dayNames = ttDayNames();
+            $clk = $pubTT['clock'];
+        ?>
+            <h1 class="section-heading">Class Timetable (<?= htmlspecialchars($deptCode . ' · ' . $semLabel . ' · Div ' . $stuDiv, ENT_QUOTES, 'UTF-8') ?>)</h1>
+            <p class="section-sub">View your official Daily, Weekly, and Monthly schedule (<?= htmlspecialchars($pubTT['academic_year'], ENT_QUOTES, 'UTF-8') ?>).</p>
+
+            <?php if (!$pubTT['published']): ?>
+                <div class="alert alert-warning">Official timetable for <?= htmlspecialchars($deptCode . ' Semester ' . $semNum, ENT_QUOTES, 'UTF-8') ?> is awaiting Admin publication. Showing base curriculum preview below.</div>
+            <?php endif; ?>
+
             <section class="panel">
-                <div class="table-wrapper" tabindex="0" role="region" aria-label="Weekly timetable">
-                    <table class="portal-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Day</th>
-                                <?php for ($p = 1; $p <= 7; $p++): ?>
-                                    <th scope="col">P<?= $p ?><br><small><?= htmlspecialchars((string) ($periodSlots[$p]['start'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th>
-                                <?php endfor; ?>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($timetable as $dName => $pRow): ?>
-                                <tr>
-                                    <td><strong><?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                    <?php for ($p = 1; $p <= 7; $p++):
-                                        $cell = $pRow[$p];
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                    <strong><?= htmlspecialchars($clk['date_label'] . ' · ' . $clk['time_label'], ENT_QUOTES, 'UTF-8') ?></strong>
+                    <div style="display:flex; gap:8px;">
+                        <a class="btn <?= $sView === 'daily' ? 'btn-primary' : 'btn-secondary' ?> btn-sm" href="?tab=timetable&amp;sview=daily">Daily</a>
+                        <a class="btn <?= $sView === 'weekly' ? 'btn-primary' : 'btn-secondary' ?> btn-sm" href="?tab=timetable&amp;sview=weekly">Weekly</a>
+                        <a class="btn <?= $sView === 'monthly' ? 'btn-primary' : 'btn-secondary' ?> btn-sm" href="?tab=timetable&amp;sview=monthly&amp;ym=<?= urlencode($sYm) ?>">Monthly</a>
+                    </div>
+                </div>
+
+                <?php if ($pubTT['published']): ?>
+                    <?php if ($sView === 'daily'): ?>
+                        <div class="table-wrapper">
+                            <table class="portal-table">
+                                <thead><tr><th>Period</th><th>Timing</th><th>Subject</th><th>Teacher</th><th>Room / Lab</th></tr></thead>
+                                <tbody>
+                                    <?php foreach ($pubTT['periods'] as $ps => $sl):
+                                        $pNum = (int) $ps;
+                                        $cell = $pubTT['today_classes'][$pNum] ?? null;
                                     ?>
-                                        <td>
-                                            <strong><?= htmlspecialchars($cell['code'], ENT_QUOTES, 'UTF-8') ?></strong><br>
-                                            <small><?= htmlspecialchars($cell['subject'], ENT_QUOTES, 'UTF-8') ?></small><br>
-                                            <small style="color:var(--muted);"><?= htmlspecialchars($cell['room'], ENT_QUOTES, 'UTF-8') ?></small>
-                                        </td>
+                                        <tr>
+                                            <td><strong>P<?= $pNum ?></strong> <?= ($clk['current_period'] === $pNum) ? '<span class="badge badge-p">Now</span>' : '' ?></td>
+                                            <td><?= htmlspecialchars(($sl['start'] ?? '') . ' – ' . ($sl['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= $cell ? htmlspecialchars($cell['code'] . ' — ' . $cell['subject'], ENT_QUOTES, 'UTF-8') : '<span style="color:var(--muted);">Free / Study Hour</span>' ?></td>
+                                            <td><?= $cell ? htmlspecialchars($cell['teacher'], ENT_QUOTES, 'UTF-8') : '—' ?></td>
+                                            <td><?= $cell ? htmlspecialchars($cell['room'], ENT_QUOTES, 'UTF-8') : '—' ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php elseif ($sView === 'monthly'): ?>
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                            <strong><?= htmlspecialchars($pubTT['monthly']['month_label'], ENT_QUOTES, 'UTF-8') ?></strong>
+                            <form method="GET" action="" class="form-grid-inline" style="margin:0;">
+                                <input type="hidden" name="tab" value="timetable">
+                                <input type="hidden" name="sview" value="monthly">
+                                <input type="month" name="ym" value="<?= htmlspecialchars($sYm, ENT_QUOTES, 'UTF-8') ?>" class="tbl-input">
+                                <button type="submit" class="btn btn-secondary btn-sm">Load</button>
+                            </form>
+                        </div>
+                        <?php renderMonthlyCalendarHtml($pubTT['monthly'], $pubTT['periods']); ?>
+                    <?php else: ?>
+                        <div class="table-wrapper" tabindex="0" role="region" aria-label="Published weekly timetable">
+                            <table class="portal-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Day</th>
+                                        <?php foreach ($pubTT['periods'] as $ps => $sl): ?>
+                                            <th scope="col">P<?= (int) $ps ?><br><small><?= htmlspecialchars(($sl['start'] ?? '') . '–' . ($sl['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($pubTT['working_days'] as $d): ?>
+                                        <tr>
+                                            <td><strong><?= htmlspecialchars($dayNames[$d] ?? "Day {$d}", ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                            <?php foreach ($pubTT['periods'] as $ps => $sl):
+                                                $pNum = (int) $ps;
+                                                $cell = $pubTT['weekly'][$d][$pNum] ?? null;
+                                                $isNow = ($d === $clk['dow'] && $pNum === $clk['current_period']);
+                                            ?>
+                                                <td>
+                                                    <?php if ($cell): ?>
+                                                        <div class="tt-slot-card <?= $isNow ? 'active-now' : '' ?>">
+                                                            <span class="tt-sub"><?= htmlspecialchars($cell['code'] . ' ' . $cell['subject'], ENT_QUOTES, 'UTF-8') ?></span>
+                                                            <div class="tt-meta"><?= htmlspecialchars($cell['teacher'] . ' · ' . $cell['room'], ENT_QUOTES, 'UTF-8') ?></div>
+                                                        </div>
+                                                    <?php else: ?>
+                                                        <span style="color:#8da096;">Free</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            <?php endforeach; ?>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <div class="table-wrapper" tabindex="0" role="region" aria-label="Curriculum fallback schedule">
+                        <table class="portal-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Day</th>
+                                    <?php for ($p = 1; $p <= 7; $p++): ?>
+                                        <th scope="col">P<?= $p ?><br><small><?= htmlspecialchars((string) ($periodSlots[$p]['start'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th>
                                     <?php endfor; ?>
                                 </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($timetable as $dName => $pRow): ?>
+                                    <tr>
+                                        <td><strong><?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                        <?php for ($p = 1; $p <= 7; $p++):
+                                            $cell = $pRow[$p];
+                                        ?>
+                                            <td>
+                                                <strong><?= htmlspecialchars($cell['code'], ENT_QUOTES, 'UTF-8') ?></strong><br>
+                                                <small><?= htmlspecialchars($cell['subject'], ENT_QUOTES, 'UTF-8') ?></small>
+                                            </td>
+                                        <?php endfor; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
             </section>
+
+        <?php elseif ($tab === 'exams'):
+            renderStudentExamSeatingTab($student, $deptCode, $semNum);
+        ?>
 
         <?php elseif ($tab === 'resume'):
             $allResumes = storeRead('resumes', []);
@@ -1200,6 +1297,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
     (() => {
         document.getElementById('btn-print-student-report')?.addEventListener('click', () => window.print());
         document.getElementById('btn-print-resume')?.addEventListener('click', () => window.print());
+        document.querySelectorAll('.btn-print-student-slip').forEach((b) => b.addEventListener('click', () => window.print()));
         document.querySelectorAll('[data-preview]').forEach((el) => {
             el.addEventListener('input', () => {
                 const target = document.getElementById(el.getAttribute('data-preview'));

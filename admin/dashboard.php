@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
+require_once __DIR__ . '/../includes/admin_timetable_exam_ui.php';
 
 ensureSeedData();
 $auth = requireAuth('admin', 'login.php');
@@ -142,11 +143,13 @@ storeUpdate('academics', static function (array $acad): array {
     return $acad;
 });
 
-$validTabs = ['overview', 'attendance', 'marks', 'subjects', 'students', 'teachers', 'surveys', 'security'];
+$validTabs = ['overview', 'attendance', 'marks', 'subjects', 'timetables', 'exams', 'students', 'teachers', 'surveys', 'security'];
 $tab = $_GET['tab'] ?? 'overview';
 if (!in_array($tab, $validTabs, true)) {
     $tab = 'overview';
 }
+
+handleAdminTimetableExamExport($tab);
 
 $flashSuccess = '';
 $flashError = '';
@@ -846,6 +849,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             storeWrite('rate_limits', ['buckets' => []]);
             recordSecurityEvent('LOCKOUTS_CLEARED', $auth['identifier'], 'Cleared all login rate-limit lockouts.');
             $flashSuccess = 'All temporary login lockouts have been cleared.';
+        } else {
+            $ttUsers = storeRead('users', ['students' => [], 'teachers' => []]);
+            $ttAcad = storeRead('academics', []);
+            $handled = handleAdminTimetableExamPost((string) $action, (string) $auth['identifier'], $ttUsers, $ttAcad);
+            if ($handled !== null) {
+                $tab = $handled['tab'];
+                $flashSuccess = $handled['success'];
+                $flashError = $handled['error'];
+                if (!empty($handled['exam_uid'])) {
+                    $_GET['exam'] = $handled['exam_uid'];
+                }
+                if (!empty($handled['ver_id'])) {
+                    $_GET['ver'] = $handled['ver_id'];
+                }
+            }
         }
     }
 }
@@ -958,6 +976,8 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
             <a class="tab-link" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>🗓 7-Period Attendance</a>
             <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Internals &amp; Exams</a>
             <a class="tab-link" href="?tab=subjects" <?= $tab === 'subjects' ? 'aria-current="page"' : '' ?>>📚 Subjects &amp; Labs</a>
+            <a class="tab-link" href="?tab=timetables" <?= $tab === 'timetables' ? 'aria-current="page"' : '' ?>>🕒 Master Timetable</a>
+            <a class="tab-link" href="?tab=exams" <?= $tab === 'exams' ? 'aria-current="page"' : '' ?>>🪑 Exams &amp; Seating</a>
             <a class="tab-link" href="?tab=students" <?= $tab === 'students' ? 'aria-current="page"' : '' ?>>🎓 Students</a>
             <a class="tab-link" href="?tab=teachers" <?= $tab === 'teachers' ? 'aria-current="page"' : '' ?>>👩‍🏫 Teachers</a>
             <a class="tab-link" href="?tab=surveys" <?= $tab === 'surveys' ? 'aria-current="page"' : '' ?>>📋 Surveys</a>
@@ -1914,6 +1934,14 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                 </div>
             </div>
 
+        <?php elseif ($tab === 'timetables'):
+            renderAdminTimetablesTab($depts, $teachers, $academics, $csrf);
+        ?>
+
+        <?php elseif ($tab === 'exams'):
+            renderAdminExamSeatingTab($depts, $students, $academics, $csrf);
+        ?>
+
         <?php elseif ($tab === 'surveys'): ?>
             <h1 class="section-heading">Student Surveys &amp; Feedback</h1>
             <p class="section-sub">Publish campus or academic surveys, toggle status, or delete surveys.</p>
@@ -2113,6 +2141,9 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
         searchInput?.addEventListener('input', updateTable);
         deptSelect?.addEventListener('change', updateTable);
     })();
+    document.querySelectorAll('.btn-print-trigger').forEach((btn) => {
+        btn.addEventListener('click', () => window.print());
+    });
     </script>
 </body>
 

@@ -564,10 +564,6 @@ function ensureSeedData(): void
         ]);
     }
 
-    if (!is_file(storePath('teacher_attendance'))) {
-        storeWrite('teacher_attendance', ['records' => []]);
-    }
-
     if (!is_file(storePath('surveys'))) {
         storeWrite('surveys', [
             'surveys' => [],
@@ -787,7 +783,8 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
     return match ($role) {
         'HOD' => [
             'role' => 'HOD',
-            'label' => 'HOD · Full Institutional & Department Control',
+            'priority' => 4,
+            'label' => 'HOD · Department Head Control (' . $dept . ')',
             'can_manage_departments' => true,
             'can_manage_subjects' => true,
             'can_assign_subjects' => true,
@@ -800,15 +797,15 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
             'can_enter_marks' => true,
             'can_manage_materials' => true,
             'can_manage_lesson_plans' => true,
-            'can_mark_own_attendance' => true,
             'full_dept_access' => true,
-            'full_college_access' => true,
+            'full_college_access' => false,
             'dept_scope' => $dept,
             'tutor_classes' => $tutorClasses,
         ],
         'Sub HOD' => [
             'role' => 'Sub HOD',
-            'label' => 'Sub HOD · Department Operations Under HOD',
+            'priority' => 3,
+            'label' => 'Sub HOD · Department Operations (' . $dept . ')',
             'can_manage_departments' => false,
             'can_manage_subjects' => true,
             'can_assign_subjects' => true,
@@ -821,7 +818,6 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
             'can_enter_marks' => true,
             'can_manage_materials' => true,
             'can_manage_lesson_plans' => true,
-            'can_mark_own_attendance' => true,
             'full_dept_access' => true,
             'full_college_access' => false,
             'dept_scope' => $dept,
@@ -829,7 +825,8 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
         ],
         'Class Tutor' => [
             'role' => 'Class Tutor',
-            'label' => 'Class Tutor · Assigned Class Reports & Teaching',
+            'priority' => 2,
+            'label' => 'Class Tutor · Assigned Class Ownership',
             'can_manage_departments' => false,
             'can_manage_subjects' => false,
             'can_assign_subjects' => false,
@@ -842,7 +839,6 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
             'can_enter_marks' => true,
             'can_manage_materials' => true,
             'can_manage_lesson_plans' => true,
-            'can_mark_own_attendance' => true,
             'full_dept_access' => false,
             'full_college_access' => false,
             'dept_scope' => $dept,
@@ -850,6 +846,7 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
         ],
         default => [
             'role' => 'Teacher',
+            'priority' => 1,
             'label' => 'Teacher · Assigned Classes, Attendance, Marks & Lesson Plans',
             'can_manage_departments' => false,
             'can_manage_subjects' => false,
@@ -863,7 +860,6 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
             'can_enter_marks' => true,
             'can_manage_materials' => true,
             'can_manage_lesson_plans' => true,
-            'can_mark_own_attendance' => true,
             'full_dept_access' => false,
             'full_college_access' => false,
             'dept_scope' => $dept,
@@ -872,46 +868,106 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
     };
 }
 
-function canTeacherAccessClassSubject(
+/**
+ * Resolve attendance/marks ownership & strict priority hierarchy:
+ *   Priority 4: Department HOD (scoped strictly to own department)
+ *   Priority 3: Department Sub HOD (scoped strictly to own department)
+ *   Priority 2: Class Tutor of the target class (all subjects & batches of that class)
+ *   Priority 1: Class-Owning Subject Teacher (strictly assigned class, subject, and batch)
+ */
+function resolveAttendanceAuthority(
     array $teacher,
     string $deptCode,
     int $semester,
     string $subjectCode = '',
+    string $batchCode = 'ALL',
     ?array $academics = null
-): bool {
+): array {
     if ($academics === null) {
         $academics = storeRead('academics', []);
     }
     $perms = getFacultyRolePermissions($teacher, $academics);
     $normDept = normalizeDeptCode($deptCode);
+    $cleanSub = strtoupper(trim($subjectCode));
+    $cleanBatch = strtoupper(trim($batchCode)) ?: 'ALL';
 
-    if ($perms['full_college_access']) {
-        return true;
-    }
-    if ($perms['full_dept_access']) {
-        return $normDept === $perms['dept_scope'];
+    if ($perms['full_dept_access'] && $normDept === $perms['dept_scope']) {
+        $prio = (int) ($perms['priority'] ?? 3);
+        return [
+            'allowed' => true,
+            'priority' => $prio,
+            'role_label' => $perms['role'],
+            'allowed_batches' => ['ALL'],
+            'reason' => '',
+        ];
     }
 
-    // Check explicit subject/class assignment
+    // Class Tutor owns all subjects & batches in their assigned tutor class
+    foreach ($perms['tutor_classes'] as $tc) {
+        if (normalizeDeptCode((string) ($tc['department'] ?? '')) === $normDept && (int) ($tc['semester'] ?? 0) === $semester) {
+            return [
+                'allowed' => true,
+                'priority' => 2,
+                'role_label' => 'Class Tutor',
+                'allowed_batches' => ['ALL'],
+                'reason' => '',
+            ];
+        }
+    }
+
+    // Class-owning Subject Teacher check (including batch ownership)
     $assignments = getTeacherAssignedAssignments($teacher, $academics);
+    $matchingBatches = [];
     foreach ($assignments as $asg) {
         if ($asg['department'] === $normDept && (int) $asg['semester'] === $semester) {
-            if ($subjectCode === '' || strcasecmp($asg['subject_code'], $subjectCode) === 0) {
-                return true;
+            if ($cleanSub === '' || strcasecmp($asg['subject_code'], $cleanSub) === 0) {
+                $asgBatch = strtoupper(trim((string) ($asg['batch'] ?? 'ALL'))) ?: 'ALL';
+                $matchingBatches[$asgBatch] = true;
             }
         }
     }
 
-    // Class Tutor can also access their assigned tutor class when no specific subject filter or for class-level ops
-    if ($subjectCode === '') {
-        foreach ($perms['tutor_classes'] as $tc) {
-            if (normalizeDeptCode((string) ($tc['department'] ?? '')) === $normDept && (int) ($tc['semester'] ?? 0) === $semester) {
-                return true;
-            }
+    if (!empty($matchingBatches)) {
+        $hasAll = isset($matchingBatches['ALL']);
+        $allowedBatches = $hasAll ? ['ALL'] : array_keys($matchingBatches);
+        $batchAllowed = $hasAll || ($cleanBatch !== 'ALL' && isset($matchingBatches[$cleanBatch]));
+        if ($batchAllowed) {
+            return [
+                'allowed' => true,
+                'priority' => 1,
+                'role_label' => 'Subject Teacher',
+                'allowed_batches' => $allowedBatches,
+                'reason' => '',
+            ];
         }
+        return [
+            'allowed' => false,
+            'priority' => 0,
+            'role_label' => $perms['role'],
+            'allowed_batches' => $allowedBatches,
+            'reason' => "You are only assigned to batch(es) " . implode(', ', $allowedBatches) . " for {$normDept} S{$semester} {$cleanSub}.",
+        ];
     }
 
-    return false;
+    return [
+        'allowed' => false,
+        'priority' => 0,
+        'role_label' => $perms['role'],
+        'allowed_batches' => [],
+        'reason' => "Only the assigned Subject Teacher, Class Tutor of {$normDept} S{$semester}, or {$normDept} HOD can mark this attendance.",
+    ];
+}
+
+function canTeacherAccessClassSubject(
+    array $teacher,
+    string $deptCode,
+    int $semester,
+    string $subjectCode = '',
+    ?array $academics = null,
+    string $batchCode = 'ALL'
+): bool {
+    $auth = resolveAttendanceAuthority($teacher, $deptCode, $semester, $subjectCode, $batchCode, $academics);
+    return !empty($auth['allowed']);
 }
 
 /**
@@ -981,16 +1037,20 @@ function buildStudentAttendanceAnalytics(array $student, array $academics): arra
         ];
     }
 
-    // Index session subject overrides so period-wise attendance tied to an explicit subject counts toward that subject
+    // Index session subject overrides per batch so simultaneous B1/B2 lab sessions map to each student's batch cleanly
+    $stuBatch = strtoupper(trim((string) ($student['batch'] ?? 'B1'))) ?: 'B1';
     $sessionSubjectIndex = [];
     foreach ($academics['attendance_sessions'] ?? [] as $sess) {
         $sDate = (string) ($sess['date'] ?? '');
         $sPer = (int) ($sess['period'] ?? 0);
         $sDept = normalizeDeptCode((string) ($sess['department'] ?? ''));
         $sSem = (int) ($sess['semester'] ?? 0);
+        $sBatch = strtoupper(trim((string) ($sess['batch'] ?? 'ALL'))) ?: 'ALL';
         $sSub = strtoupper(trim((string) ($sess['subject_code'] ?? '')));
         if ($sDate !== '' && $sPer >= 1 && $sPer <= 7 && $sDept === $dept && ($stuSem <= 0 || $sSem === $stuSem) && $sSub !== '') {
-            $sessionSubjectIndex[$sDate][$sPer] = $sSub;
+            if (!isset($sessionSubjectIndex[$sDate][$sPer][$sBatch])) {
+                $sessionSubjectIndex[$sDate][$sPer][$sBatch] = $sSub;
+            }
         }
     }
 
@@ -1013,7 +1073,9 @@ function buildStudentAttendanceAnalytics(array $student, array $academics): arra
 
         for ($p = 1; $p <= 7; $p++) {
             $status = strtoupper((string) ($periods[(string) $p] ?? $periods[$p] ?? '-'));
-            $subCode = $sessionSubjectIndex[$dateStr][$p] ?? ($daySlots[$p - 1] ?? '');
+            $subCode = $sessionSubjectIndex[$dateStr][$p][$stuBatch]
+                ?? $sessionSubjectIndex[$dateStr][$p]['ALL']
+                ?? ($daySlots[$p - 1] ?? '');
             $subName = $subjectMap[$subCode]['name'] ?? ($subCode !== '' ? $subCode : 'General Period');
 
             if (in_array($status, ['P', 'L', 'A'], true)) {
@@ -1213,19 +1275,4 @@ function getLessonPlans(array $filters = []): array
         }
         return true;
     }));
-}
-
-function getTeacherSelfAttendance(?string $staffId = null): array
-{
-    $data = storeRead('teacher_attendance', ['records' => []]);
-    $records = $data['records'] ?? [];
-    if ($staffId !== null && $staffId !== '') {
-        foreach ($records as $sid => $dates) {
-            if (strcasecmp((string) $sid, $staffId) === 0) {
-                return is_array($dates) ? $dates : [];
-            }
-        }
-        return [];
-    }
-    return is_array($records) ? $records : [];
 }

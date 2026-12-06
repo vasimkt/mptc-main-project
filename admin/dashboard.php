@@ -18,20 +18,20 @@ function getFacultyRoleCapabilities(string $role): array
     $norm = normalizeFacultyRole($role);
     $map = [
         'HOD' => [
-            'label' => 'HOD (Full Institutional & Dept Control)',
-            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance', 'reports', 'structure'],
+            'label' => 'HOD (Department Control)',
+            'tabs' => ['overview', 'timetable', 'dept_timetable', 'attendance', 'marks', 'lessons', 'materials', 'reports', 'structure'],
         ],
         'Sub HOD' => [
             'label' => 'Sub HOD (Dept Operations Under HOD)',
-            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance', 'reports', 'structure'],
+            'tabs' => ['overview', 'timetable', 'attendance', 'marks', 'lessons', 'materials', 'reports', 'structure'],
         ],
         'Class Tutor' => [
             'label' => 'Class Tutor (Assigned Class Reports & Teaching)',
-            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance', 'reports'],
+            'tabs' => ['overview', 'timetable', 'attendance', 'marks', 'lessons', 'materials', 'reports'],
         ],
         'Teacher' => [
             'label' => 'Teacher (Assigned Classes, Attendance & Marks)',
-            'tabs' => ['overview', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance'],
+            'tabs' => ['overview', 'timetable', 'attendance', 'marks', 'lessons', 'materials'],
         ],
     ];
 

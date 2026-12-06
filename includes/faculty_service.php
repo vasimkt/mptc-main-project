@@ -120,6 +120,13 @@ function getAccessibleSubjectsForClass(
         return $allClassSubs;
     }
 
+    // Class Tutor of this class has full access to all subjects in their tutor class
+    foreach ($perms['tutor_classes'] as $tc) {
+        if (normalizeDeptCode((string) ($tc['department'] ?? '')) === $normDept && (int) ($tc['semester'] ?? 0) === $semester) {
+            return $allClassSubs;
+        }
+    }
+
     $assignedCodes = [];
     foreach (getTeacherAssignedAssignments($teacher, $academics) as $asg) {
         if ($asg['department'] === $normDept && (int) $asg['semester'] === $semester) {
@@ -131,6 +138,31 @@ function getAccessibleSubjectsForClass(
         $allClassSubs,
         static fn($s) => isset($assignedCodes[strtoupper((string) ($s['code'] ?? ''))])
     ));
+}
+
+function getAllowedBatchesForTeacherSubject(
+    array $teacher,
+    array $perms,
+    string $deptCode,
+    int $semester,
+    string $subjectCode,
+    array $academics
+): array {
+    $normDept = normalizeDeptCode($deptCode);
+    $classBatches = getClassBatches($normDept, $semester, $academics);
+    $allCodes = array_values(array_unique(array_map(
+        static fn($b) => strtoupper((string) ($b['code'] ?? '')),
+        $classBatches
+    )));
+    if (empty($allCodes)) {
+        $allCodes = ['B1', 'B2', 'B3'];
+    }
+
+    $auth = resolveAttendanceAuthority($teacher, $normDept, $semester, $subjectCode, 'ALL', $academics);
+    if ($auth['allowed']) {
+        return array_merge(['ALL'], $allCodes);
+    }
+    return !empty($auth['allowed_batches']) ? array_values($auth['allowed_batches']) : [];
 }
 
 function handleFacultyPostAction(array $teacher, array $perms, string &$tab): array
@@ -158,12 +190,33 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $attDate = trim((string) ($_POST['att_date'] ?? ''));
         $period = max(1, min(7, (int) ($_POST['period'] ?? 1)));
 
-        if (!$perms['can_mark_attendance'] || $subCode === '' || !canTeacherAccessClassSubject($teacher, $dept, $sem, $subCode, $academics)) {
-            recordSecurityEvent('ATTENDANCE_UNAUTHORIZED', $staffId, "Blocked attendance marking for {$dept} S{$sem} {$subCode}.");
-            return ['success' => '', 'error' => 'Only teachers assigned to this class and subject can mark attendance.'];
+        $authority = resolveAttendanceAuthority($teacher, $dept, $sem, $subCode, $batch, $academics);
+        if (!$perms['can_mark_attendance'] || $subCode === '' || empty($authority['allowed'])) {
+            recordSecurityEvent('ATTENDANCE_UNAUTHORIZED', $staffId, "Blocked attendance marking for {$dept} S{$sem} ({$batch}) {$subCode}: " . ($authority['reason'] ?? 'Unauthorized'));
+            return ['success' => '', 'error' => ($authority['reason'] ?: 'Only teachers assigned to this class/batch, Class Tutor, or Department HOD can mark attendance.')];
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $attDate)) {
             return ['success' => '', 'error' => 'Please choose a valid attendance date.'];
+        }
+
+        // Priority enforcement: block lower-priority overwrite if higher authority already marked this period
+        foreach ($academics['attendance_sessions'] ?? [] as $existingSess) {
+            if (
+                ($existingSess['date'] ?? '') === $attDate
+                && (int) ($existingSess['period'] ?? 0) === $period
+                && normalizeDeptCode((string) ($existingSess['department'] ?? '')) === $dept
+                && (int) ($existingSess['semester'] ?? 0) === $sem
+            ) {
+                $exBatch = strtoupper(trim((string) ($existingSess['batch'] ?? 'ALL'))) ?: 'ALL';
+                $batchOverlaps = ($exBatch === $batch || $exBatch === 'ALL' || $batch === 'ALL');
+                $exPrio = (int) ($existingSess['marked_by_priority'] ?? 1);
+                if ($batchOverlaps && $exPrio > (int) $authority['priority']) {
+                    $exRole = (string) ($existingSess['marked_by_role'] ?? 'Higher Authority');
+                    $exName = (string) ($existingSess['marked_by_name'] ?? '');
+                    recordSecurityEvent('ATTENDANCE_PRIORITY_BLOCKED', $staffId, "Blocked P{$period} overwrite on {$attDate} ({$dept} S{$sem}): locked by {$exRole} ({$exName}, Priority {$exPrio}).");
+                    return ['success' => '', 'error' => "Priority Lock: Period {$period} ({$dept} S{$sem} {$exBatch}) was already marked by {$exRole} ({$exName}). Only {$exRole} or higher can modify it."];
+                }
+            }
         }
 
         $targetStudents = resolveTeacherStudentsForScope($users['students'] ?? [], $dept, $sem, $batch);
@@ -182,6 +235,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
 
         $presentCount = 0;
         $totalCount = count($targetStudents);
+        $markedRoleLabel = (string) ($authority['role_label'] ?? $perms['role']);
+        $markedPriority = (int) ($authority['priority'] ?? 1);
 
         storeUpdate('academics', static function (array $acad) use (
             $targetStudents,
@@ -195,6 +250,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             $subCode,
             $staffId,
             $teacherName,
+            $markedRoleLabel,
+            $markedPriority,
             &$presentCount
         ): array {
             foreach ($targetStudents as $stu) {
@@ -232,6 +289,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
                 'subject_code' => $subCode,
                 'marked_by_staff_id' => $staffId,
                 'marked_by_name' => $teacherName,
+                'marked_by_role' => $markedRoleLabel,
+                'marked_by_priority' => $markedPriority,
                 'present_count' => $presentCount,
                 'total_count' => count($targetStudents),
                 'updated_at' => date('c'),
@@ -240,8 +299,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return $acad;
         });
 
-        recordSecurityEvent('PERIOD_ATTENDANCE_SAVED', $staffId, "Marked {$dept} S{$sem} ({$batch}) {$subCode} P{$period} on {$attDate} ({$presentCount}/{$totalCount} present).");
-        return ['success' => "Saved Period {$period} attendance for {$dept} Semester {$sem} ({$batch}) · {$subCode} on {$attDate}: {$presentCount}/{$totalCount} present.", 'error' => ''];
+        recordSecurityEvent('PERIOD_ATTENDANCE_SAVED', $staffId, "Marked {$dept} S{$sem} ({$batch}) {$subCode} P{$period} on {$attDate} as {$markedRoleLabel} (Priority {$markedPriority}): {$presentCount}/{$totalCount} present.");
+        return ['success' => "Saved Period {$period} attendance ({$markedRoleLabel}, Priority {$markedPriority}) for {$dept} Semester {$sem} ({$batch}) · {$subCode} on {$attDate}: {$presentCount}/{$totalCount} present.", 'error' => ''];
     }
 
     if ($action === 'save_class_marks') {
@@ -493,39 +552,7 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         return ['success' => 'Study material removed.', 'error' => ''];
     }
 
-    if ($action === 'mark_teacher_attendance') {
-        $tab = 'my_attendance';
-        if (!$perms['can_mark_own_attendance']) {
-            return ['success' => '', 'error' => 'Permission denied.'];
-        }
-        $date = trim((string) ($_POST['att_date'] ?? date('Y-m-d')));
-        $status = in_array($_POST['status'] ?? '', ['Present', 'On Duty', 'Half Day', 'Leave'], true) ? $_POST['status'] : 'Present';
-        $session = in_array($_POST['session'] ?? '', ['Full Day', 'FN', 'AN'], true) ? $_POST['session'] : 'Full Day';
-        $checkIn = trim((string) ($_POST['check_in'] ?? date('H:i')));
-        $remarks = trim((string) ($_POST['remarks'] ?? ''));
-
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            return ['success' => '', 'error' => 'Invalid date selected.'];
-        }
-
-        storeUpdate('teacher_attendance', static function (array $ta) use ($staffId, $teacherName, $teacherDept, $date, $status, $session, $checkIn, $remarks): array {
-            $ta['records'][$staffId][$date] = [
-                'staff_id' => $staffId,
-                'teacher_name' => $teacherName,
-                'department' => $teacherDept,
-                'date' => $date,
-                'status' => $status,
-                'session' => $session,
-                'check_in' => $checkIn,
-                'remarks' => $remarks,
-                'marked_at' => date('c'),
-            ];
-            return $ta;
-        }, ['records' => []]);
-
-        recordSecurityEvent('TEACHER_SELF_ATTENDANCE', $staffId, "Marked own attendance on {$date} as {$status} ({$session}).");
-        return ['success' => "Marked your attendance for {$date} as {$status} ({$session}).", 'error' => ''];
-    }
+    // Teacher Self-Attendance intentionally disabled (student attendance only by owning teacher / class tutor / HOD)
 
     // ---- HOD & SUB HOD STRUCTURE MANAGEMENT ----
     if ($action === 'create_department') {
@@ -663,21 +690,50 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Permission denied.'];
         }
         $asgId = trim((string) ($_POST['assignment_id'] ?? ''));
-        storeUpdate('academics', static function (array $acad) use ($asgId, $perms): array {
+        $removedTarget = null;
+        storeUpdate('academics', static function (array $acad) use ($asgId, $perms, &$removedTarget): array {
             $acad['teacher_assignments'] = array_values(array_filter(
                 $acad['teacher_assignments'] ?? [],
-                static function (array $a) use ($asgId, $perms): bool {
+                static function (array $a) use ($asgId, $perms, &$removedTarget): bool {
                     if (($a['id'] ?? '') !== $asgId) {
                         return true;
                     }
                     if (!$perms['full_college_access'] && normalizeDeptCode((string) ($a['department'] ?? '')) !== $perms['dept_scope']) {
                         return true;
                     }
+                    $removedTarget = $a;
                     return false;
                 }
             ));
             return $acad;
         });
+
+        // Clean legacy subjects array on the teacher so removed assignments don't ghost back
+        if ($removedTarget !== null) {
+            $tStaff = strtoupper((string) ($removedTarget['staff_id'] ?? ''));
+            $tSub = strtoupper((string) ($removedTarget['subject_code'] ?? ''));
+            $acadNow = storeRead('academics', []);
+            $stillHasSub = false;
+            foreach ($acadNow['teacher_assignments'] ?? [] as $a) {
+                if (strcasecmp((string) ($a['staff_id'] ?? ''), $tStaff) === 0 && strcasecmp((string) ($a['subject_code'] ?? ''), $tSub) === 0) {
+                    $stillHasSub = true;
+                    break;
+                }
+            }
+            if (!$stillHasSub && $tStaff !== '' && $tSub !== '') {
+                storeUpdate('users', static function (array $u) use ($tStaff, $tSub): array {
+                    foreach ($u['teachers'] ?? [] as &$t) {
+                        if (strcasecmp((string) ($t['staff_id'] ?? ''), $tStaff) === 0 && is_array($t['subjects'] ?? null)) {
+                            $t['subjects'] = array_values(array_filter(
+                                $t['subjects'],
+                                static fn($c) => strcasecmp((string) $c, $tSub) !== 0
+                            ));
+                        }
+                    }
+                    return $u;
+                });
+            }
+        }
         return ['success' => 'Subject assignment removed.', 'error' => ''];
     }
 

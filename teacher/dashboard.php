@@ -39,7 +39,7 @@ $depts = getDepartmentNames($academics);
 $deptName = $depts[$teacherDept] ?? $teacherDept;
 $periodSlots = getPeriodSlots();
 
-$allowedTabs = ['overview', 'timetable', 'attendance', 'marks', 'lessons', 'materials', 'my_attendance'];
+$allowedTabs = ['overview', 'timetable', 'attendance', 'marks', 'lessons', 'materials'];
 if ($roleName === 'HOD') {
     $allowedTabs[] = 'dept_timetable';
 }
@@ -107,12 +107,20 @@ if ($selSubjectCode === '' || !in_array($selSubjectCode, $validSubCodes, true)) 
 }
 
 $classBatches = getClassBatches($selDept, $selSem, $academics);
-$selBatch = strtoupper(trim((string) ($_GET['batch'] ?? 'ALL'))) ?: 'ALL';
+$allowedBatches = getAllowedBatchesForTeacherSubject($teacher, $perms, $selDept, $selSem, $selSubjectCode, $academics);
+$selBatch = strtoupper(trim((string) ($_GET['batch'] ?? ($allowedBatches[0] ?? 'ALL')))) ?: 'ALL';
+if (!empty($allowedBatches) && !in_array($selBatch, $allowedBatches, true)) {
+    $selBatch = $allowedBatches[0];
+}
 $attDate = $_GET['date'] ?? date('Y-m-d');
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $attDate)) {
     $attDate = date('Y-m-d');
 }
-$selPeriod = max(1, min(7, (int) ($_GET['period'] ?? 1)));
+$liveClockNow = getLiveClockPeriodState(loadTimetableStore());
+$defaultPer = ($liveClockNow['current_period'] !== null && (int) $liveClockNow['current_period'] <= 7)
+    ? (int) $liveClockNow['current_period']
+    : 1;
+$selPeriod = isset($_GET['period']) ? max(1, min(7, (int) $_GET['period'])) : $defaultPer;
 
 $classStudents = resolveTeacherStudentsForScope($allStudents, $selDept, $selSem, $selBatch);
 $allClassStudents = resolveTeacherStudentsForScope($allStudents, $selDept, $selSem, 'ALL');
@@ -162,9 +170,6 @@ $driveLinks = getDriveHubLinks();
 $myLessonPlans = $perms['full_dept_access'] || $perms['full_college_access']
     ? getLessonPlans(['department' => $perms['full_college_access'] ? '' : $teacherDept])
     : getLessonPlans(['staff_id' => $teacherStaffId]);
-$mySelfAttendance = getTeacherSelfAttendance($teacherStaffId);
-krsort($mySelfAttendance);
-$allTeacherAttendance = getTeacherSelfAttendance();
 $commsData = storeRead('communications', ['notes' => []]);
 
 $photoPath = trim((string) ($teacher['photo_path'] ?? ''));
@@ -285,7 +290,6 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
             <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Marks &amp; Assessments</a>
             <a class="tab-link" href="?tab=lessons" <?= $tab === 'lessons' ? 'aria-current="page"' : '' ?>>📖 Lesson Plans</a>
             <a class="tab-link" href="?tab=materials" <?= $tab === 'materials' ? 'aria-current="page"' : '' ?>>📁 Notes &amp; Question Banks</a>
-            <a class="tab-link" href="?tab=my_attendance" <?= $tab === 'my_attendance' ? 'aria-current="page"' : '' ?>>🕒 My Attendance</a>
             <?php if (in_array('reports', $allowedTabs, true)): ?>
                 <a class="tab-link" href="?tab=reports" <?= $tab === 'reports' ? 'aria-current="page"' : '' ?>>📊 Reports <?= $roleName === 'Class Tutor' ? '(Tutor Class)' : '' ?></a>
             <?php endif; ?>
@@ -362,9 +366,9 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     <div class="kpi-note"><a href="?tab=lessons" style="color:var(--accent-dark); font-weight:600;">Open Lesson Plans →</a></div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">My Attendance Logs</div>
-                    <div class="kpi-val"><?= count($mySelfAttendance) ?></div>
-                    <div class="kpi-note"><a href="?tab=my_attendance" style="color:var(--accent-dark); font-weight:600;">Mark Today →</a></div>
+                    <div class="kpi-label">Live Period Status</div>
+                    <div class="kpi-val"><?= $liveCur ? ('P' . (int) $liveCur['period']) : 'Free' ?></div>
+                    <div class="kpi-note"><a href="?tab=timetable" style="color:var(--accent-dark); font-weight:600;">View Schedule →</a></div>
                 </div>
             </div>
 
@@ -410,7 +414,6 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         <li>Period-wise Student Attendance (checkboxes, class/batch-scoped): <strong>Enabled</strong></li>
                         <li>Marks &amp; Assessments (Internal, Assignment, Test, Schematic, Auto/Manual Att %): <strong>Enabled</strong></li>
                         <li>Lesson Planning &amp; Google Drive / OneDrive Notes Upload: <strong>Enabled</strong></li>
-                        <li>Teacher Self-Attendance Check-in: <strong>Enabled</strong></li>
                         <li>Class Tutor Full Class Reports: <strong><?= $perms['can_view_class_reports'] ? 'Enabled' : 'Tutor Assignment Required' ?></strong></li>
                         <li>Add Subjects, Assign Teachers, Manage Batches &amp; Labs, Assign Tutors: <strong><?= $perms['can_assign_subjects'] ? 'Enabled (' . ($perms['full_college_access'] ? 'All Depts' : $teacherDept . ' Only') . ')' : 'HOD / Sub HOD Only' ?></strong></li>
                         <li>Create New Departments &amp; View All College Reports: <strong><?= $perms['can_manage_departments'] ? 'Enabled (HOD Full Control)' : 'HOD Only' ?></strong></li>
@@ -452,10 +455,17 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     <div class="field" style="margin:0;">
                         <label for="att-batch">Internal Batch</label>
                         <select id="att-batch" name="batch">
-                            <option value="ALL" <?= $selBatch === 'ALL' ? 'selected' : '' ?>>All Students in Class</option>
-                            <?php foreach ($classBatches as $b): ?>
-                                <option value="<?= htmlspecialchars((string) $b['code'], ENT_QUOTES, 'UTF-8') ?>" <?= $selBatch === strtoupper((string) $b['code']) ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars((string) $b['code'] . ' — ' . ($b['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                            <?php if (in_array('ALL', $allowedBatches, true)): ?>
+                                <option value="ALL" <?= $selBatch === 'ALL' ? 'selected' : '' ?>>All Students in Class</option>
+                            <?php endif; ?>
+                            <?php foreach ($classBatches as $b):
+                                $bCode = strtoupper((string) ($b['code'] ?? ''));
+                                if (!in_array('ALL', $allowedBatches, true) && !in_array($bCode, $allowedBatches, true)) {
+                                    continue;
+                                }
+                            ?>
+                                <option value="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>" <?= $selBatch === $bCode ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($bCode . ' — ' . ($b['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -479,15 +489,50 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     </div>
                 </form>
 
-                <?php if ($selSubjectCode === '' || !canTeacherAccessClassSubject($teacher, $selDept, $selSem, $selSubjectCode, $academics)): ?>
+                <?php
+                $attAuth = resolveAttendanceAuthority($teacher, $selDept, $selSem, $selSubjectCode, $selBatch, $academics);
+                $existingPeriodSession = null;
+                foreach ($academics['attendance_sessions'] ?? [] as $es) {
+                    if (
+                        ($es['date'] ?? '') === $attDate
+                        && (int) ($es['period'] ?? 0) === $selPeriod
+                        && normalizeDeptCode((string) ($es['department'] ?? '')) === $selDept
+                        && (int) ($es['semester'] ?? 0) === $selSem
+                    ) {
+                        $esB = strtoupper(trim((string) ($es['batch'] ?? 'ALL'))) ?: 'ALL';
+                        if ($esB === $selBatch || $esB === 'ALL' || $selBatch === 'ALL') {
+                            $existingPeriodSession = $es;
+                            break;
+                        }
+                    }
+                }
+                $sessionPriorityLocked = $existingPeriodSession && ((int) ($existingPeriodSession['marked_by_priority'] ?? 1) > (int) ($attAuth['priority'] ?? 0));
+                if ($selSubjectCode === '' || empty($attAuth['allowed'])): ?>
                     <div class="alert alert-warning">
-                        You are not assigned to a subject in <strong><?= htmlspecialchars($selClassId, ENT_QUOTES, 'UTF-8') ?></strong>. Only assigned teachers (or HOD / Sub HOD) can mark period-wise attendance.
+                        <?= htmlspecialchars(($attAuth['reason'] ?: "Only the class-owning Subject Teacher, Class Tutor of {$selClassId}, or Department HOD can mark attendance."), ENT_QUOTES, 'UTF-8') ?>
                     </div>
                 <?php elseif (empty($classStudents)): ?>
                     <div class="alert alert-warning">
                         No students found in <strong><?= htmlspecialchars($selClassId . ($selBatch !== 'ALL' ? ' · Batch ' . $selBatch : ''), ENT_QUOTES, 'UTF-8') ?></strong>.
                     </div>
                 <?php else: ?>
+                    <div class="scope-banner" style="margin-bottom:16px;">
+                        <div>
+                            <strong>Authority: <?= htmlspecialchars($attAuth['role_label'] . ' (Priority ' . (int) $attAuth['priority'] . ')', ENT_QUOTES, 'UTF-8') ?></strong>
+                            <div style="font-size:13px; color:var(--muted);">
+                                <?php if ($existingPeriodSession): ?>
+                                    Loaded Saved Session — marked by <strong><?= htmlspecialchars((string) ($existingPeriodSession['marked_by_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
+                                    (<?= htmlspecialchars((string) ($existingPeriodSession['marked_by_role'] ?? 'Faculty') . ', Priority ' . (int) ($existingPeriodSession['marked_by_priority'] ?? 1), ENT_QUOTES, 'UTF-8') ?>)
+                                <?php else: ?>
+                                    New Period <?= $selPeriod ?> Sheet — defaults to Present (uncheck absent students).
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <span class="badge <?= $sessionPriorityLocked ? 'badge-a' : 'badge-p' ?>"><?= $sessionPriorityLocked ? 'Locked by Higher Priority' : 'Editable' ?></span>
+                    </div>
+                    <?php if ($sessionPriorityLocked): ?>
+                        <div class="alert alert-error">Priority Protection Active: Period <?= $selPeriod ?> is already locked by <strong><?= htmlspecialchars((string) ($existingPeriodSession['marked_by_role'] ?? 'Higher Authority'), ENT_QUOTES, 'UTF-8') ?></strong>. Higher authority approval is required to modify.</div>
+                    <?php endif; ?>
                     <form method="POST" action="?tab=attendance&amp;class_id=<?= urlencode($selClassId) ?>&amp;subject=<?= urlencode($selSubjectCode) ?>&amp;batch=<?= urlencode($selBatch) ?>&amp;date=<?= urlencode($attDate) ?>&amp;period=<?= $selPeriod ?>">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="action" value="mark_period_attendance">
@@ -548,13 +593,13 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             </table>
                         </div>
 
-                        <button type="submit" class="btn btn-primary">Save Period <?= $selPeriod ?> Attendance (<?= htmlspecialchars($selSubjectCode, ENT_QUOTES, 'UTF-8') ?>)</button>
+                        <button type="submit" class="btn btn-primary" <?= $sessionPriorityLocked ? 'disabled aria-disabled="true"' : '' ?>>Save Period <?= $selPeriod ?> Attendance (<?= htmlspecialchars($selSubjectCode, ENT_QUOTES, 'UTF-8') ?>)</button>
                     </form>
                 <?php endif; ?>
             </section>
 
             <section class="panel">
-                <h2 class="panel-title">Recent Period Attendance Logs</h2>
+                <h2 class="panel-title">Recent Period Attendance Logs (<?= htmlspecialchars($perms['full_dept_access'] ? $teacherDept : $selClassId, ENT_QUOTES, 'UTF-8') ?>)</h2>
                 <div class="table-wrapper" tabindex="0" role="region" aria-label="Recent attendance sessions">
                     <table class="portal-table">
                         <thead>
@@ -564,21 +609,34 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                 <th scope="col">Class &amp; Batch</th>
                                 <th scope="col">Subject</th>
                                 <th scope="col">Present / Total</th>
-                                <th scope="col">Marked By</th>
+                                <th scope="col">Marked By (Priority)</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php $sessions = $academics['attendance_sessions'] ?? [];
-                            if (empty($sessions)): ?>
-                                <tr><td colspan="6" style="color:var(--muted);">No period-wise sessions logged yet.</td></tr>
-                            <?php else: foreach (array_slice($sessions, 0, 15) as $sess): ?>
+                            <?php
+                            $scopedSessions = array_values(array_filter(
+                                $academics['attendance_sessions'] ?? [],
+                                static function (array $sess) use ($teacher, $perms, $teacherDept, $academics): bool {
+                                    $sDept = normalizeDeptCode((string) ($sess['department'] ?? ''));
+                                    $sSem = (int) ($sess['semester'] ?? 0);
+                                    $sSub = (string) ($sess['subject_code'] ?? '');
+                                    $sBatch = (string) ($sess['batch'] ?? 'ALL');
+                                    if ($perms['full_dept_access']) {
+                                        return $sDept === $teacherDept;
+                                    }
+                                    return canTeacherAccessClassSubject($teacher, $sDept, $sSem, $sSub, $academics, $sBatch);
+                                }
+                            ));
+                            if (empty($scopedSessions)): ?>
+                                <tr><td colspan="6" style="color:var(--muted);">No period-wise sessions logged in your scope yet.</td></tr>
+                            <?php else: foreach (array_slice($scopedSessions, 0, 15) as $sess): ?>
                                 <tr>
                                     <td><?= htmlspecialchars((string) ($sess['date'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><strong>P<?= (int) ($sess['period'] ?? 1) ?></strong></td>
                                     <td><?= htmlspecialchars(($sess['department'] ?? '') . '-S' . ($sess['semester'] ?? '') . ' (' . ($sess['batch'] ?? 'ALL') . ')', ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><strong><?= htmlspecialchars((string) ($sess['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
                                     <td><span class="badge badge-p"><?= (int) ($sess['present_count'] ?? 0) ?> / <?= (int) ($sess['total_count'] ?? 0) ?></span></td>
-                                    <td><?= htmlspecialchars((string) ($sess['marked_by_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars((string) ($sess['marked_by_name'] ?? '') . ' (' . ($sess['marked_by_role'] ?? 'Teacher') . ' · P' . (int) ($sess['marked_by_priority'] ?? 1) . ')', ENT_QUOTES, 'UTF-8') ?></td>
                                 </tr>
                             <?php endforeach; endif; ?>
                         </tbody>
@@ -908,82 +966,6 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                 </section>
             </div>
 
-        <?php elseif ($tab === 'my_attendance'): ?>
-            <h1 class="section-heading">Teacher Self-Attendance</h1>
-            <p class="section-sub">Mark your daily faculty attendance and review your attendance log.</p>
-
-            <div class="grid-2">
-                <section class="panel">
-                    <h2 class="panel-title">Mark My Attendance</h2>
-                    <form method="POST" action="?tab=my_attendance">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="action" value="mark_teacher_attendance">
-                        <div class="field">
-                            <label for="ta-date">Date</label>
-                            <input type="date" id="ta-date" name="att_date" value="<?= htmlspecialchars(date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>" required>
-                        </div>
-                        <div class="form-grid-inline">
-                            <div class="field">
-                                <label for="ta-status">Attendance Status</label>
-                                <select id="ta-status" name="status">
-                                    <option value="Present">Present</option>
-                                    <option value="On Duty">On Duty</option>
-                                    <option value="Half Day">Half Day</option>
-                                    <option value="Leave">Leave</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label for="ta-sess">Session</label>
-                                <select id="ta-sess" name="session">
-                                    <option value="Full Day">Full Day</option>
-                                    <option value="FN">FN (Morning)</option>
-                                    <option value="AN">AN (Afternoon)</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label for="ta-time">Check-In Time</label>
-                                <input type="time" id="ta-time" name="check_in" value="<?= htmlspecialchars(date('H:i'), ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-                        </div>
-                        <div class="field">
-                            <label for="ta-rem">Remarks (Optional)</label>
-                            <input type="text" id="ta-rem" name="remarks" placeholder="e.g. Lab supervision, Valuation duty...">
-                        </div>
-                        <button type="submit" class="btn btn-primary">Submit My Attendance</button>
-                    </form>
-                </section>
-
-                <section class="panel">
-                    <h2 class="panel-title">My Attendance History</h2>
-                    <div class="table-wrapper" tabindex="0" role="region" aria-label="My attendance history">
-                        <table class="portal-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Date</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Session</th>
-                                    <th scope="col">Time</th>
-                                    <th scope="col">Remarks</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (empty($mySelfAttendance)): ?>
-                                    <tr><td colspan="5" style="color:var(--muted);">No self-attendance records marked yet.</td></tr>
-                                <?php else: foreach ($mySelfAttendance as $d => $rec): ?>
-                                    <tr>
-                                        <td><strong><?= htmlspecialchars((string) $d, ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                        <td><span class="badge <?= ($rec['status'] ?? '') === 'Present' ? 'badge-p' : (($rec['status'] ?? '') === 'Leave' ? 'badge-a' : 'badge-l') ?>"><?= htmlspecialchars((string) ($rec['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span></td>
-                                        <td><?= htmlspecialchars((string) ($rec['session'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($rec['check_in'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($rec['remarks'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></td>
-                                    </tr>
-                                <?php endforeach; endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
-
         <?php elseif ($tab === 'reports' && in_array('reports', $allowedTabs, true)):
             $repDept = $perms['full_college_access']
                 ? normalizeDeptCode((string) ($_GET['rep_dept'] ?? $selDept))
@@ -1090,49 +1072,6 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     </table>
                 </div>
             </section>
-
-            <?php if ($perms['can_view_all_reports'] || $roleName === 'Sub HOD'): ?>
-                <section class="panel">
-                    <h2 class="panel-title">Faculty Self-Attendance Summary</h2>
-                    <div class="table-wrapper" tabindex="0" role="region" aria-label="Faculty attendance report">
-                        <table class="portal-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Staff ID</th>
-                                    <th scope="col">Date</th>
-                                    <th scope="col">Dept</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Session &amp; Time</th>
-                                    <th scope="col">Remarks</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php
-                                $rowsShown = 0;
-                                foreach ($allTeacherAttendance as $sid => $datesMap):
-                                    foreach ($datesMap as $dStr => $rec):
-                                        if (!$perms['can_view_all_reports'] && normalizeDeptCode((string) ($rec['department'] ?? '')) !== $teacherDept) {
-                                            continue;
-                                        }
-                                        $rowsShown++;
-                                ?>
-                                    <tr>
-                                        <td><strong><?= htmlspecialchars((string) $sid, ENT_QUOTES, 'UTF-8') ?></strong> (<?= htmlspecialchars((string) ($rec['teacher_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)</td>
-                                        <td><?= htmlspecialchars((string) $dStr, ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($rec['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><span class="badge badge-p"><?= htmlspecialchars((string) ($rec['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span></td>
-                                        <td><?= htmlspecialchars(($rec['session'] ?? '') . ' · ' . ($rec['check_in'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($rec['remarks'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></td>
-                                    </tr>
-                                <?php endforeach; endforeach;
-                                if ($rowsShown === 0): ?>
-                                    <tr><td colspan="6" style="color:var(--muted);">No faculty self-attendance entries recorded yet.</td></tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            <?php endif; ?>
 
         <?php elseif ($tab === 'structure' && in_array('structure', $allowedTabs, true)):
             $manageDept = $perms['full_college_access']

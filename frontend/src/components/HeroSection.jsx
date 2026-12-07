@@ -15,11 +15,6 @@ const HERO_RIBBON_PHOTOS = [
     sub: 'Green Student Quadrangle',
   },
   {
-    src: 'departments/ce-image.webp',
-    label: 'Computer Engineering Wing',
-    sub: 'Software, Networking & Systems Labs',
-  },
-  {
     src: 'assets/image.png',
     label: 'Departmental Blocks',
     sub: '5 AICTE-Approved Engineering Streams',
@@ -34,16 +29,12 @@ const HERO_RIBBON_PHOTOS = [
     label: 'Campus Lawns & Grounds',
     sub: 'Established 1988 · IHRD Govt. of Kerala',
   },
-  {
-    src: 'departments/bme-image.webp',
-    label: 'Biomedical Instrumentation Lab',
-    sub: 'Healthcare Technology & Diagnostics',
-  },
-  {
-    src: 'departments/ele-image.webp',
-    label: 'Electronics & PCB Lab',
-    sub: 'Embedded Systems & Automation',
-  },
+];
+
+// Render two full passes in the 3D cylinder so all curved wings stay populated without wrap popping.
+const HERO_RIBBON_SLIDES = [
+  ...HERO_RIBBON_PHOTOS.map((photo, photoIdx) => ({ ...photo, photoIdx, copyIdx: 0 })),
+  ...HERO_RIBBON_PHOTOS.map((photo, photoIdx) => ({ ...photo, photoIdx, copyIdx: 1 })),
 ];
 
 function formatIstTime() {
@@ -101,7 +92,8 @@ export default function HeroSection() {
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
-    const N = HERO_RIBBON_PHOTOS.length;
+    const P = HERO_RIBBON_PHOTOS.length;
+    const N = HERO_RIBBON_SLIDES.length;
 
     const tick = (now) => {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) * 0.001));
@@ -133,8 +125,8 @@ export default function HeroSection() {
       const tiltBias = prefersReduced ? 0 : pointerTiltRef.current;
       const effPhase = phaseRef.current + tiltBias;
 
-      // Nearest integer index for ruler & caption display
-      const centeredIdx = ((Math.round(phaseRef.current) % N) + N) % N;
+      // Nearest integer index in the 5 campus photos for ruler & caption display
+      const centeredIdx = ((Math.round(phaseRef.current) % P) + P) % P;
       setActiveIdx((prev) => (prev === centeredIdx ? prev : centeredIdx));
 
       for (let i = 0; i < N; i += 1) {
@@ -175,13 +167,13 @@ export default function HeroSection() {
     return () => window.cancelAnimationFrame(rafId);
   }, [prefersReduced]);
 
-  const jumpTo = (idx) => {
-    const N = HERO_RIBBON_PHOTOS.length;
-    targetPhaseRef.current = ((idx % N) + N) % N;
+  const jumpTo = (slideIdx) => {
+    const N = HERO_RIBBON_SLIDES.length;
+    targetPhaseRef.current = ((slideIdx % N) + N) % N;
   };
 
   const stepBy = (delta) => {
-    const N = HERO_RIBBON_PHOTOS.length;
+    const N = HERO_RIBBON_SLIDES.length;
     const base = targetPhaseRef.current !== null ? targetPhaseRef.current : Math.round(phaseRef.current);
     targetPhaseRef.current = (((base + delta) % N) + N) % N;
   };
@@ -267,9 +259,9 @@ export default function HeroSection() {
             className="relative h-full w-full"
             style={{ transformStyle: 'preserve-3d' }}
           >
-            {HERO_RIBBON_PHOTOS.map((photo, idx) => (
+            {HERO_RIBBON_SLIDES.map((photo, idx) => (
               <button
-                key={photo.src}
+                key={`${photo.src}-${photo.copyIdx}`}
                 ref={(el) => {
                   cardRefs.current[idx] = el;
                 }}
@@ -286,8 +278,8 @@ export default function HeroSection() {
                 <img
                   src={appUrl(photo.src)}
                   alt={photo.label}
-                  fetchPriority={idx < 3 ? 'high' : 'auto'}
-                  loading={idx < 3 ? 'eager' : 'lazy'}
+                  fetchPriority={photo.photoIdx < 3 ? 'high' : 'auto'}
+                  loading="eager"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <span

@@ -17,7 +17,7 @@ foreach ($users['students'] ?? [] as $stu) {
     }
 }
 
-if (!$student) {
+if (!$student || empty($student['active'])) {
     destroyAuthSession();
     header('Location: ../login/student-login.php');
     exit;
@@ -335,7 +335,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Portal | Model Polytechnic College, Vadakara</title>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/portal.css">
+    <link rel="stylesheet" href="../assets/portal.css?v=<?= @filemtime(__DIR__ . '/../assets/portal.css') ?: '2' ?>">
     <style nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
         .live-banner {
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -348,12 +348,12 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
         }
         .tt-active-cell { background: #e3f3ea !important; outline: 2px solid #26734d; }
         .chart-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
             gap: 18px; margin-bottom: 20px;
         }
         .bar-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
         .bar-row {
-            display: grid; grid-template-columns: 96px 1fr 56px;
+            display: grid; grid-template-columns: minmax(74px, 96px) 1fr 48px;
             align-items: center; gap: 10px; font-size: 12.5px;
         }
         .bar-track { height: 12px; border-radius: 999px; background: #e6eee9; overflow: hidden; }
@@ -361,11 +361,11 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
         .bar-fill-warn { background: #c84b31; }
         .profile-hero {
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-            gap: 20px; padding: 22px; border-radius: 14px;
+            gap: 20px; padding: clamp(16px, 3vw, 22px); border-radius: 14px;
             background: linear-gradient(135deg, #f2f7f4 0%, #ffffff 100%);
             border: 1px solid #c8d7cf; margin-bottom: 20px;
         }
-        .profile-identity { display: flex; align-items: center; gap: 18px; }
+        .profile-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
         .profile-avatar-lg {
             width: 78px; height: 78px; border-radius: 50%; object-fit: cover;
             border: 2px solid #2d5a43; background: #e7efe9; flex-shrink: 0;
@@ -377,7 +377,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
             background: #dcebe2; border: 2px solid #2d5a43; flex-shrink: 0;
         }
         .profile-meta-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
             gap: 14px; margin-top: 14px;
         }
         .profile-meta-item {
@@ -395,13 +395,14 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
 <body>
     <header class="portal-topbar">
         <a href="../index.html" class="portal-brand">
-            <img src="../assets/college-logo.png" alt="MPTC Logo">
+            <img src="../assets/college-logo.png" alt="MPTC Logo" width="38" height="38">
             <div>
                 <strong>MPTC Student Portal</strong>
                 <small><?= htmlspecialchars($deptName, ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($deptCode, ENT_QUOTES, 'UTF-8') ?>) · <?= htmlspecialchars($semLabel, ENT_QUOTES, 'UTF-8') ?> · Batch <?= htmlspecialchars($batchCode, ENT_QUOTES, 'UTF-8') ?></small>
             </div>
         </a>
         <div class="portal-userbar">
+            <button type="button" class="sidebar-toggle-btn" id="btn-sidebar-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="portal-sidebar">☰ Menu</button>
             <a href="?tab=profile" class="user-chip" style="text-decoration:none; color:#fff;">🎓 <?= htmlspecialchars($stuName, ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($regNo, ENT_QUOTES, 'UTF-8') ?>)</a>
             <form action="logout.php" method="POST" style="display:inline;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -410,21 +411,28 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
         </div>
     </header>
 
-    <nav class="portal-tabs" aria-label="Student portal sections">
-        <div class="portal-tabs-inner">
-            <a class="tab-link" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>🏠 Overview</a>
-            <a class="tab-link" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>📊 My Attendance</a>
-            <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Internal, Assignment &amp; Test Marks</a>
-            <a class="tab-link" href="?tab=reports" <?= $tab === 'reports' ? 'aria-current="page"' : '' ?>>📄 Reports</a>
-            <a class="tab-link" href="?tab=materials" <?= $tab === 'materials' ? 'aria-current="page"' : '' ?>>📚 Notes &amp; Question Banks</a>
-            <a class="tab-link" href="?tab=timetable" <?= $tab === 'timetable' ? 'aria-current="page"' : '' ?>>🕒 Timetable</a>
-            <a class="tab-link" href="?tab=exams" <?= $tab === 'exams' ? 'aria-current="page"' : '' ?>>🪑 Exams &amp; Seating</a>
-            <a class="tab-link" href="?tab=resume" <?= $tab === 'resume' ? 'aria-current="page"' : '' ?>>📄 Resume Builder</a>
-            <a class="tab-link" href="?tab=profile" <?= $tab === 'profile' ? 'aria-current="page"' : '' ?>>👤 Profile</a>
-        </div>
-    </nav>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+    <div class="portal-layout">
+        <aside class="portal-sidebar" id="portal-sidebar" aria-label="Student portal sections">
+            <nav aria-label="Student navigation" style="display:flex; flex-direction:column; gap:4px;">
+                <div class="sidebar-section-label">Academic Progress</div>
+                <a class="tab-link" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>🏠 Overview</a>
+                <a class="tab-link" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>📊 My Attendance</a>
+                <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Internal, Assignment &amp; Test Marks</a>
+                <a class="tab-link" href="?tab=reports" <?= $tab === 'reports' ? 'aria-current="page"' : '' ?>>📄 Reports</a>
 
-    <main class="portal-main">
+                <div class="sidebar-section-label">Schedules &amp; Exams</div>
+                <a class="tab-link" href="?tab=timetable" <?= $tab === 'timetable' ? 'aria-current="page"' : '' ?>>🕒 Timetable</a>
+                <a class="tab-link" href="?tab=exams" <?= $tab === 'exams' ? 'aria-current="page"' : '' ?>>🪑 Exams &amp; Seating</a>
+                <a class="tab-link" href="?tab=materials" <?= $tab === 'materials' ? 'aria-current="page"' : '' ?>>📚 Notes &amp; Question Banks</a>
+
+                <div class="sidebar-section-label">Career &amp; Account</div>
+                <a class="tab-link" href="?tab=resume" <?= $tab === 'resume' ? 'aria-current="page"' : '' ?>>📄 Resume Builder</a>
+                <a class="tab-link" href="?tab=profile" <?= $tab === 'profile' ? 'aria-current="page"' : '' ?>>👤 Profile</a>
+            </nav>
+        </aside>
+
+        <main class="portal-main">
         <div class="hierarchy-trail" aria-label="Academic enrollment path">
             <span>🏛 <?= htmlspecialchars($deptCode, ENT_QUOTES, 'UTF-8') ?></span>
             <span class="sep">→</span>
@@ -824,13 +832,21 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                             <table class="portal-table">
                                 <thead><tr><th>Period</th><th>Timing</th><th>Subject</th><th>Teacher</th><th>Room / Lab</th></tr></thead>
                                 <tbody>
-                                    <?php foreach ($pubTT['periods'] as $ps => $sl):
-                                        $pNum = (int) $ps;
+                                    <?php foreach ($pubTT['timeline'] ?? [] as $row):
+                                        if (($row['kind'] ?? '') === 'break'):
+                                    ?>
+                                        <tr class="tt-timeline-break">
+                                            <td><strong>Break</strong></td>
+                                            <td><?= htmlspecialchars(($row['start'] ?? '') . ' – ' . ($row['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td colspan="3">☕ <?= htmlspecialchars((string) ($row['label'] ?? 'Break'), ENT_QUOTES, 'UTF-8') ?> (Non-Teaching Break)</td>
+                                        </tr>
+                                    <?php continue; endif;
+                                        $pNum = (int) ($row['period'] ?? 1);
                                         $cell = $pubTT['today_classes'][$pNum] ?? null;
                                     ?>
                                         <tr>
                                             <td><strong>P<?= $pNum ?></strong> <?= ($clk['current_period'] === $pNum) ? '<span class="badge badge-p">Now</span>' : '' ?></td>
-                                            <td><?= htmlspecialchars(($sl['start'] ?? '') . ' – ' . ($sl['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars(($row['start'] ?? '') . ' – ' . ($row['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                                             <td><?= $cell ? htmlspecialchars($cell['code'] . ' — ' . $cell['subject'], ENT_QUOTES, 'UTF-8') : '<span style="color:var(--muted);">Free / Study Hour</span>' ?></td>
                                             <td><?= $cell ? htmlspecialchars($cell['teacher'], ENT_QUOTES, 'UTF-8') : '—' ?></td>
                                             <td><?= $cell ? htmlspecialchars($cell['room'], ENT_QUOTES, 'UTF-8') : '—' ?></td>
@@ -1291,8 +1307,10 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                 </div>
             </section>
         <?php endif; ?>
-    </main>
+        </main>
+    </div>
 
+    <script src="../assets/portal-ui.js?v=<?= @filemtime(__DIR__ . '/../assets/portal-ui.js') ?: '2' ?>" defer></script>
     <script nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
     (() => {
         document.getElementById('btn-print-student-report')?.addEventListener('click', () => window.print());

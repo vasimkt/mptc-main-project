@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS timetable_periods (
     academic_year   VARCHAR(20) NOT NULL,
     day_of_week     TINYINT UNSIGNED NOT NULL,
     period_no       TINYINT UNSIGNED NOT NULL,
+    start_time      VARCHAR(10) NULL,
+    end_time        VARCHAR(10) NULL,
     batch_code      VARCHAR(15) NOT NULL DEFAULT 'ALL',
     subject_id      INT UNSIGNED NOT NULL,
     teacher_id      INT UNSIGNED NOT NULL,
@@ -206,3 +208,8 @@ CREATE TABLE IF NOT EXISTS examination_audit_logs (
     INDEX idx_exaudit_exam (examination_id, created_at),
     FOREIGN KEY (examination_id) REFERENCES examinations(id) ON DELETE CASCADE
 );
+
+-- Safe idempotent column additions for existing deployments
+ALTER TABLE timetable_periods
+    ADD COLUMN IF NOT EXISTS start_time VARCHAR(10) NULL AFTER period_no,
+    ADD COLUMN IF NOT EXISTS end_time VARCHAR(10) NULL AFTER start_time;

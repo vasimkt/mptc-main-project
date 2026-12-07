@@ -32,6 +32,7 @@ import {
   AnimatedStat,
   GsapStaggerGrid,
   PageTransition,
+  ParallaxCampusFrame,
   RevealSection,
 } from '../components/MotionPrimitives';
 import {
@@ -108,17 +109,17 @@ export default function HomePage({ overview }) {
       <HeroSection />
 
       {/* 3. College Introduction & Live Institutional Metrics */}
-      <RevealSection className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <RevealSection id="campus-intro" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="grid items-center gap-10 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <span className="inline-flex items-center gap-2 rounded-full bg-[#e7f2ec] px-3.5 py-1 text-xs font-bold tracking-wider text-[#0f3d2e] uppercase">
               <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
               Established 1988 · Govt. of Kerala (IHRD)
             </span>
-            <h2 className="mt-3 font-serif text-3xl text-[#0f3d2e] sm:text-4xl">
+            <h2 className="text-balance-heading mt-3 font-serif text-3xl text-[#0f3d2e] sm:text-4xl">
               Three Decades of Practical Engineering Excellence in North Kerala
             </h2>
-            <p className="mt-4 text-base leading-relaxed text-slate-600">
+            <p className="text-pretty-copy mt-4 text-base leading-relaxed text-slate-600">
               Model Polytechnic College, Vadakara operates under the{' '}
               <strong className="text-[#0f3d2e]">Institute of Human Resources Development (IHRD)</strong>,
               an autonomous institution established by the Government of Kerala. Our three-year full-time
@@ -128,13 +129,13 @@ export default function HomePage({ overview }) {
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 to="/about-us"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#1a5c45] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0f3d2e]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1a5c45] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_-6px_rgba(15,61,46,0.35)] transition hover:-translate-y-0.5 hover:bg-[#134735] active:scale-[0.985]"
               >
                 About Institution <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 to="/administration-info/about-ihrd"
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-950/15 bg-white px-5 py-3 text-sm font-semibold text-[#0f3d2e] transition hover:bg-[#e7f2ec]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#0f3d2e]/16 bg-white px-5 py-2.5 text-sm font-semibold text-[#0f3d2e] shadow-2xs transition hover:-translate-y-0.5 hover:bg-[#edf5f0] active:scale-[0.985]"
               >
                 About IHRD
               </Link>
@@ -153,11 +154,11 @@ export default function HomePage({ overview }) {
       </RevealSection>
 
       {/* 4. Principal's Message */}
-      <RevealSection className="bg-white py-16 border-y border-emerald-950/10">
+      <RevealSection className="bg-white py-16 border-y border-[#0f3d2e]/10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-10 rounded-3xl border border-emerald-950/10 bg-gradient-to-br from-[#f3f8f5] via-white to-[#edf5f0] p-6 shadow-sm sm:p-10 lg:grid-cols-12">
+          <div className="grid items-center gap-10 rounded-3xl border border-[#0f3d2e]/10 bg-[#f7faf8] p-6 shadow-[0_4px_20px_-8px_rgba(15,61,46,0.08)] sm:p-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
-              <div className="overflow-hidden rounded-2xl border border-emerald-900/15 bg-[#e7f2ec] shadow-md">
+              <ParallaxCampusFrame className="rounded-2xl border border-[#0f3d2e]/12 bg-[#edf5f0] shadow-sm">
                 <img
                   src={COLLEGE_INFO.principal.photoUrl}
                   alt={`${COLLEGE_INFO.principal.name}, Principal`}
@@ -167,32 +168,32 @@ export default function HomePage({ overview }) {
                   }}
                   className="aspect-[4/5] w-full object-cover object-top"
                 />
-              </div>
+              </ParallaxCampusFrame>
               <div className="mt-4 text-center lg:text-left">
                 <h3 className="text-lg font-bold text-[#0f3d2e]">
                   {COLLEGE_INFO.principal.name}
                 </h3>
-                <p className="text-sm font-medium text-emerald-700">
+                <p className="text-sm font-medium text-[#1a5c45]">
                   {COLLEGE_INFO.principal.designation} · {COLLEGE_INFO.shortName}
                 </p>
               </div>
             </div>
 
             <div className="lg:col-span-8">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-emerald-700 uppercase">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-[#1a5c45] uppercase">
                 <Award className="h-4 w-4" aria-hidden="true" />
                 From the Principal’s Desk
               </span>
               <h2 className="mt-2 font-serif text-3xl text-[#0f3d2e] sm:text-4xl">
                 Message from the Principal
               </h2>
-              <blockquote className="mt-5 flex gap-3 rounded-2xl border-l-4 border-[#1a5c45] bg-white p-5 shadow-xs">
-                <Quote className="h-6 w-6 shrink-0 text-emerald-700/70" aria-hidden="true" />
+              <blockquote className="mt-5 flex gap-3 rounded-2xl border border-[#0f3d2e]/8 border-l-4 border-l-[#1a5c45] bg-white p-5 shadow-2xs">
+                <Quote className="h-6 w-6 shrink-0 text-[#1a5c45]/75" aria-hidden="true" />
                 <p className="font-serif text-xl italic leading-snug text-[#0f3d2e]">
                   “{COLLEGE_INFO.principal.quote}”
                 </p>
               </blockquote>
-              <div className="mt-5 space-y-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+              <div className="text-pretty-copy mt-5 space-y-3 text-sm leading-relaxed text-slate-600 sm:text-base">
                 {COLLEGE_INFO.principal.paragraphs.map((para, i) => (
                   <p key={i}>{para}</p>
                 ))}
@@ -200,13 +201,13 @@ export default function HomePage({ overview }) {
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link
                   to="/administration-info/principal"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#0f3d2e] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1a5c45]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0f3d2e] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_-6px_rgba(15,61,46,0.35)] transition hover:-translate-y-0.5 hover:bg-[#1a5c45] active:scale-[0.985]"
                 >
                   Read Full Profile <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   to="/administration-info/organization-chart"
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-950/15 bg-white px-5 py-2.5 text-sm font-semibold text-[#0f3d2e] transition hover:bg-[#e7f2ec]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#0f3d2e]/16 bg-white px-5 py-2.5 text-sm font-semibold text-[#0f3d2e] transition hover:-translate-y-0.5 hover:bg-[#edf5f0] active:scale-[0.985]"
                 >
                   Organization Chart
                 </Link>
@@ -220,7 +221,7 @@ export default function HomePage({ overview }) {
       <RevealSection id="departments" className="mx-auto max-w-7xl px-4 py-18 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-bold tracking-widest text-emerald-700 uppercase">
+            <span className="text-xs font-bold tracking-widest text-[#1a5c45] uppercase">
               Academic Programmes
             </span>
             <h2 className="mt-1 font-serif text-3xl text-[#0f3d2e] sm:text-4xl">
@@ -244,34 +245,34 @@ export default function HomePage({ overview }) {
             <Link
               key={dept.code}
               to={`/department/${dept.slug}`}
-              className="gsap-card group flex flex-col overflow-hidden rounded-2xl border border-emerald-950/10 bg-white shadow-xs transition duration-300 hover:-translate-y-1.5 hover:border-emerald-700/35 hover:shadow-xl"
+              className="gsap-card academic-card group flex flex-col overflow-hidden active:scale-[0.99]"
             >
               <div className="relative h-48 overflow-hidden bg-[#0f3d2e]">
                 <img
                   src={appUrl(dept.image)}
                   alt={dept.name}
                   loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-108"
+                  className="h-full w-full object-cover transition-transform duration-400 group-hover:scale-[1.03]"
                 />
-                <span className="absolute top-3 left-3 rounded-lg bg-[#072219]/80 px-2.5 py-1 text-xs font-bold tracking-wider text-white backdrop-blur-xs">
+                <span className="absolute top-3 left-3 rounded-lg bg-[#08271d]/85 px-2.5 py-1 text-xs font-bold tracking-wider text-white backdrop-blur-xs">
                   {dept.code}
                 </span>
-                <span className="absolute right-3 bottom-3 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#0f3d2e]">
+                <span className="absolute right-3 bottom-3 rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#0f3d2e] shadow-2xs">
                   {dept.subject_count > 0 ? `${dept.subject_count} Subjects` : `${dept.lab_count} Labs`}
                 </span>
               </div>
               <div className="flex flex-1 flex-col justify-between p-5">
                 <div>
-                  <h3 className="text-lg font-bold text-[#0f3d2e] group-hover:text-[#1a5c45]">
+                  <h3 className="text-lg font-bold text-[#0f3d2e] transition-colors group-hover:text-[#1a5c45]">
                     {dept.name}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 line-clamp-3">
+                  <p className="text-pretty-copy mt-2 text-sm leading-relaxed text-slate-600 line-clamp-3">
                     {dept.tagline}
                   </p>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-emerald-950/8 pt-3.5 text-sm font-semibold text-[#1a5c45]">
+                <div className="mt-4 flex items-center justify-between border-t border-[#0f3d2e]/8 pt-3.5 text-sm font-semibold text-[#1a5c45]">
                   <span>Explore Department</span>
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </div>
               </div>
             </Link>
@@ -280,10 +281,10 @@ export default function HomePage({ overview }) {
       </RevealSection>
 
       {/* 6. Campus Facilities */}
-      <RevealSection className="bg-[#0f3d2e] py-18 text-white">
+      <RevealSection data-surface="dark" className="bg-[#0f3d2e] py-18 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-10 max-w-2xl">
-            <span className="text-xs font-bold tracking-widest text-emerald-300 uppercase">
+            <span className="text-xs font-bold tracking-widest text-[#9ae6c3] uppercase">
               Infrastructure &amp; Student Support
             </span>
             <h2 className="mt-1 font-serif text-3xl text-white sm:text-4xl">
@@ -301,18 +302,18 @@ export default function HomePage({ overview }) {
               return (
                 <div
                   key={fac.title}
-                  className="gsap-card group rounded-2xl border border-white/15 bg-white/8 p-6 backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-emerald-300/40 hover:bg-white/12"
+                  className="gsap-card group rounded-2xl border border-white/14 bg-[#144736]/75 p-6 transition duration-200 hover:-translate-y-0.5 hover:border-white/30 hover:bg-[#18523f]"
                 >
                   <div className="mb-4 flex items-center justify-between">
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-400/20 text-emerald-200 transition-transform group-hover:scale-110">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/12 text-[#b8e2cc] transition-transform duration-200 group-hover:scale-105">
                       <IconComp className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                    <span className="rounded-lg border border-white/15 bg-white/8 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100">
                       {fac.tag}
                     </span>
                   </div>
                   <h3 className="text-lg font-bold text-white">{fac.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-emerald-100/80">{fac.desc}</p>
+                  <p className="text-pretty-copy mt-2 text-sm leading-relaxed text-emerald-100/80">{fac.desc}</p>
                 </div>
               );
             })}
@@ -356,16 +357,16 @@ export default function HomePage({ overview }) {
                   key={ann.id}
                   type="button"
                   onClick={() => setSelectedAnn(ann)}
-                  className="w-full rounded-2xl border border-emerald-950/10 bg-white p-5 text-left shadow-xs transition hover:-translate-y-0.5 hover:border-emerald-700/35 hover:shadow-md"
+                  className="academic-card w-full p-5 text-left active:scale-[0.995]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#e7f2ec] px-2.5 py-0.5 text-[11px] font-bold text-[#0f3d2e]">
+                    <span className="rounded-full bg-[#edf5f0] px-2.5 py-0.5 text-[11px] font-bold text-[#0f3d2e]">
                       {ann.badge}
                     </span>
                     <span className="text-xs font-medium text-slate-500">{ann.date}</span>
                   </div>
                   <h3 className="mt-2.5 text-base font-bold text-[#0f3d2e]">{ann.title}</h3>
-                  <p className="mt-1.5 text-sm text-slate-600">{ann.summary}</p>
+                  <p className="text-pretty-copy mt-1.5 text-sm text-slate-600">{ann.summary}</p>
                 </button>
               ))}
             </div>
@@ -374,7 +375,7 @@ export default function HomePage({ overview }) {
           {/* Events & Activities */}
           <div className="lg:col-span-6">
             <div className="mb-6">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-emerald-700 uppercase">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-[#1a5c45] uppercase">
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" /> Campus Highlights
               </span>
               <h2 className="mt-1 font-serif text-3xl text-[#0f3d2e]">Events &amp; Activities</h2>
@@ -384,25 +385,25 @@ export default function HomePage({ overview }) {
               {CAMPUS_EVENTS.map((ev) => (
                 <div
                   key={ev.title}
-                  className="group grid overflow-hidden rounded-2xl border border-emerald-950/10 bg-white shadow-xs transition hover:shadow-md sm:grid-cols-12"
+                  className="academic-card group grid overflow-hidden sm:grid-cols-12"
                 >
                   <div className="sm:col-span-4 overflow-hidden bg-[#0f3d2e]">
                     <img
                       src={appUrl(ev.image)}
                       alt={ev.title}
                       loading="lazy"
-                      className="h-44 w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:h-full"
+                      className="h-44 w-full object-cover transition-transform duration-400 group-hover:scale-[1.03] sm:h-full"
                     />
                   </div>
                   <div className="p-5 sm:col-span-8">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-bold text-amber-800">
+                      <span className="rounded-full bg-[#fef6ea] px-2.5 py-0.5 font-bold text-[#8f4c09]">
                         {ev.tag}
                       </span>
                       <span className="font-medium text-slate-500">{ev.date}</span>
                     </div>
                     <h3 className="mt-2 text-base font-bold text-[#0f3d2e]">{ev.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                    <p className="text-pretty-copy mt-1.5 text-sm leading-relaxed text-slate-600">
                       {ev.description}
                     </p>
                   </div>
@@ -414,18 +415,18 @@ export default function HomePage({ overview }) {
       </RevealSection>
 
       {/* 9. Question Banks & Study Notes (Google Drive & OneDrive) */}
-      <RevealSection id="resources" className="bg-gradient-to-b from-[#eaf3ee] to-[#f5f7f6] py-18 border-y border-emerald-950/10">
+      <RevealSection id="resources" className="bg-[#edf5f0] py-18 border-y border-[#0f3d2e]/10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-10 rounded-3xl border border-emerald-900/15 bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
+          <div className="grid items-center gap-10 rounded-3xl border border-[#0f3d2e]/12 bg-white p-6 shadow-[0_6px_24px_-8px_rgba(15,61,46,0.08)] sm:p-10 lg:grid-cols-12">
             <div className="lg:col-span-6">
-              <span className="inline-flex items-center gap-2 rounded-full bg-[#e7f2ec] px-3.5 py-1 text-xs font-bold text-[#0f3d2e]">
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#edf5f0] px-3.5 py-1 text-xs font-bold text-[#0f3d2e]">
                 <FolderOpen className="h-3.5 w-3.5 text-[#1a5c45]" aria-hidden="true" />
                 Academic Resource Sharing
               </span>
               <h2 className="mt-3 font-serif text-3xl text-[#0f3d2e] sm:text-4xl">
                 Question Banks &amp; Study Notes
               </h2>
-              <p className="mt-3 text-base leading-relaxed text-slate-600">
+              <p className="text-pretty-copy mt-3 text-base leading-relaxed text-slate-600">
                 Access department-wise lecture notes, BTE Kerala previous question papers, solved
                 papers, and lab manuals uploaded by faculty via Google Drive and OneDrive.
               </p>
@@ -433,13 +434,13 @@ export default function HomePage({ overview }) {
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link
                   to="/question-banks"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#1a5c45] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#0f3d2e]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1a5c45] px-5 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgba(15,61,46,0.35)] transition hover:-translate-y-0.5 hover:bg-[#0f3d2e] active:scale-[0.985]"
                 >
                   Browse All Resources <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <a
                   href={appUrl('login/teacher-login.php')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-950/15 bg-[#f5f7f6] px-5 py-3 text-sm font-semibold text-[#0f3d2e] transition hover:bg-[#e7f2ec]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#0f3d2e]/16 bg-[#f7faf8] px-5 py-2.5 text-sm font-semibold text-[#0f3d2e] transition hover:-translate-y-0.5 hover:bg-[#edf5f0] active:scale-[0.985]"
                 >
                   Faculty Upload Portal
                 </a>
@@ -451,10 +452,10 @@ export default function HomePage({ overview }) {
                 href={driveLinks.google_drive}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between rounded-2xl border border-emerald-950/10 bg-[#f8fbf9] p-4 transition hover:-translate-y-0.5 hover:border-[#1a5c45] hover:bg-white hover:shadow-md"
+                className="group flex items-center justify-between rounded-2xl border border-[#0f3d2e]/10 bg-[#f7faf8] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-[#1a5c45]/40 hover:bg-white hover:shadow-md"
               >
                 <div className="flex items-center gap-3.5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f2ec] text-[#1a5c45] transition-transform group-hover:scale-110">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e8f2ec] text-[#1a5c45] transition-transform duration-200 group-hover:scale-105">
                     <Cloud className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
@@ -473,10 +474,10 @@ export default function HomePage({ overview }) {
                 href={driveLinks.onedrive}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between rounded-2xl border border-emerald-950/10 bg-[#f8fbf9] p-4 transition hover:-translate-y-0.5 hover:border-[#1a5c45] hover:bg-white hover:shadow-md"
+                className="group flex items-center justify-between rounded-2xl border border-[#0f3d2e]/10 bg-[#f7faf8] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-[#1a5c45]/40 hover:bg-white hover:shadow-md"
               >
                 <div className="flex items-center gap-3.5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700 transition-transform group-hover:scale-110">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700 transition-transform duration-200 group-hover:scale-105">
                     <FileText className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
@@ -493,10 +494,10 @@ export default function HomePage({ overview }) {
 
               <Link
                 to="/question-banks"
-                className="group flex items-center justify-between rounded-2xl border border-emerald-950/10 bg-[#f8fbf9] p-4 transition hover:-translate-y-0.5 hover:border-[#1a5c45] hover:bg-white hover:shadow-md"
+                className="group flex items-center justify-between rounded-2xl border border-[#0f3d2e]/10 bg-[#f7faf8] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-[#1a5c45]/40 hover:bg-white hover:shadow-md"
               >
                 <div className="flex items-center gap-3.5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700 transition-transform group-hover:scale-110">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#fef6ea] text-[#8f4c09] transition-transform duration-200 group-hover:scale-105">
                     <Layers className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
@@ -508,7 +509,7 @@ export default function HomePage({ overview }) {
                     </span>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-[#1a5c45] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 text-[#1a5c45] transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </Link>
             </div>
           </div>
@@ -636,13 +637,13 @@ export default function HomePage({ overview }) {
                 type="button"
                 layout={!prefersReduced}
                 onClick={() => setLightboxImg(item)}
-                className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-emerald-950/10 bg-[#0f3d2e] text-left shadow-xs"
+                className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#0f3d2e]/12 bg-[#0f3d2e] text-left shadow-2xs transition hover:shadow-md"
               >
                 <img
                   src={appUrl(item.src)}
                   alt={item.title}
                   loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-108"
+                  className="h-full w-full object-cover transition-transform duration-400 group-hover:scale-[1.03]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#072219]/85 via-transparent to-transparent opacity-90 transition-opacity" />
                 <div className="absolute inset-x-0 bottom-0 p-4 text-white">
@@ -727,6 +728,7 @@ export default function HomePage({ overview }) {
       {/* Native Accessible Announcement Modal */}
       <dialog
         ref={annDialogRef}
+        closedby="any"
         onClose={() => setSelectedAnn(null)}
         aria-labelledby="ann-modal-title"
         className="m-auto w-[min(92vw,520px)] rounded-2xl border border-emerald-950/15 bg-white p-6 shadow-2xl backdrop:bg-[#072219]/60 backdrop:backdrop-blur-xs"
@@ -767,6 +769,7 @@ export default function HomePage({ overview }) {
       {/* Native Accessible Gallery Lightbox */}
       <dialog
         ref={galleryDialogRef}
+        closedby="any"
         onClose={() => setLightboxImg(null)}
         aria-labelledby="lightbox-title"
         className="m-auto w-[min(94vw,760px)] rounded-2xl border border-white/20 bg-[#072219] p-4 text-white shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-xs"
@@ -801,37 +804,41 @@ export default function HomePage({ overview }) {
 
 function StatTile({ label, value, suffix = '', note }) {
   return (
-    <div className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md">
-      <div className="text-xs font-bold tracking-wider text-slate-500 uppercase">{label}</div>
-      <div className="mt-1 font-serif text-4xl text-[#0f3d2e]">
+    <div className="academic-card group relative overflow-hidden p-5">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[#1a5c45]/75 transition-opacity group-hover:bg-[#1a5c45]"
+        aria-hidden="true"
+      />
+      <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">{label}</div>
+      <div className="tabular-stat mt-1 font-serif text-4xl text-[#0f3d2e]">
         <AnimatedStat value={value} suffix={suffix} />
       </div>
-      <div className="mt-1 text-xs font-medium text-emerald-700">{note}</div>
+      <div className="mt-1 text-xs font-medium text-[#1a5c45]">{note}</div>
     </div>
   );
 }
 
 function PortalCard({ tag, title, desc, href, cta, secondaryHref, secondaryCta }) {
   return (
-    <div className="gsap-card flex flex-col justify-between rounded-2xl border border-emerald-950/10 bg-white p-6 shadow-xs transition duration-300 hover:-translate-y-1.5 hover:border-[#1a5c45] hover:shadow-lg">
+    <div className="gsap-card academic-card flex flex-col justify-between p-6">
       <div>
-        <span className="inline-block rounded-full bg-[#e7f2ec] px-3 py-1 text-xs font-bold text-[#0f3d2e]">
+        <span className="inline-block rounded-full bg-[#edf5f0] px-3 py-1 text-xs font-bold text-[#0f3d2e]">
           {tag}
         </span>
         <h3 className="mt-3 text-lg font-bold text-[#0f3d2e]">{title}</h3>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">{desc}</p>
+        <p className="text-pretty-copy mt-2 text-sm leading-relaxed text-slate-600">{desc}</p>
       </div>
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2 pt-3 border-t border-[#0f3d2e]/8">
         <a
           href={appUrl(href)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a5c45] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0f3d2e]"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1a5c45] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:-translate-y-0.5 hover:bg-[#0f3d2e] active:scale-[0.985]"
         >
           {cta} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
         {secondaryHref && (
           <a
             href={appUrl(secondaryHref)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-950/15 bg-[#f5f7f6] px-3.5 py-2 text-xs font-semibold text-[#0f3d2e] transition hover:bg-[#e7f2ec]"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#0f3d2e]/16 bg-[#f7faf8] px-3.5 py-2 text-xs font-semibold text-[#0f3d2e] transition hover:bg-[#edf5f0] active:scale-[0.985]"
           >
             {secondaryCta}
           </a>

@@ -5,6 +5,10 @@
  * (even on PHP's built-in dev server) returns 403 Forbidden with no data leaked.
  */
 
+if (date_default_timezone_get() !== 'Asia/Kolkata') {
+    date_default_timezone_set('Asia/Kolkata');
+}
+
 const STORE_GUARD = "<?php http_response_code(403); exit('Forbidden'); ?>\n";
 
 function storePath(string $name): string

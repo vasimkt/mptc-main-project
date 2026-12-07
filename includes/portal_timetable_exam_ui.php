@@ -112,79 +112,151 @@ function renderTeacherPersonalTimetableTab(array $teacher, string $baseTab = 'ti
     $tName = (string) ($teacher['full_name'] ?? $teacher['name'] ?? $staffId);
     $tDept = normalizeDeptCode((string) ($teacher['department'] ?? ''));
     $ym = trim((string) ($_GET['ym'] ?? date('Y-m')));
-    $view = in_array($_GET['tview'] ?? '', ['daily', 'weekly', 'monthly'], true) ? $_GET['tview'] : 'weekly';
+    $view = in_array($_GET['tview'] ?? '', ['daily', 'weekly', 'monthly'], true) ? $_GET['tview'] : 'daily';
 
-    $b = getTeacherTimetableBundle($staffId, '', $ym, false);
+    $b = getTeacherTimetableBundle($staffId, '', $ym, true);
     $clk = $b['clock'];
     $cur = $b['current_class'];
     $nxt = $b['next_class'];
+    $actBrk = $clk['active_break'] ?? null;
+    $nxtBrk = $clk['next_break'] ?? null;
     $dayNames = ttDayNames();
+    $timeline = $b['timeline'] ?? buildDailyTimelineWithBreaks($b['periods'] ?? [], $b['breaks'] ?? []);
     ?>
     <h1 class="section-heading">My Timetable &amp; Live Class Monitor</h1>
-    <p class="section-sub"><?= htmlspecialchars("{$tName} ({$staffId}) · {$tDept} · Academic Year {$b['academic_year']}", ENT_QUOTES, 'UTF-8') ?></p>
+    <p class="section-sub"><?= htmlspecialchars("{$tName} ({$staffId}) · {$tDept} · Academic Session {$b['academic_year']}", ENT_QUOTES, 'UTF-8') ?></p>
 
-    <div class="live-status-banner <?= $cur ? '' : 'free' ?>">
-        <div>
+    <?php if (!empty($b['draft_slot_count'])): ?>
+        <div class="alert alert-warning">Note: You have <?= (int) $b['draft_slot_count'] ?> draft timetable period(s) awaiting Admin publication. Only published periods are shown here.</div>
+    <?php endif; ?>
+
+    <div class="live-split-grid">
+        <section class="live-card <?= $cur ? 'live-card--active' : 'live-card--free' ?>" aria-label="Current class status">
             <span class="live-pill"><?= htmlspecialchars($clk['date_label'] . ' · ' . $clk['time_label'], ENT_QUOTES, 'UTF-8') ?></span>
             <?php if ($cur): ?>
-                <h2 style="margin:8px 0 4px; font-size:22px;">Active Now — Period <?= (int) $cur['period'] ?>: <?= htmlspecialchars($cur['subject_code'] . ' · ' . $cur['subject_name'], ENT_QUOTES, 'UTF-8') ?></h2>
-                <p style="margin:0; opacity:0.92;">Class: <strong><?= htmlspecialchars($cur['class_label'], ENT_QUOTES, 'UTF-8') ?></strong> · Room: <strong><?= htmlspecialchars($cur['room_code'], ENT_QUOTES, 'UTF-8') ?></strong> · Time left: <strong><?= (int) $clk['remaining_minutes'] ?> min</strong></p>
+                <h2>CURRENTLY IN CLASS — P<?= (int) $cur['period'] ?></h2>
+                <div style="font-size:15.5px; font-weight:700;"><?= htmlspecialchars($cur['subject_code'] . ' — ' . $cur['subject_name'], ENT_QUOTES, 'UTF-8') ?></div>
+                <div class="live-card-meta">
+                    <span>Academic Year: <strong><?= htmlspecialchars((string) ($cur['study_year_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Class: <strong><?= htmlspecialchars($cur['class_label'], ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Room: <strong><?= htmlspecialchars($cur['room_code'] ?: 'TBD', ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Time left: <strong data-countdown-hhmm="<?= htmlspecialchars((string) ($cur['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-countdown-done="Ending"><?= (int) ($cur['remaining_minutes'] ?? $clk['remaining_minutes']) ?> min</strong></span>
+                </div>
+            <?php elseif ($actBrk): ?>
+                <h2>ON BREAK — <?= htmlspecialchars((string) $actBrk['label'], ENT_QUOTES, 'UTF-8') ?></h2>
+                <div class="live-card-meta">
+                    <span>Timing: <strong><?= htmlspecialchars($actBrk['start'] . '–' . $actBrk['end'], ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Break ends in: <strong data-countdown-hhmm="<?= htmlspecialchars((string) $actBrk['end'], ENT_QUOTES, 'UTF-8') ?>" data-countdown-done="Resuming"><?= (int) $actBrk['remaining_minutes'] ?> min</strong></span>
+                </div>
             <?php else: ?>
-                <h2 style="margin:8px 0 4px; font-size:22px;">Currently Free</h2>
-                <p style="margin:0; opacity:0.9;">
+                <h2>Currently Free</h2>
+                <p style="margin:4px 0 0; opacity:0.92; font-size:13.5px;">
                     <?php if ($clk['current_period'] !== null): ?>
-                        Period <?= (int) $clk['current_period'] ?> (<?= (int) $clk['remaining_minutes'] ?> min remaining) — no class scheduled for you right now.
+                        Period <?= (int) $clk['current_period'] ?> (<?= (int) $clk['remaining_minutes'] ?> min remaining) — no teaching session scheduled for you right now.
                     <?php else: ?>
                         Outside active class period hours.
                     <?php endif; ?>
                 </p>
             <?php endif; ?>
-        </div>
-        <div style="text-align:right; font-size:13.5px;">
-            <div><strong>Next Class:</strong> <?= $nxt ? htmlspecialchars("P{$nxt['period']} ({$nxt['start']}) · {$nxt['subject_code']} · {$nxt['class_label']} · {$nxt['room_code']}", ENT_QUOTES, 'UTF-8') : 'None remaining today' ?></div>
-            <div style="margin-top:6px;">
-                <a class="btn btn-secondary btn-sm" href="?tab=<?= urlencode($baseTab) ?>&amp;tview=daily">Daily View</a>
-                <a class="btn btn-secondary btn-sm" href="?tab=<?= urlencode($baseTab) ?>&amp;tview=weekly">Weekly View</a>
-                <a class="btn btn-secondary btn-sm" href="?tab=<?= urlencode($baseTab) ?>&amp;tview=monthly&amp;ym=<?= urlencode($ym) ?>">Monthly View</a>
+        </section>
+
+        <section class="live-card live-card--upcoming" aria-label="Upcoming class details">
+            <span class="badge badge-info" style="text-transform:uppercase; letter-spacing:0.04em;">UPCOMING CLASS</span>
+            <?php if ($nxt): ?>
+                <h2 style="color:var(--accent-dark);">Period <?= (int) $nxt['period'] ?> · <?= htmlspecialchars($nxt['subject_code'] . ' — ' . $nxt['subject_name'], ENT_QUOTES, 'UTF-8') ?></h2>
+                <div class="live-card-meta" style="color:var(--ink);">
+                    <span>Time: <strong><?= htmlspecialchars(($nxt['start'] ?? '') . '–' . ($nxt['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Academic Year: <strong><?= htmlspecialchars((string) ($nxt['study_year_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Class: <strong><?= htmlspecialchars($nxt['class_label'], ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Room: <strong><?= htmlspecialchars($nxt['room_code'] ?: 'TBD', ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <span>Starts in: <strong data-countdown-hhmm="<?= htmlspecialchars((string) ($nxt['start'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-countdown-done="Starting now"><?= (int) ($b['next_class_minutes_until'] ?? 0) ?> min</strong></span>
+                </div>
+            <?php else: ?>
+                <h2 style="color:var(--accent-dark);">No Remaining Classes Today</h2>
+                <p style="margin:4px 0 0; font-size:13.5px; color:var(--muted);">All scheduled classes for today have completed or none are scheduled.</p>
+            <?php endif; ?>
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;" class="no-print">
+                <a class="btn <?= $view === 'daily' ? 'btn-primary' : 'btn-secondary' ?> btn-sm" href="?tab=<?= urlencode($baseTab) ?>&amp;tview=daily">Daily View</a>
+                <a class="btn <?= $view === 'weekly' ? 'btn-primary' : 'btn-secondary' ?> btn-sm" href="?tab=<?= urlencode($baseTab) ?>&amp;tview=weekly">Weekly View</a>
+                <a class="btn <?= $view === 'monthly' ? 'btn-primary' : 'btn-secondary' ?> btn-sm" href="?tab=<?= urlencode($baseTab) ?>&amp;tview=monthly&amp;ym=<?= urlencode($ym) ?>">Monthly View</a>
             </div>
-        </div>
+        </section>
     </div>
 
+    <?php if ($actBrk || $nxtBrk || !empty($b['breaks'])): ?>
+        <div class="live-break-strip">
+            <div>
+                <strong>☕ Break Schedule:</strong>
+                <?php if ($actBrk): ?>
+                    Currently in <strong><?= htmlspecialchars($actBrk['label'], ENT_QUOTES, 'UTF-8') ?></strong> (<?= htmlspecialchars($actBrk['start'] . '–' . $actBrk['end'], ENT_QUOTES, 'UTF-8') ?>) · <?= (int) $actBrk['remaining_minutes'] ?> min remaining.
+                <?php elseif ($nxtBrk): ?>
+                    Upcoming Break: <strong><?= htmlspecialchars($nxtBrk['label'], ENT_QUOTES, 'UTF-8') ?></strong> (<?= htmlspecialchars($nxtBrk['start'] . '–' . $nxtBrk['end'], ENT_QUOTES, 'UTF-8') ?>) · Starts in <strong data-countdown-hhmm="<?= htmlspecialchars((string) $nxtBrk['start'], ENT_QUOTES, 'UTF-8') ?>"><?= (int) $nxtBrk['minutes_until'] ?> min</strong>.
+                <?php else: ?>
+                    All scheduled breaks for today have concluded.
+                <?php endif; ?>
+            </div>
+            <?php if (!empty($clk['next_period'])): ?>
+                <div>Next Period (P<?= (int) $clk['next_period'] ?>) in: <strong><?= (int) ($clk['minutes_to_next_period'] ?? 0) ?> min</strong></div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
     <div class="stat-grid">
+        <div class="stat-card"><span class="stat-label">Total Weekly Periods</span><span class="stat-value"><?= (int) ($b['total_weekly_periods'] ?? 0) ?></span></div>
         <div class="stat-card"><span class="stat-label">Assigned Subjects</span><span class="stat-value"><?= count($b['assigned_subjects']) ?></span></div>
-        <div class="stat-card"><span class="stat-label">Assigned Classes</span><span class="stat-value"><?= count($b['assigned_classes']) ?></span></div>
-        <div class="stat-card"><span class="stat-label">Completed Today</span><span class="stat-value"><?= count($b['completed_today']) ?></span></div>
-        <div class="stat-card"><span class="stat-label">Free Periods Today</span><span class="stat-value"><?= count($b['free_periods_today']) ?></span></div>
+        <div class="stat-card"><span class="stat-label">Classes Handled</span><span class="stat-value"><?= count($b['assigned_classes']) ?></span></div>
+        <div class="stat-card"><span class="stat-label">Completed / Free Today</span><span class="stat-value"><?= count($b['completed_today']) ?> / <?= count($b['free_periods_today']) ?></span></div>
     </div>
 
     <?php if (!empty($b['assigned_subjects'])): ?>
         <section class="panel" style="padding:14px 20px;">
             <strong>Assigned Subjects:</strong> <?= htmlspecialchars(implode('  |  ', $b['assigned_subjects']), ENT_QUOTES, 'UTF-8') ?>
             &nbsp;·&nbsp; <strong>Classes:</strong> <?= htmlspecialchars(implode(', ', $b['assigned_classes']), ENT_QUOTES, 'UTF-8') ?>
+            <?php if (!empty($b['academic_years_taught'])): ?>
+                &nbsp;·&nbsp; <strong>Years:</strong> <?= htmlspecialchars(implode(', ', $b['academic_years_taught']), ENT_QUOTES, 'UTF-8') ?>
+            <?php endif; ?>
         </section>
     <?php endif; ?>
 
     <?php if ($view === 'daily'): ?>
         <section class="panel">
-            <h2 class="panel-title">Today's Schedule (<?= htmlspecialchars($clk['date_label'], ENT_QUOTES, 'UTF-8') ?>)</h2>
-            <div class="table-wrapper">
+            <h2 class="panel-title">Today's Daily Timetable &amp; Breaks (<?= htmlspecialchars($clk['date_label'], ENT_QUOTES, 'UTF-8') ?>)</h2>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Teacher daily timetable">
                 <table class="portal-table">
-                    <thead><tr><th>Period</th><th>Timing</th><th>Status</th><th>Subject</th><th>Class / Div</th><th>Room / Lab</th></tr></thead>
+                    <thead><tr><th scope="col">Period / Break</th><th scope="col">Timing</th><th scope="col">Academic Year</th><th scope="col">Semester</th><th scope="col">Class / Div</th><th scope="col">Subject</th><th scope="col">Classroom / Lab</th><th scope="col">Status</th></tr></thead>
                     <tbody>
-                        <?php foreach ($b['periods'] as $pStr => $slot):
-                            $pNum = (int) $pStr;
+                        <?php foreach ($timeline as $node):
+                            if (($node['kind'] ?? '') === 'break'):
+                                $bS = ttTimeToMinutes((string) ($node['start'] ?? ''));
+                                $bE = ttTimeToMinutes((string) ($node['end'] ?? ''));
+                                $bNow = ($clk['is_working_day'] && $bS >= 0 && $bE > $bS && $clk['now_min'] >= $bS && $clk['now_min'] < $bE);
+                        ?>
+                            <tr class="tt-timeline-break">
+                                <td><strong>☕ BREAK</strong></td>
+                                <td><?= htmlspecialchars(($node['start'] ?? '') . ' – ' . ($node['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                <td>—</td>
+                                <td>—</td>
+                                <td>Non-Teaching</td>
+                                <td colspan="2"><?= htmlspecialchars((string) ($node['label'] ?? 'Break'), ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><span class="badge badge-l"><?= $bNow ? 'Ongoing Break' : 'Scheduled Break' ?></span></td>
+                            </tr>
+                        <?php continue; endif;
+                            $pNum = (int) ($node['period'] ?? 1);
                             $cls = $b['today_classes'][$pNum] ?? null;
-                            $isNow = ($clk['current_period'] === $pNum);
-                            $eMin = ttTimeToMinutes((string) ($slot['end'] ?? ''));
+                            $isNow = ($cur && (int) $cur['period'] === $pNum);
+                            $eMin = ttTimeToMinutes((string) ($cls['end'] ?? $node['end'] ?? ''));
                             $stateBadge = $isNow ? '<span class="badge badge-p">Ongoing</span>' : (($eMin > 0 && $eMin <= $clk['now_min']) ? '<span class="badge badge-info">Completed</span>' : '<span class="badge badge-l">Upcoming</span>');
+                            $yrNum = $cls ? (int) ($cls['study_year'] ?? formatStudyYearNumber((int) ($cls['semester'] ?? 1))) : 0;
                         ?>
                             <tr>
                                 <td><strong>P<?= $pNum ?></strong></td>
-                                <td><?= htmlspecialchars(($slot['start'] ?? '') . ' – ' . ($slot['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                <td><?= $stateBadge ?></td>
-                                <td><?= $cls ? htmlspecialchars($cls['subject_code'] . ' — ' . $cls['subject_name'], ENT_QUOTES, 'UTF-8') : '<em style="color:var(--muted);">Free Period</em>' ?></td>
+                                <td><?= htmlspecialchars(($cls['start'] ?? $node['start'] ?? '') . ' – ' . ($cls['end'] ?? $node['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><?= $cls ? ('<span class="tt-year-pill tt-yr-' . $yrNum . '">' . htmlspecialchars((string) ($cls['study_year_label'] ?? ''), ENT_QUOTES, 'UTF-8') . '</span>') : '—' ?></td>
+                                <td><?= $cls ? ('S' . (int) $cls['semester']) : '—' ?></td>
                                 <td><?= $cls ? htmlspecialchars($cls['class_label'] . ($cls['batch'] !== 'ALL' ? ' · ' . $cls['batch'] : ''), ENT_QUOTES, 'UTF-8') : '—' ?></td>
+                                <td><?= $cls ? htmlspecialchars($cls['subject_code'] . ' — ' . $cls['subject_name'], ENT_QUOTES, 'UTF-8') : '<em style="color:var(--muted);">Free Period</em>' ?></td>
                                 <td><?= $cls ? htmlspecialchars($cls['room_code'], ENT_QUOTES, 'UTF-8') : '—' ?></td>
+                                <td><?= $stateBadge ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -214,24 +286,34 @@ function renderTeacherPersonalTimetableTab(array $teacher, string $baseTab = 'ti
                     <thead>
                         <tr>
                             <th>Day</th>
-                            <?php foreach ($b['periods'] as $pStr => $slot): ?>
-                                <th>P<?= (int) $pStr ?><br><small><?= htmlspecialchars(($slot['start'] ?? '') . '–' . ($slot['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th>
-                            <?php endforeach; ?>
+                            <?php foreach ($timeline as $tNode):
+                                if (($tNode['kind'] ?? '') === 'break'):
+                            ?>
+                                <th class="tt-timeline-break"><?= htmlspecialchars((string) ($tNode['label'] ?? 'Break'), ENT_QUOTES, 'UTF-8') ?><br><small><?= htmlspecialchars(($tNode['start'] ?? '') . '–' . ($tNode['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th>
+                            <?php else: ?>
+                                <th>P<?= (int) ($tNode['period'] ?? 1) ?><br><small><?= htmlspecialchars(($tNode['start'] ?? '') . '–' . ($tNode['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th>
+                            <?php endif; endforeach; ?>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($b['working_days'] as $d): ?>
                             <tr>
                                 <td><strong><?= htmlspecialchars($dayNames[$d] ?? "Day {$d}", ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                <?php foreach ($b['periods'] as $pStr => $slot):
-                                    $pNum = (int) $pStr;
+                                <?php foreach ($timeline as $tNode):
+                                    if (($tNode['kind'] ?? '') === 'break'):
+                                ?>
+                                    <td class="tt-timeline-break" style="text-align:center; font-size:11.5px;">Break</td>
+                                <?php continue; endif;
+                                    $pNum = (int) ($tNode['period'] ?? 1);
                                     $item = $b['weekly'][$d][$pNum] ?? null;
-                                    $isNow = ($d === $clk['dow'] && $pNum === $clk['current_period']);
+                                    $isNow = ($d === $clk['dow'] && $cur && (int) $cur['period'] === $pNum);
+                                    $yrNum = $item ? (int) ($item['study_year'] ?? 1) : 1;
                                 ?>
                                     <td>
                                         <?php if ($item): ?>
                                             <div class="tt-slot-card <?= $isNow ? 'active-now' : '' ?>">
-                                                <span class="tt-sub"><?= htmlspecialchars($item['subject_code'] . ' ' . $item['subject_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                                <span class="tt-year-pill tt-yr-<?= $yrNum ?>"><?= htmlspecialchars((string) ($item['study_year_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                                                <span class="tt-sub" style="margin-top:2px;"><?= htmlspecialchars($item['subject_code'] . ' ' . $item['subject_name'], ENT_QUOTES, 'UTF-8') ?></span>
                                                 <div class="tt-meta"><?= htmlspecialchars($item['class_label'] . ' · ' . $item['room_code'], ENT_QUOTES, 'UTF-8') ?></div>
                                             </div>
                                         <?php else: ?>
@@ -254,7 +336,16 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
     $clk = $bundle['clock'];
     $ttStore = loadTimetableStore();
     $dayNames = ttDayNames();
-    $selTeacherId = strtoupper(trim((string) ($_GET['hod_tch'] ?? ($bundle['dept_teachers'][0]['staff_id'] ?? ''))));
+    $allowedTeacherIds = array_map(static fn($t) => strtoupper((string) ($t['staff_id'] ?? '')), $bundle['dept_teachers']);
+    $rawReqTch = strtoupper(trim((string) ($_GET['hod_tch'] ?? '')));
+    $hodScopeError = '';
+    if ($rawReqTch !== '' && !in_array($rawReqTch, $allowedTeacherIds, true)) {
+        recordSecurityEvent('HOD_IDOR_BLOCKED', $deptCode . '_HOD', "Blocked cross-department teacher timetable view request ({$rawReqTch}).");
+        $hodScopeError = "Access denied: Teacher {$rawReqTch} does not belong to {$bundle['department']} department.";
+        $selTeacherId = $allowedTeacherIds[0] ?? '';
+    } else {
+        $selTeacherId = $rawReqTch !== '' ? $rawReqTch : ($allowedTeacherIds[0] ?? '');
+    }
     $ym = trim((string) ($_GET['ym'] ?? date('Y-m')));
     $teacherBundle = $selTeacherId !== '' ? getTeacherTimetableBundle($selTeacherId, $bundle['academic_year'], $ym, false) : null;
     $fQs = http_build_query(array_filter([
@@ -270,6 +361,16 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
     ?>
     <h1 class="section-heading"><?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?> Department Timetable &amp; Live Monitor (HOD)</h1>
     <p class="section-sub">Strictly scoped to <?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?>: monitor active classes across all 3 years (S1–S6), teacher schedules, room occupancy, and export reports.</p>
+    <?php if ($hodScopeError !== ''): ?>
+        <div class="alert alert-error" role="alert"><?= htmlspecialchars($hodScopeError, ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
+    <div class="print-official-header">
+        <img src="../assets/college-logo.png" alt="MPTC Vadakara Logo" width="44" height="44" class="report-logo">
+        <div class="report-meta">
+            <strong>Model Polytechnic College, Vadakara (IHRD)</strong>
+            <div><?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?> Department Timetable &amp; Live Monitor · Session <?= htmlspecialchars($bundle['academic_year'], ENT_QUOTES, 'UTF-8') ?></div>
+        </div>
+    </div>
 
     <div class="live-status-banner <?= !empty($bundle['live_running']) ? '' : 'free' ?>">
         <div>
@@ -326,10 +427,50 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
         </section>
     </div>
 
+    <div class="stat-grid" style="margin-bottom:18px;">
+        <?php foreach ($bundle['year_summary'] ?? [] as $ysRow): ?>
+            <div class="stat-card">
+                <span class="stat-label"><?= htmlspecialchars((string) $ysRow['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="stat-value" style="font-size:20px;"><?= (int) $ysRow['classes'] ?> Class(es) · <?= (int) $ysRow['periods'] ?> Slots</span>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
+    <section class="panel">
+        <h2 class="panel-title">Live Department Faculty Overview (All <?= count($bundle['teacher_live_status'] ?? []) ?> Active Teachers)</h2>
+        <p class="panel-sub">Real-time view of every <?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?> faculty member's current running class, academic year, room allocation, and next scheduled period.</p>
+        <div class="table-wrapper" tabindex="0" role="region" aria-label="Live department teacher roster">
+            <table class="portal-table">
+                <thead><tr><th scope="col">Teacher</th><th scope="col">Current Class</th><th scope="col">Year</th><th scope="col">Subject</th><th scope="col">Period</th><th scope="col">Room</th><th scope="col">Upcoming Period</th></tr></thead>
+                <tbody>
+                    <?php if (empty($bundle['teacher_live_status'])): ?>
+                        <tr><td colspan="7" style="color:var(--muted);">No active faculty registered in <?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?>.</td></tr>
+                    <?php else: foreach ($bundle['teacher_live_status'] as $tls):
+                        $dt = $tls['teacher'];
+                        $curCls = $tls['current_class'];
+                        $nxtCls = $tls['next_class'];
+                        $yrNum = $curCls ? (int) ($curCls['study_year'] ?? 1) : 0;
+                    ?>
+                        <tr>
+                            <td><strong><?= htmlspecialchars((string) ($dt['full_name'] ?? $dt['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong><br><small style="color:var(--muted);"><?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></td>
+                            <td><?= $curCls ? ('<span class="badge badge-p">' . htmlspecialchars($curCls['class_label'], ENT_QUOTES, 'UTF-8') . '</span>') : '<span class="badge badge-muted">Free Now</span>' ?></td>
+                            <td><?= $curCls ? ('<span class="tt-year-pill tt-yr-' . $yrNum . '">' . htmlspecialchars((string) ($curCls['study_year_label'] ?? ''), ENT_QUOTES, 'UTF-8') . '</span>') : '—' ?></td>
+                            <td><?= $curCls ? htmlspecialchars($curCls['subject_code'] . ' — ' . $curCls['subject_name'], ENT_QUOTES, 'UTF-8') : '—' ?></td>
+                            <td><?= $curCls ? ('<strong>P' . (int) $curCls['period'] . '</strong> <small>(' . htmlspecialchars(($curCls['start'] ?? '') . '–' . ($curCls['end'] ?? ''), ENT_QUOTES, 'UTF-8') . ')</small>') : '—' ?></td>
+                            <td><?= $curCls ? htmlspecialchars((string) ($curCls['room_code'] ?: 'TBD'), ENT_QUOTES, 'UTF-8') : '—' ?></td>
+                            <td><?= $nxtCls ? htmlspecialchars('P' . (int) $nxtCls['period'] . ' (' . ($nxtCls['start'] ?? '') . ') · ' . $nxtCls['subject_code'] . ' · ' . $nxtCls['class_label'], ENT_QUOTES, 'UTF-8') : '<span style="color:var(--muted);">None today</span>' ?></td>
+                        </tr>
+                    <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <section class="panel">
         <h2 class="panel-title">Section A: Individual Department Teacher Timetable</h2>
         <form method="GET" action="" class="form-grid-inline no-print" style="margin-bottom:14px;">
             <input type="hidden" name="tab" value="dept_timetable">
+            <input type="hidden" name="academic_year" value="<?= htmlspecialchars($bundle['academic_year'], ENT_QUOTES, 'UTF-8') ?>">
             <div class="field" style="margin:0;">
                 <label for="hod-tch-sel">Select <?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?> Faculty Member</label>
                 <select id="hod-tch-sel" name="hod_tch">
@@ -354,15 +495,20 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
             </p>
             <div class="table-wrapper" style="margin-bottom:16px;">
                 <table class="portal-table">
-                    <thead><tr><th>Day</th><?php foreach ($teacherBundle['periods'] as $ps => $sl): ?><th>P<?= (int) $ps ?></th><?php endforeach; ?></tr></thead>
+                    <thead><tr><th>Day</th><?php foreach ($teacherBundle['timeline'] ?? [] as $tn): if (($tn['kind'] ?? '') === 'break'): ?><th class="tt-timeline-break"><?= htmlspecialchars((string) ($tn['label'] ?? 'Break'), ENT_QUOTES, 'UTF-8') ?></th><?php else: ?><th>P<?= (int) ($tn['period'] ?? 1) ?><br><small><?= htmlspecialchars(($tn['start'] ?? '') . '–' . ($tn['end'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th><?php endif; endforeach; ?></tr></thead>
                     <tbody>
                         <?php foreach ($teacherBundle['working_days'] as $d): ?>
                             <tr>
                                 <td><strong><?= htmlspecialchars($dayNames[$d] ?? "Day {$d}", ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                <?php foreach ($teacherBundle['periods'] as $ps => $sl):
-                                    $item = $teacherBundle['weekly'][$d][(int) $ps] ?? null;
+                                <?php foreach ($teacherBundle['timeline'] ?? [] as $tn):
+                                    if (($tn['kind'] ?? '') === 'break'):
                                 ?>
-                                    <td><?= $item ? ('<strong>' . htmlspecialchars($item['subject_code'], ENT_QUOTES, 'UTF-8') . '</strong><br><small>' . htmlspecialchars($item['class_label'] . ' · ' . $item['room_code'], ENT_QUOTES, 'UTF-8') . '</small>') : '<span style="color:#8da096;">Free</span>' ?></td>
+                                    <td class="tt-timeline-break" style="text-align:center; font-size:11px;">Break</td>
+                                <?php continue; endif;
+                                    $item = $teacherBundle['weekly'][$d][(int) ($tn['period'] ?? 1)] ?? null;
+                                    $yrNum = $item ? (int) ($item['study_year'] ?? 1) : 1;
+                                ?>
+                                    <td><?= $item ? ('<span class="tt-year-pill tt-yr-' . $yrNum . '">' . htmlspecialchars((string) ($item['study_year_label'] ?? ''), ENT_QUOTES, 'UTF-8') . '</span><br><strong>' . htmlspecialchars($item['subject_code'], ENT_QUOTES, 'UTF-8') . '</strong><br><small>' . htmlspecialchars($item['class_label'] . ' · ' . $item['room_code'], ENT_QUOTES, 'UTF-8') . '</small>') : '<span style="color:#8da096;">Free</span>' ?></td>
                                 <?php endforeach; ?>
                             </tr>
                         <?php endforeach; ?>
@@ -380,6 +526,7 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
         <h2 class="panel-title">Section B: Complete <?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?> Department Timetable (All 3 Years / S1–S6)</h2>
         <form method="GET" action="" class="form-grid-inline no-print" style="margin-bottom:14px;">
             <input type="hidden" name="tab" value="dept_timetable">
+            <input type="hidden" name="academic_year" value="<?= htmlspecialchars($bundle['academic_year'], ENT_QUOTES, 'UTF-8') ?>">
             <div class="field" style="margin:0;"><label>Year</label><select name="academic_year"><?php foreach ($ttStore['academic_years'] ?? ['2026-2027'] as $yr): ?><option value="<?= htmlspecialchars($yr, ENT_QUOTES, 'UTF-8') ?>" <?= ($bundle['academic_year'] === $yr) ? 'selected' : '' ?>><?= htmlspecialchars($yr, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
             <div class="field" style="margin:0;"><label>Semester</label><select name="semester"><option value="0">All S1–S6</option><?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>" <?= ((int) ($_GET['semester'] ?? 0) === $s) ? 'selected' : '' ?>>S<?= $s ?></option><?php endfor; ?></select></div>
             <div class="field" style="margin:0;"><label>Division</label><select name="division"><option value="">All Divs</option><?php foreach ($ttStore['divisions'] ?? ['A'] as $dv): ?><option value="<?= htmlspecialchars($dv, ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp((string) ($_GET['division'] ?? ''), $dv) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($dv, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
@@ -392,13 +539,14 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
 
         <div class="table-wrapper">
             <table class="portal-table">
-                <thead><tr><th>Class</th><th>Day</th><th>Period &amp; Time</th><th>Subject</th><th>Teacher</th><th>Room / Batch</th><th>Status</th></tr></thead>
+                <thead><tr><th>Class</th><th>Year</th><th>Day</th><th>Period &amp; Time</th><th>Subject</th><th>Teacher</th><th>Room / Batch</th><th>Status</th></tr></thead>
                 <tbody>
                     <?php if (empty($bundle['filtered_rows'])): ?>
-                        <tr><td colspan="7" style="color:var(--muted);">No department timetable entries match the selected filters.</td></tr>
+                        <tr><td colspan="8" style="color:var(--muted);">No department timetable entries match the selected filters.</td></tr>
                     <?php else: foreach ($bundle['filtered_rows'] as $row): ?>
                         <tr>
                             <td><strong><?= htmlspecialchars($row['class_label'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                            <td><?= htmlspecialchars((string) ($row['study_year_label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars($row['day_name'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><strong>P<?= (int) $row['period'] ?></strong> <small>(<?= htmlspecialchars($row['time'], ENT_QUOTES, 'UTF-8') ?>)</small></td>
                             <td><strong><?= htmlspecialchars($row['subject_code'], ENT_QUOTES, 'UTF-8') ?></strong> — <?= htmlspecialchars($row['subject_name'], ENT_QUOTES, 'UTF-8') ?></td>
@@ -440,7 +588,10 @@ function renderStudentExamSeatingTab(array $student, string $deptCode, int $semN
                     $st = $item['seat'];
                 ?>
                     <article class="slip-card">
-                        <div style="font-size:11px; color:#1a5c45; font-weight:800; letter-spacing:0.04em; text-transform:uppercase;">Model Polytechnic College, Vadakara · Official Seating Slip</div>
+                        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                            <img src="../assets/college-logo.png" alt="MPTC Logo" width="28" height="28">
+                            <div style="font-size:11px; color:#1a5c45; font-weight:800; letter-spacing:0.04em; text-transform:uppercase;">Model Polytechnic College, Vadakara · Official Seating Slip</div>
+                        </div>
                         <h3 style="margin:6px 0 4px; font-size:17px;"><?= htmlspecialchars((string) $ex['exam_name'], ENT_QUOTES, 'UTF-8') ?></h3>
                         <p style="margin:0 0 8px; font-size:13px; color:#355046;">
                             <strong><?= htmlspecialchars(($ex['exam_date'] ?? '') . ' · Session ' . ($ex['session'] ?? 'FN'), ENT_QUOTES, 'UTF-8') ?></strong>

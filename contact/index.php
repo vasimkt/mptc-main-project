@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/auth.php';
+startSecureSession();
 
 if (empty($_SESSION['contact_csrf'])) {
     $_SESSION['contact_csrf'] = bin2hex(random_bytes(32));
@@ -83,10 +84,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         if (empty($errors)) {
             $topicLabel = $topics[$values['topic']];
+            $savedName = $values['full_name'];
+            $savedEmail = $values['email'];
+            $savedPhone = $values['phone'];
+            $savedMsg = $values['message'];
+            storeUpdate('communications', static function (array $cData) use ($savedName, $savedEmail, $savedPhone, $topicLabel, $savedMsg): array {
+                $enquiries = $cData['enquiries'] ?? [];
+                array_unshift($enquiries, [
+                    'id' => 'enq-' . bin2hex(random_bytes(4)),
+                    'full_name' => $savedName,
+                    'email' => $savedEmail,
+                    'phone' => $savedPhone,
+                    'topic' => $topicLabel,
+                    'message' => $savedMsg,
+                    'created_at' => date('c'),
+                ]);
+                $cData['enquiries'] = array_slice($enquiries, 0, 200);
+                return $cData;
+            }, ['notes' => [], 'requests' => [], 'enquiries' => []]);
+            recordSecurityEvent('PUBLIC_ENQUIRY_SUBMITTED', $savedEmail, "PHP contact enquiry submitted ({$topicLabel}).");
             $statusType = 'success';
             $statusMessage = sprintf(
-                'Thank you, %s. Your "%s" enquiry has been validated. For urgent queries, please contact the college office directly at 0496-2524920 or mptvadakara.ihrd@gmail.com.',
-                htmlspecialchars($values['full_name'], ENT_QUOTES, 'UTF-8'),
+                'Thank you, %s. Your "%s" enquiry has been saved by the college portal. For urgent queries, please contact the college office directly at 0496-2524920 or mptvadakara.ihrd@gmail.com.',
+                htmlspecialchars($savedName, ENT_QUOTES, 'UTF-8'),
                 htmlspecialchars($topicLabel, ENT_QUOTES, 'UTF-8')
             );
             $values = ['full_name' => '', 'email' => '', 'phone' => '', 'topic' => '', 'message' => ''];

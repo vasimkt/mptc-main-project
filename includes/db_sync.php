@@ -152,6 +152,25 @@ function dbSyncAdmin(PDO $pdo, array $admin): void
     );
 }
 
+function dbEnsureClassId(PDO $pdo, int $deptId, int $sem, string $year = '2026-2027'): int
+{
+    $stmt = $pdo->prepare('SELECT id FROM classes WHERE department_id = :dept AND semester = :sem AND academic_year = :yr LIMIT 1');
+    $stmt->execute(['dept' => $deptId, 'sem' => $sem, 'yr' => $year]);
+    $id = $stmt->fetchColumn();
+    if ($id) {
+        return (int)$id;
+    }
+
+    $dCode = (string)($pdo->query('SELECT code FROM departments WHERE id = ' . (int)$deptId . ' LIMIT 1')->fetchColumn() ?: 'CT');
+    $classCode = $dCode . '-S' . $sem . '-' . substr($year, 0, 4);
+    $pdo->prepare(
+        'INSERT IGNORE INTO classes (class_code, department_id, semester, academic_year, is_active) VALUES (:cc, :dept, :sem, :yr, 1)'
+    )->execute(['cc' => $classCode, 'dept' => $deptId, 'sem' => $sem, 'yr' => $year]);
+
+    $stmt->execute(['dept' => $deptId, 'sem' => $sem, 'yr' => $year]);
+    return (int)$stmt->fetchColumn();
+}
+
 function dbSyncStudent(PDO $pdo, array $student): ?int
 {
     $regNo = strtoupper(trim((string)($student['reg_no'] ?? '')));
@@ -171,6 +190,7 @@ function dbSyncStudent(PDO $pdo, array $student): ?int
     if (!$deptId) {
         return null;
     }
+    $classId = dbEnsureClassId($pdo, $deptId, $semNum);
 
     $stmt = $pdo->prepare('SELECT id, user_id FROM students WHERE register_number = :reg LIMIT 1');
     $stmt->execute(['reg' => $regNo]);
@@ -188,11 +208,12 @@ function dbSyncStudent(PDO $pdo, array $student): ?int
             ->execute(['ph' => $hash, 'act' => $active, 'uid' => $userId]);
 
         $pdo->prepare(
-            'UPDATE students SET full_name = :name, email = :email, department_id = :dept, current_semester = :sem, photo_path = COALESCE(:photo, photo_path), status = :st WHERE id = :id'
+            'UPDATE students SET full_name = :name, email = :email, department_id = :dept, class_id = COALESCE(:cid, class_id), current_semester = :sem, photo_path = COALESCE(:photo, photo_path), status = :st WHERE id = :id'
         )->execute([
             'name'  => $name,
             'email' => $email,
             'dept'  => $deptId,
+            'cid'   => $classId ?: null,
             'sem'   => $semNum,
             'photo' => $photo,
             'st'    => $status,
@@ -201,42 +222,43 @@ function dbSyncStudent(PDO $pdo, array $student): ?int
         return (int)$row['id'];
     }
 
-    $pdo->beginTransaction();
+    $ownTx = !$pdo->inTransaction();
+    if ($ownTx) {
+        $pdo->beginTransaction();
+    }
     try {
         $userId = dbEnsureUniqueUserAccount($pdo, $regNo, $email, $hash, 'student', $active, 'stu');
         $ins = $pdo->prepare(
             'INSERT INTO students (
                 user_id, register_number, full_name, date_of_birth, gender, email, mobile,
-                parent_name, parent_relationship, parent_phone, department_id, current_semester,
-                admission_year, photo_path, status
+                department_id, class_id, current_semester, admission_year, photo_path, status
             ) VALUES (
                 :uid, :reg, :name, :dob, :gender, :email, :mobile,
-                :pname, :prel, :pphone, :dept, :sem,
-                :ayear, :photo, :status
+                :dept, :cid, :sem, :ayear, :photo, :status
             )'
         );
         $ins->execute([
             'uid'    => $userId,
             'reg'    => $regNo,
             'name'   => $name,
-            'dob'    => '2000-01-01',
-            'gender' => 'Other',
+            'dob'    => '2007-01-01',
+            'gender' => 'Male',
             'email'  => $email,
             'mobile' => '0000000000',
-            'pname'  => 'Guardian',
-            'prel'   => 'Guardian',
-            'pphone' => '0000000000',
             'dept'   => $deptId,
+            'cid'    => $classId ?: null,
             'sem'    => $semNum,
             'ayear'  => $admYear,
             'photo'  => $photo,
             'status' => $status,
         ]);
         $studentId = (int)$pdo->lastInsertId();
-        $pdo->commit();
+        if ($ownTx && $pdo->inTransaction()) {
+            $pdo->commit();
+        }
         return $studentId;
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
+        if ($ownTx && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
         return null;
@@ -318,7 +340,10 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
             'id'     => $teacherId,
         ]);
     } else {
-        $pdo->beginTransaction();
+        $ownTx = !$pdo->inTransaction();
+        if ($ownTx) {
+            $pdo->beginTransaction();
+        }
         try {
             $userId = dbEnsureUniqueUserAccount($pdo, $staffId, $email, $hash, 'teacher', $active, 'tch');
             $ins = $pdo->prepare(
@@ -344,9 +369,11 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
                 'jdate'  => date('Y-m-d'),
             ]);
             $teacherId = (int)$pdo->lastInsertId();
-            $pdo->commit();
+            if ($ownTx && $pdo->inTransaction()) {
+                $pdo->commit();
+            }
         } catch (Throwable $e) {
-            if ($pdo->inTransaction()) {
+            if ($ownTx && $pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             return null;
@@ -371,12 +398,13 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
             $subRow = $sStmt2->fetch();
         }
         if ($subRow) {
+            $cid = dbEnsureClassId($pdo, $deptId ?: 1, (int)$subRow['semester']);
             $pdo->prepare(
-                'INSERT IGNORE INTO teacher_subjects (teacher_id, subject_id, semester, academic_year, is_active) VALUES (:tid, :subid, :sem, :ayear, 1)'
+                'INSERT IGNORE INTO teacher_subjects (teacher_id, subject_id, class_id, academic_year, is_active) VALUES (:tid, :subid, :cid, :ayear, 1)'
             )->execute([
                 'tid'   => $teacherId,
                 'subid' => (int)$subRow['id'],
-                'sem'   => (int)$subRow['semester'],
+                'cid'   => $cid,
                 'ayear' => '2026-2027',
             ]);
         }
@@ -537,11 +565,9 @@ function dbSyncAttendanceDay(PDO $pdo, string $regNo, string $attDate, array $pe
     $studentId = (int)$stu['id'];
     $deptId = (int)$stu['department_id'];
     $sem = (int)$stu['current_semester'];
+    $classId = dbEnsureClassId($pdo, $deptId, $sem);
 
-    $dayShort = date('D', strtotime($attDate));
-    $validDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-    $isWeekday = in_array($dayShort, $validDays, true);
-
+    $dayNum = (int)date('N', strtotime($attDate));
     $fallbackSubId = dbResolveFallbackSubjectId($pdo, $deptId, $sem);
     $fallbackTeacherId = dbResolveFallbackTeacherId($pdo, $deptId, $staffId);
 
@@ -552,14 +578,18 @@ function dbSyncAttendanceDay(PDO $pdo, string $regNo, string $attDate, array $pe
     ];
 
     $ttStmt = $pdo->prepare(
-        'SELECT subject_id, teacher_id FROM teacher_timetables WHERE department_id = :dept AND semester = :sem AND day_of_week = :dow AND period_no = :p AND is_active = 1 LIMIT 1'
+        'SELECT tp.subject_id, tp.teacher_id
+         FROM timetable_periods tp
+         JOIN timetables t ON t.id = tp.timetable_id
+         WHERE t.department_id = :dept AND t.semester = :sem AND tp.day_of_week = :dow AND tp.period_no = :p AND tp.is_active = 1
+         LIMIT 1'
     );
     $delPeriodStmt = $pdo->prepare(
         'DELETE FROM attendance WHERE student_id = :sid AND attendance_date = :adate AND period = :p'
     );
     $insStmt = $pdo->prepare(
-        'INSERT INTO attendance (student_id, subject_id, teacher_id, attendance_date, status, period)
-         VALUES (:sid, :subid, :tid, :adate, :status, :p)
+        'INSERT INTO attendance (student_id, class_id, subject_id, teacher_id, attendance_date, status, period)
+         VALUES (:sid, :cid, :subid, :tid, :adate, :status, :p)
          ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), status = VALUES(status)'
     );
 
@@ -574,8 +604,8 @@ function dbSyncAttendanceDay(PDO $pdo, string $regNo, string $attDate, array $pe
         $subjectId = $fallbackSubId;
         $teacherId = $fallbackTeacherId;
 
-        if ($isWeekday) {
-            $ttStmt->execute(['dept' => $deptId, 'sem' => $sem, 'dow' => $dayShort, 'p' => $periodNo]);
+        if ($dayNum >= 1 && $dayNum <= 6) {
+            $ttStmt->execute(['dept' => $deptId, 'sem' => $sem, 'dow' => $dayNum, 'p' => $periodNo]);
             $tt = $ttStmt->fetch();
             if ($tt) {
                 $subjectId = (int)$tt['subject_id'];
@@ -589,6 +619,7 @@ function dbSyncAttendanceDay(PDO $pdo, string $regNo, string $attDate, array $pe
         $delPeriodStmt->execute(['sid' => $studentId, 'adate' => $attDate, 'p' => $periodNo]);
         $insStmt->execute([
             'sid'    => $studentId,
+            'cid'    => $classId,
             'subid'  => $subjectId,
             'tid'    => $teacherId,
             'adate'  => $attDate,
@@ -656,30 +687,23 @@ function dbSyncInternalMarks(PDO $pdo, string $regNo, string $subCode, int $s1, 
         $teacherId = $tid ? (int)$tid : null;
     }
 
-    $upsert = $pdo->prepare(
-        'INSERT INTO marks (student_id, subject_id, teacher_id, exam_type, marks_obtained, max_marks, academic_year, remarks)
-         VALUES (:sid, :subid, :tid, :etype, :mobs, :mmax, :ayear, :rem)
-         ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), marks_obtained = VALUES(marks_obtained), max_marks = VALUES(max_marks), remarks = VALUES(remarks)'
-    );
-
-    $rows = [
-        ['Series 1', (float)$s1, 20.00, 'Series Test 1'],
-        ['Series 2', (float)$s2, 20.00, 'Series Test 2'],
-        ['Internal', (float)$assign, 10.00, 'Assignment / Internal'],
-    ];
-
-    foreach ($rows as [$etype, $obs, $max, $rem]) {
-        $upsert->execute([
-            'sid'   => $studentId,
-            'subid' => $subjectId,
-            'tid'   => $teacherId,
-            'etype' => $etype,
-            'mobs'  => $obs,
-            'mmax'  => $max,
-            'ayear' => '2026-2027',
-            'rem'   => $rem,
-        ]);
-    }
+    $testAvg = round(($s1 + $s2) / 2, 2);
+    $internal = round($testAvg + $assign, 2);
+    $pdo->prepare(
+        'INSERT INTO marks (student_id, subject_id, teacher_id, internal_marks, assignment_marks, test_marks, series1_marks, series2_marks, schematic_marks, attendance_mode, attendance_pct, academic_year, remarks)
+         VALUES (:sid, :subid, :tid, :im, :am, :tm, :s1, :s2, 0.00, \'auto\', 0.00, \'2026-2027\', :rem)
+         ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), internal_marks = VALUES(internal_marks), assignment_marks = VALUES(assignment_marks), test_marks = VALUES(test_marks), series1_marks = VALUES(series1_marks), series2_marks = VALUES(series2_marks), remarks = VALUES(remarks)'
+    )->execute([
+        'sid'   => $studentId,
+        'subid' => $subjectId,
+        'tid'   => $teacherId,
+        'im'    => $internal,
+        'am'    => (float)$assign,
+        'tm'    => $testAvg,
+        's1'    => (float)$s1,
+        's2'    => (float)$s2,
+        'rem'   => 'Series & Internal Marks',
+    ]);
 }
 
 function dbSyncExamRecord(PDO $pdo, string $regNo, array $exam, ?string $staffId = null): void
@@ -711,10 +735,6 @@ function dbSyncExamRecord(PDO $pdo, string $regNo, array $exam, ?string $staffId
     }
 
     $gradeStr = (string)($exam['previous_sem_grade'] ?? 'Pending');
-    $marksObs = 0.0;
-    if (preg_match('/(\d+(?:\.\d+)?)\s*%?/', $gradeStr, $gm)) {
-        $marksObs = min(100.0, max(0.0, (float)$gm[1]));
-    }
     $remarks = sprintf(
         '%s | %s | %s | %s',
         (string)($exam['exam_date'] ?? ''),
@@ -724,21 +744,20 @@ function dbSyncExamRecord(PDO $pdo, string $regNo, array $exam, ?string $staffId
     );
 
     $pdo->prepare(
-        'INSERT INTO marks (student_id, subject_id, teacher_id, exam_type, marks_obtained, max_marks, academic_year, remarks)
-         VALUES (:sid, :subid, :tid, \'Semester\', :mobs, 100.00, \'2026-2027\', :rem)
-         ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), marks_obtained = VALUES(marks_obtained), remarks = VALUES(remarks)'
+        'INSERT INTO marks (student_id, subject_id, teacher_id, academic_year, remarks)
+         VALUES (:sid, :subid, :tid, \'2026-2027\', :rem)
+         ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), remarks = VALUES(remarks)'
     )->execute([
         'sid'   => $studentId,
         'subid' => $subjectId,
         'tid'   => $teacherId,
-        'mobs'  => $marksObs,
         'rem'   => substr($remarks, 0, 255),
     ]);
 }
 
 function dbDeleteExamRecord(PDO $pdo, string $regNo, string $subCode): void
 {
-    $sStmt = $pdo->prepare('SELECT id, department_id FROM students WHERE register_number = :reg LIMIT 1');
+    $sStmt = $pdo->prepare('SELECT id FROM students WHERE register_number = :reg LIMIT 1');
     $sStmt->execute(['reg' => strtoupper(trim($regNo))]);
     $stu = $sStmt->fetch();
     if (!$stu || $subCode === '') {
@@ -746,10 +765,128 @@ function dbDeleteExamRecord(PDO $pdo, string $regNo, string $subCode): void
     }
 
     $pdo->prepare(
-        'DELETE m FROM marks m
+        'UPDATE marks m
          JOIN subjects sub ON sub.id = m.subject_id
-         WHERE m.student_id = :sid AND sub.code = :code AND m.exam_type = \'Semester\''
+         SET m.remarks = NULL
+         WHERE m.student_id = :sid AND sub.code = :code'
     )->execute(['sid' => (int)$stu['id'], 'code' => strtoupper(trim($subCode))]);
+}
+
+function dbSyncTimetableConfig(
+    PDO $pdo,
+    string $academicYear,
+    array $workingDays,
+    array $periods,
+    array $breaks,
+    string $updatedBy = 'admin',
+    array $yearSchedules = []
+): void {
+    $yr = trim($academicYear) ?: '2026-2027';
+    $daysCsv = implode(',', array_map('intval', $workingDays)) ?: '1,2,3,4,5';
+    $slotsPayload = [
+        'periods' => $periods,
+        'year_schedules' => $yearSchedules,
+    ];
+    $slotsJson = json_encode($slotsPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+    $breaksJson = json_encode(array_values($breaks), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+
+    $pdo->prepare('INSERT IGNORE INTO academic_years (year_label, is_active) VALUES (:yr, 1)')->execute(['yr' => $yr]);
+    $pdo->prepare(
+        'INSERT INTO timetable_configs (academic_year, working_days, slots_json, breaks_json, updated_by)
+         VALUES (:yr, :days, :slots, :breaks, :upd)
+         ON DUPLICATE KEY UPDATE working_days = VALUES(working_days), slots_json = VALUES(slots_json), breaks_json = VALUES(breaks_json), updated_by = VALUES(updated_by)'
+    )->execute([
+        'yr'     => substr($yr, 0, 20),
+        'days'   => substr($daysCsv, 0, 40),
+        'slots'  => $slotsJson,
+        'breaks' => $breaksJson,
+        'upd'    => substr($updatedBy, 0, 60),
+    ]);
+}
+
+function dbSyncTimetablePublishState(
+    PDO $pdo,
+    string $academicYear,
+    string $deptCode,
+    int $semVal,
+    string $division,
+    bool $published,
+    string $actorId
+): void {
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $yr = trim($academicYear) ?: '2026-2027';
+    $sem = max(1, min(6, $semVal));
+    $div = strtoupper(preg_replace('/[^A-Z0-9]/', '', $division)) ?: 'A';
+    $status = $published ? 'published' : 'draft';
+
+    $pdo->prepare(
+        'INSERT INTO timetables (academic_year, department_id, semester, division, status, published_by, published_at)
+         VALUES (:yr, :dept, :sem, :div, :st, :pubby, :pubat)
+         ON DUPLICATE KEY UPDATE status = VALUES(status), published_by = VALUES(published_by), published_at = VALUES(published_at)'
+    )->execute([
+        'yr'    => substr($yr, 0, 20),
+        'dept'  => $deptId,
+        'sem'   => $sem,
+        'div'   => substr($div, 0, 15),
+        'st'    => $status,
+        'pubby' => $published ? substr($actorId, 0, 60) : null,
+        'pubat' => $published ? date('Y-m-d H:i:s') : null,
+    ]);
+}
+
+function dbDeleteTimetableSlot(
+    PDO $pdo,
+    string $academicYear,
+    string $deptCode,
+    int $semVal,
+    string $division,
+    int $dayVal,
+    int $periodVal,
+    string $batchCode = ''
+): void {
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $yr = trim($academicYear) ?: '2026-2027';
+    $sem = max(1, min(6, $semVal));
+    $div = strtoupper(preg_replace('/[^A-Z0-9]/', '', $division)) ?: 'A';
+
+    $ttIdStmt = $pdo->prepare('SELECT id FROM timetables WHERE academic_year = :yr AND department_id = :dept AND semester = :sem AND division = :div LIMIT 1');
+    $ttIdStmt->execute(['yr' => $yr, 'dept' => $deptId, 'sem' => $sem, 'div' => $div]);
+    $ttId = (int)$ttIdStmt->fetchColumn();
+    if ($ttId <= 0) {
+        return;
+    }
+
+    if ($batchCode !== '') {
+        $pdo->prepare('DELETE FROM timetable_periods WHERE timetable_id = :ttid AND day_of_week = :dow AND period_no = :p AND batch_code = :b')
+            ->execute(['ttid' => $ttId, 'dow' => $dayVal, 'p' => $periodVal, 'b' => strtoupper($batchCode)]);
+    } else {
+        $pdo->prepare('DELETE FROM timetable_periods WHERE timetable_id = :ttid AND day_of_week = :dow AND period_no = :p')
+            ->execute(['ttid' => $ttId, 'dow' => $dayVal, 'p' => $periodVal]);
+    }
+}
+
+function dbDeleteTimetableHeader(
+    PDO $pdo,
+    string $academicYear,
+    string $deptCode,
+    int $semVal,
+    string $division
+): void {
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $yr = trim($academicYear) ?: '2026-2027';
+    $sem = max(1, min(6, $semVal));
+    $div = strtoupper(preg_replace('/[^A-Z0-9]/', '', $division)) ?: 'A';
+    $pdo->prepare('DELETE FROM timetables WHERE academic_year = :yr AND department_id = :dept AND semester = :sem AND division = :div')
+        ->execute(['yr' => $yr, 'dept' => $deptId, 'sem' => $sem, 'div' => $div]);
 }
 
 function dbSyncTimetableSlot(
@@ -761,22 +898,23 @@ function dbSyncTimetableSlot(
     int $periodVal,
     string $subCode,
     string $subName,
-    string $roomVal
+    string $roomVal,
+    string $academicYear = '2026-2027',
+    string $division = 'A',
+    string $batchCode = 'ALL',
+    string $startTime = '',
+    string $endTime = ''
 ): void {
     $dayMap = [
-        'Monday'    => 'Mon',
-        'Tuesday'   => 'Tue',
-        'Wednesday' => 'Wed',
-        'Thursday'  => 'Thu',
-        'Friday'    => 'Fri',
-        'Mon'       => 'Mon',
-        'Tue'       => 'Tue',
-        'Wed'       => 'Wed',
-        'Thu'       => 'Thu',
-        'Fri'       => 'Fri',
+        'Monday' => 1, 'Mon' => 1, '1' => 1,
+        'Tuesday' => 2, 'Tue' => 2, '2' => 2,
+        'Wednesday' => 3, 'Wed' => 3, '3' => 3,
+        'Thursday' => 4, 'Thu' => 4, '4' => 4,
+        'Friday' => 5, 'Fri' => 5, '5' => 5,
+        'Saturday' => 6, 'Sat' => 6, '6' => 6,
     ];
-    $dow = $dayMap[$dayVal] ?? null;
-    if (!$dow || $periodVal < 1 || $periodVal > 7) {
+    $dow = is_numeric($dayVal) ? (int)$dayVal : ($dayMap[$dayVal] ?? 0);
+    if ($dow < 1 || $dow > 6 || $periodVal < 1 || $periodVal > 10) {
         return;
     }
 
@@ -794,40 +932,86 @@ function dbSyncTimetableSlot(
     }
 
     $sem = max(1, min(6, $semVal));
+    $div = strtoupper(preg_replace('/[^A-Z0-9]/', '', $division)) ?: 'A';
+    $batch = strtoupper(trim($batchCode)) ?: 'ALL';
     $subjectId = dbResolveSubjectByCodeForStudent($pdo, $deptId, $sem, $subCode, $subName);
 
-    $pdo->beginTransaction();
+    $ownTx = !$pdo->inTransaction();
+    if ($ownTx) {
+        $pdo->beginTransaction();
+    }
     try {
         $pdo->prepare(
-            'DELETE FROM teacher_timetables
-             WHERE academic_year = \'2026-2027\' AND day_of_week = :dow AND period_no = :p
-               AND (teacher_id = :tid OR (department_id = :dept AND semester = :sem))'
-        )->execute([
-            'dow'  => $dow,
-            'p'    => $periodVal,
-            'tid'  => $teacherId,
-            'dept' => $deptId,
-            'sem'  => $sem,
-        ]);
+            'INSERT IGNORE INTO timetables (academic_year, department_id, semester, division, status) VALUES (:yr, :dept, :sem, :div, \'draft\')'
+        )->execute(['yr' => $academicYear, 'dept' => $deptId, 'sem' => $sem, 'div' => $div]);
 
-        $pdo->prepare(
-            'INSERT INTO teacher_timetables (teacher_id, department_id, subject_id, semester, day_of_week, period_no, room_no, academic_year, is_active)
-             VALUES (:tid, :dept, :subid, :sem, :dow, :p, :room, \'2026-2027\', 1)'
-        )->execute([
-            'tid'   => $teacherId,
-            'dept'  => $deptId,
-            'subid' => $subjectId,
-            'sem'   => $sem,
-            'dow'   => $dow,
-            'p'     => $periodVal,
-            'room'  => $roomVal !== '' ? substr($roomVal, 0, 40) : null,
-        ]);
-        $pdo->commit();
+        $ttIdStmt = $pdo->prepare('SELECT id FROM timetables WHERE academic_year = :yr AND department_id = :dept AND semester = :sem AND division = :div LIMIT 1');
+        $ttIdStmt->execute(['yr' => $academicYear, 'dept' => $deptId, 'sem' => $sem, 'div' => $div]);
+        $ttId = (int)$ttIdStmt->fetchColumn();
+
+        if ($ttId > 0) {
+            $roomId = null;
+            if ($roomVal !== '') {
+                $rStmt = $pdo->prepare('SELECT id FROM classrooms WHERE room_code = :rc LIMIT 1');
+                $rStmt->execute(['rc' => strtoupper(trim($roomVal))]);
+                $rid = $rStmt->fetchColumn();
+                $roomId = $rid ? (int)$rid : null;
+            }
+            $pdo->prepare(
+                'INSERT INTO timetable_periods (timetable_id, academic_year, day_of_week, period_no, start_time, end_time, batch_code, subject_id, teacher_id, classroom_id, room_code, is_active)
+                 VALUES (:ttid, :yr, :dow, :p, :st, :et, :batch, :subid, :tid, :cid, :room, 1)
+                 ON DUPLICATE KEY UPDATE start_time = VALUES(start_time), end_time = VALUES(end_time), subject_id = VALUES(subject_id), teacher_id = VALUES(teacher_id), classroom_id = VALUES(classroom_id), room_code = VALUES(room_code), is_active = 1'
+            )->execute([
+                'ttid'  => $ttId,
+                'yr'    => $academicYear,
+                'dow'   => $dow,
+                'p'     => $periodVal,
+                'st'    => $startTime !== '' ? substr($startTime, 0, 10) : null,
+                'et'    => $endTime !== '' ? substr($endTime, 0, 10) : null,
+                'batch' => $batch,
+                'subid' => $subjectId,
+                'tid'   => $teacherId,
+                'cid'   => $roomId,
+                'room'  => $roomVal !== '' ? substr($roomVal, 0, 30) : null,
+            ]);
+        }
+        if ($ownTx && $pdo->inTransaction()) {
+            $pdo->commit();
+        }
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
+        if ($ownTx && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
     }
+}
+
+function dbSyncClassroomRecord(PDO $pdo, array $room): void
+{
+    $code = strtoupper(trim((string)($room['room_code'] ?? '')));
+    $name = trim((string)($room['room_name'] ?? ''));
+    if ($code === '' || $name === '') {
+        return;
+    }
+    $deptId = !empty($room['department']) ? dbResolveDepartmentId($pdo, (string)$room['department']) : null;
+    $pdo->prepare(
+        'INSERT INTO classrooms (room_code, room_name, building_name, floor_number, department_id, room_type, total_rows, total_cols, seats_per_row, total_seats, is_available)
+         VALUES (:rc, :rn, :bld, :flr, :dept, :rt, :rws, :cls, :spr, :tot, :av)
+         ON DUPLICATE KEY UPDATE room_name = VALUES(room_name), building_name = VALUES(building_name), floor_number = VALUES(floor_number),
+           department_id = VALUES(department_id), room_type = VALUES(room_type), total_rows = VALUES(total_rows),
+           total_cols = VALUES(total_cols), seats_per_row = VALUES(seats_per_row), total_seats = VALUES(total_seats), is_available = VALUES(is_available)'
+    )->execute([
+        'rc'   => substr($code, 0, 30),
+        'rn'   => substr($name, 0, 120),
+        'bld'  => substr((string)($room['building_name'] ?? 'Main Block'), 0, 120),
+        'flr'  => substr((string)($room['floor_number'] ?? 'Ground Floor'), 0, 30),
+        'dept' => $deptId,
+        'rt'   => (string)($room['room_type'] ?? 'Classroom'),
+        'rws'  => max(1, (int)($room['rows'] ?? 5)),
+        'cls'  => max(1, (int)($room['cols'] ?? 6)),
+        'spr'  => max(1, (int)($room['seats_per_row'] ?? 1)),
+        'tot'  => max(1, (int)($room['total_seats'] ?? 30)),
+        'av'   => !empty($room['available']) ? 1 : 0,
+    ]);
 }
 
 function dbSyncLeaveRequest(PDO $pdo, array $req): void

@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/academics.php';
+require_once __DIR__ . '/db_sync.php';
 
 function ttDayNames(): array
 {
@@ -25,6 +26,95 @@ function ttTimeToMinutes(string $hhmm): int
         return ((int) $m[1] * 60) + (int) $m[2];
     }
     return -1;
+}
+
+function formatStudyYearNumber(int $semester): int
+{
+    if ($semester <= 2) {
+        return 1;
+    }
+    if ($semester <= 4) {
+        return 2;
+    }
+    return 3;
+}
+
+function formatStudyYearLabel(int $semester): string
+{
+    return match (formatStudyYearNumber($semester)) {
+        1 => 'First Year',
+        2 => 'Second Year',
+        default => 'Third Year',
+    };
+}
+
+function getEffectivePeriodsAndBreaks(array $ttStore, int $studyYear = 0): array
+{
+    $periods = $ttStore['periods'] ?? ttDefaultPeriodSlots();
+    $breaks = $ttStore['breaks'] ?? [];
+    if ($studyYear >= 1 && $studyYear <= 3) {
+        $ys = $ttStore['year_schedules'][(string) $studyYear] ?? null;
+        if (is_array($ys) && !empty($ys['periods'])) {
+            $periods = $ys['periods'];
+            if (isset($ys['breaks'])) {
+                $breaks = $ys['breaks'];
+            }
+        }
+    }
+    ksort($periods, SORT_NUMERIC);
+    return ['periods' => $periods, 'breaks' => array_values($breaks)];
+}
+
+function buildDailyTimelineWithBreaks(array $periods, array $breaks): array
+{
+    ksort($periods, SORT_NUMERIC);
+    $timeline = [];
+    $usedBreaks = [];
+
+    foreach ($periods as $pStr => $slot) {
+        $pNum = (int) $pStr;
+        $timeline[] = [
+            'kind' => 'period',
+            'period' => $pNum,
+            'label' => (string) ($slot['label'] ?? "Period {$pNum}"),
+            'short' => (string) ($slot['short'] ?? "P{$pNum}"),
+            'start' => (string) ($slot['start'] ?? ''),
+            'end' => (string) ($slot['end'] ?? ''),
+        ];
+        foreach ($breaks as $bIdx => $bk) {
+            if ((int) ($bk['after_period'] ?? 0) === $pNum) {
+                $usedBreaks[$bIdx] = true;
+                $timeline[] = [
+                    'kind' => 'break',
+                    'after_period' => $pNum,
+                    'label' => (string) ($bk['label'] ?? 'Break'),
+                    'start' => (string) ($bk['start'] ?? ''),
+                    'end' => (string) ($bk['end'] ?? ''),
+                ];
+            }
+        }
+    }
+    foreach ($breaks as $bIdx => $bk) {
+        if (!isset($usedBreaks[$bIdx]) && !empty($bk['start'])) {
+            $timeline[] = [
+                'kind' => 'break',
+                'after_period' => (int) ($bk['after_period'] ?? 0),
+                'label' => (string) ($bk['label'] ?? 'Break'),
+                'start' => (string) ($bk['start'] ?? ''),
+                'end' => (string) ($bk['end'] ?? ''),
+            ];
+        }
+    }
+    usort($timeline, static function (array $a, array $b): int {
+        $am = ttTimeToMinutes($a['start']);
+        $bm = ttTimeToMinutes($b['start']);
+        if ($am !== $bm && $am >= 0 && $bm >= 0) {
+            return $am <=> $bm;
+        }
+        return ($a['kind'] === 'period' ? ($a['period'] ?? 0) * 10 : ($a['after_period'] ?? 0) * 10 + 5)
+           <=> ($b['kind'] === 'period' ? ($b['period'] ?? 0) * 10 : ($b['after_period'] ?? 0) * 10 + 5);
+    });
+    return $timeline;
 }
 
 function ttDefaultPeriodSlots(): array
@@ -157,6 +247,14 @@ function saveClassroomRecord(array $input): array
     if ($dupError !== '') {
         return ['ok' => false, 'error' => $dupError];
     }
+    dbRunSync(static function (PDO $pdo) use ($roomCode): void {
+        foreach (getClassrooms() as $rm) {
+            if (strcasecmp((string) ($rm['room_code'] ?? ''), $roomCode) === 0) {
+                dbSyncClassroomRecord($pdo, $rm);
+                break;
+            }
+        }
+    });
     return ['ok' => true, 'error' => ''];
 }
 
@@ -228,15 +326,22 @@ function makeTimetableKey(string $year, string $dept, int $sem, string $div = 'A
     return "{$y}|{$d}|{$s}|{$v}";
 }
 
-function saveMasterTimetableConfig(array $workingDays, array $periodsInput, array $breaksInput, string $academicYear, string $divisionInput = ''): array
-{
+function saveMasterTimetableConfig(
+    array $workingDays,
+    array $periodsInput,
+    array $breaksInput,
+    string $academicYear,
+    string $divisionInput = '',
+    int $studyYearProfile = 0,
+    int $periodCount = 0
+): array {
     $cleanDays = array_values(array_unique(array_filter(array_map('intval', $workingDays), static fn($d) => $d >= 1 && $d <= 6)));
     sort($cleanDays);
     if (empty($cleanDays)) {
         return ['ok' => false, 'error' => 'Select at least one working day (Monday–Saturday).'];
     }
 
-    ksort($periodsInput);
+    ksort($periodsInput, SORT_NUMERIC);
     $cleanPeriods = [];
     $prevEnd = -1;
     foreach ($periodsInput as $pKey => $row) {
@@ -244,8 +349,14 @@ function saveMasterTimetableConfig(array $workingDays, array $periodsInput, arra
         if ($pNum < 1 || $pNum > 10) {
             continue;
         }
+        if ($periodCount >= 1 && $periodCount <= 10 && $pNum > $periodCount) {
+            continue;
+        }
         $sStr = trim((string) ($row['start'] ?? ''));
         $eStr = trim((string) ($row['end'] ?? ''));
+        if ($sStr === '' && $eStr === '') {
+            continue;
+        }
         $sMin = ttTimeToMinutes($sStr);
         $eMin = ttTimeToMinutes($eStr);
         if ($sMin < 0 || $eMin < 0 || $eMin <= $sMin) {
@@ -268,10 +379,38 @@ function saveMasterTimetableConfig(array $workingDays, array $periodsInput, arra
         return ['ok' => false, 'error' => 'Configure at least one valid period slot.'];
     }
 
+    // Validate break timings against active period slots
+    $cleanBreaks = [];
+    foreach ($breaksInput as $bk) {
+        $bLabel = trim((string) ($bk['label'] ?? 'Break'));
+        $bStartStr = trim((string) ($bk['start'] ?? ''));
+        $bEndStr = trim((string) ($bk['end'] ?? ''));
+        $bAfter = max(1, min(9, (int) ($bk['after_period'] ?? 2)));
+        $bS = ttTimeToMinutes($bStartStr);
+        $bE = ttTimeToMinutes($bEndStr);
+        if ($bS < 0 || $bE <= $bS) {
+            return ['ok' => false, 'error' => "Invalid break timing for '{$bLabel}': End time must be after Start time."];
+        }
+        foreach ($cleanPeriods as $pNumStr => $pMeta) {
+            $pS = ttTimeToMinutes((string) $pMeta['start']);
+            $pE = ttTimeToMinutes((string) $pMeta['end']);
+            if ($pS < $bE && $pE > $bS) {
+                return ['ok' => false, 'error' => "Break '{$bLabel}' ({$bStartStr}–{$bEndStr}) overlaps with Period {$pNumStr} ({$pMeta['start']}–{$pMeta['end']})."];
+            }
+        }
+        $cleanBreaks[] = [
+            'label' => $bLabel ?: 'Break',
+            'after_period' => $bAfter,
+            'start' => $bStartStr,
+            'end' => $bEndStr,
+        ];
+    }
+
     $year = trim($academicYear) ?: '2026-2027';
     $newDiv = strtoupper(preg_replace('/[^A-Z0-9]/', '', $divisionInput));
+    $updatedStore = null;
 
-    storeUpdate('timetables_v2', static function (array $tt) use ($cleanDays, $cleanPeriods, $breaksInput, $year, $newDiv): array {
+    storeUpdate('timetables_v2', static function (array $tt) use ($cleanDays, $cleanPeriods, $cleanBreaks, $year, $newDiv, $studyYearProfile, &$updatedStore): array {
         $years = $tt['academic_years'] ?? ['2026-2027'];
         if (!in_array($year, $years, true)) {
             $years[] = $year;
@@ -279,9 +418,16 @@ function saveMasterTimetableConfig(array $workingDays, array $periodsInput, arra
         $tt['academic_years'] = array_values(array_unique($years));
         $tt['active_year'] = $year;
         $tt['working_days'] = $cleanDays;
-        $tt['periods'] = $cleanPeriods;
-        if (!empty($breaksInput)) {
-            $tt['breaks'] = $breaksInput;
+        if ($studyYearProfile >= 1 && $studyYearProfile <= 3) {
+            $tt['year_schedules'][(string) $studyYearProfile] = [
+                'periods' => $cleanPeriods,
+                'breaks' => $cleanBreaks,
+            ];
+        } else {
+            $tt['periods'] = $cleanPeriods;
+            if (!empty($cleanBreaks)) {
+                $tt['breaks'] = $cleanBreaks;
+            }
         }
         if ($newDiv !== '') {
             $divs = $tt['divisions'] ?? ['A'];
@@ -290,8 +436,23 @@ function saveMasterTimetableConfig(array $workingDays, array $periodsInput, arra
             }
             $tt['divisions'] = array_values(array_unique($divs));
         }
+        $updatedStore = $tt;
         return $tt;
     }, loadTimetableStore());
+
+    if (is_array($updatedStore)) {
+        dbRunSync(static function (PDO $pdo) use ($year, $updatedStore): void {
+            dbSyncTimetableConfig(
+                $pdo,
+                $year,
+                $updatedStore['working_days'] ?? [1, 2, 3, 4, 5],
+                $updatedStore['periods'] ?? [],
+                $updatedStore['breaks'] ?? [],
+                'admin',
+                $updatedStore['year_schedules'] ?? []
+            );
+        });
+    }
 
     return ['ok' => true, 'error' => ''];
 }
@@ -312,34 +473,77 @@ function detectTimetableSlotConflict(
     string $batchCode = 'ALL',
     string $subjectCode = '',
     array $users = [],
-    array $academics = []
+    array $academics = [],
+    string $startTime = '',
+    string $endTime = ''
 ): array {
     $conflicts = [];
     $warnings = [];
     $targetKey = makeTimetableKey($year, $dept, $sem, $div);
+    $studyYr = formatStudyYearNumber($sem);
+    $eff = getEffectivePeriodsAndBreaks($ttStore, $studyYr);
+    $effPeriods = $eff['periods'];
+    $effBreaks = $eff['breaks'];
+    $dayName = ttDayNames()[$day] ?? "Day {$day}";
 
-    if (!isset($ttStore['periods'][(string) $period])) {
+    if (!isset($effPeriods[(string) $period])) {
         $conflicts[] = "Period {$period} is not configured in the college timetable settings.";
     }
     if (!in_array($day, $ttStore['working_days'] ?? [1, 2, 3, 4, 5], true)) {
-        $dayName = ttDayNames()[$day] ?? "Day {$day}";
         $conflicts[] = "{$dayName} is not configured as a working day.";
     }
 
-    // Teacher subject qualification/assignment notice (when teacher has explicit subject list)
-    if ($staffId !== '' && $subjectCode !== '' && !empty($users['teachers'])) {
+    $candStart = trim($startTime) !== '' ? trim($startTime) : (string) ($effPeriods[(string) $period]['start'] ?? '');
+    $candEnd = trim($endTime) !== '' ? trim($endTime) : (string) ($effPeriods[(string) $period]['end'] ?? '');
+    $candSMin = ttTimeToMinutes($candStart);
+    $candEMin = ttTimeToMinutes($candEnd);
+    if (($startTime !== '' || $endTime !== '') && ($candSMin < 0 || $candEMin <= $candSMin)) {
+        $conflicts[] = "Invalid period timings ({$candStart}–{$candEnd}): End time must be strictly after Start time.";
+    }
+
+    if ($candSMin >= 0 && $candEMin > $candSMin) {
+        foreach ($effBreaks as $bk) {
+            $bS = ttTimeToMinutes((string) ($bk['start'] ?? ''));
+            $bE = ttTimeToMinutes((string) ($bk['end'] ?? ''));
+            if ($bS >= 0 && $bE > $bS && $candSMin < $bE && $candEMin > $bS) {
+                $bLabel = (string) ($bk['label'] ?? 'Break');
+                $conflicts[] = "Break conflict: Cannot assign class during configured break '{$bLabel}' ({$bk['start']}–{$bk['end']}).";
+            }
+        }
+    }
+
+    if ($roomCode !== '') {
+        $roomMeta = null;
+        foreach (getClassrooms(false) as $rm) {
+            if (strcasecmp((string) ($rm['room_code'] ?? ''), $roomCode) === 0) {
+                $roomMeta = $rm;
+                break;
+            }
+        }
+        if (!$roomMeta) {
+            $conflicts[] = "Classroom {$roomCode} does not exist in the room catalog.";
+        } elseif (empty($roomMeta['available'])) {
+            $conflicts[] = "Classroom {$roomCode} is currently disabled/unavailable.";
+        }
+    }
+
+    $staffLabel = $staffId;
+    if ($staffId !== '' && !empty($users['teachers'])) {
         foreach ($users['teachers'] as $t) {
             if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
-                $subs = array_map('strtoupper', (array) ($t['subjects'] ?? []));
-                $assignedCodes = [];
-                foreach ($academics['teacher_assignments'] ?? [] as $asg) {
-                    if (strcasecmp((string) ($asg['staff_id'] ?? ''), $staffId) === 0) {
-                        $assignedCodes[] = strtoupper((string) ($asg['subject_code'] ?? ''));
+                $staffLabel = ((string) ($t['full_name'] ?? $t['name'] ?? $staffId)) . " ({$staffId})";
+                if ($subjectCode !== '') {
+                    $subs = array_map('strtoupper', (array) ($t['subjects'] ?? []));
+                    $assignedCodes = [];
+                    foreach ($academics['teacher_assignments'] ?? [] as $asg) {
+                        if (strcasecmp((string) ($asg['staff_id'] ?? ''), $staffId) === 0) {
+                            $assignedCodes[] = strtoupper((string) ($asg['subject_code'] ?? ''));
+                        }
                     }
-                }
-                $known = array_unique(array_merge($subs, $assignedCodes));
-                if (!empty($known) && !in_array(strtoupper($subjectCode), $known, true)) {
-                    $warnings[] = "Note: {$staffId} did not previously have {$subjectCode} in their subject assignment list.";
+                    $known = array_unique(array_merge($subs, $assignedCodes));
+                    if (!empty($known) && !in_array(strtoupper($subjectCode), $known, true)) {
+                        $warnings[] = "Note: {$staffId} did not previously have {$subjectCode} in their subject assignment list.";
+                    }
                 }
                 break;
             }
@@ -351,31 +555,61 @@ function detectTimetableSlotConflict(
         if (($parts[0] ?? '') !== $year) {
             continue;
         }
-        $slotEntries = $ttObj['slots'][(string) $day][(string) $period] ?? [];
-        if (!is_array($slotEntries)) {
+        $otherStudyYr = formatStudyYearNumber((int) ($parts[2] ?? 1));
+        $otherPeriods = getEffectivePeriodsAndBreaks($ttStore, $otherStudyYr)['periods'];
+        $daySlots = $ttObj['slots'][(string) $day] ?? [];
+        if (!is_array($daySlots)) {
             continue;
         }
-        foreach ($slotEntries as $entry) {
-            $eStaff = strtoupper((string) ($entry['staff_id'] ?? ''));
-            $eRoom = strtoupper((string) ($entry['room_code'] ?? ''));
-            $eBatch = strtoupper((string) ($entry['batch'] ?? 'ALL'));
-            $classLabel = ($parts[1] ?? '') . '-S' . ($parts[2] ?? '') . ' (' . ($parts[3] ?? 'A') . ')';
 
-            if ($ttKey === $targetKey) {
-                if ($eBatch === $batchCode || $eBatch === 'ALL' || $batchCode === 'ALL') {
-                    // Updating the exact same class+batch slot overwrites cleanly, only conflict if another batch overlaps with ALL
-                    if ($eBatch !== $batchCode) {
-                        $conflicts[] = "Class {$classLabel} already has batch {$eBatch} scheduled in Day {$day} P{$period}.";
-                    }
-                }
+        foreach ($daySlots as $ePeriodStr => $slotEntries) {
+            $ePeriod = (int) $ePeriodStr;
+            if (!is_array($slotEntries)) {
                 continue;
             }
+            $defaultSlot = $otherPeriods[(string) $ePeriod] ?? ['start' => '', 'end' => ''];
 
-            if ($staffId !== '' && strcasecmp($eStaff, $staffId) === 0) {
-                $conflicts[] = "Teacher conflict: {$staffId} is already assigned to {$classLabel} during Day {$day} Period {$period}.";
-            }
-            if ($roomCode !== '' && strcasecmp($eRoom, $roomCode) === 0) {
-                $conflicts[] = "Classroom conflict: Room {$roomCode} is already occupied by {$classLabel} during Day {$day} Period {$period}.";
+            foreach ($slotEntries as $entry) {
+                $eStart = (string) ($entry['start'] ?? $defaultSlot['start'] ?? '');
+                $eEnd = (string) ($entry['end'] ?? $defaultSlot['end'] ?? '');
+                $eSMin = ttTimeToMinutes($eStart);
+                $eEMin = ttTimeToMinutes($eEnd);
+                $timeOverlaps = ($ePeriod === $period)
+                    || ($candSMin >= 0 && $candEMin > $candSMin && $eSMin >= 0 && $eEMin > $eSMin && $candSMin < $eEMin && $candEMin > $eSMin);
+                if (!$timeOverlaps) {
+                    continue;
+                }
+
+                $eStaff = strtoupper((string) ($entry['staff_id'] ?? ''));
+                $eRoom = strtoupper((string) ($entry['room_code'] ?? ''));
+                $eBatch = strtoupper((string) ($entry['batch'] ?? 'ALL'));
+                $classLabel = ($parts[1] ?? '') . '-S' . ($parts[2] ?? '') . ' (' . ($parts[3] ?? 'A') . ')';
+                $timeDesc = ($eStart !== '' && $eEnd !== '') ? "P{$ePeriod} ({$eStart}–{$eEnd})" : "Period {$ePeriod}";
+
+                if ($ttKey === $targetKey) {
+                    if ($ePeriod !== $period) {
+                        $conflicts[] = "Class timing conflict: {$classLabel} already has {$entry['subject_code']} scheduled in overlapping {$timeDesc} on {$dayName}.";
+                    } elseif ($eBatch !== $batchCode) {
+                        if ($eBatch === 'ALL' || $batchCode === 'ALL') {
+                            $conflicts[] = "Class {$classLabel} already has batch {$eBatch} scheduled in {$dayName} {$timeDesc}.";
+                        } else {
+                            if ($staffId !== '' && strcasecmp($eStaff, $staffId) === 0) {
+                                $conflicts[] = "Teacher conflict: {$staffLabel} is already assigned to batch {$eBatch} of {$classLabel} during {$dayName} {$timeDesc}.";
+                            }
+                            if ($roomCode !== '' && strcasecmp($eRoom, $roomCode) === 0) {
+                                $conflicts[] = "Classroom conflict: Room {$roomCode} is already occupied by batch {$eBatch} of {$classLabel} during {$dayName} {$timeDesc}.";
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if ($staffId !== '' && strcasecmp($eStaff, $staffId) === 0) {
+                    $conflicts[] = "Teacher conflict: {$staffLabel} is already assigned to {$classLabel} ({$entry['subject_code']}) on {$dayName} during {$timeDesc}.";
+                }
+                if ($roomCode !== '' && strcasecmp($eRoom, $roomCode) === 0) {
+                    $conflicts[] = "Classroom conflict: Room {$roomCode} is already occupied by {$classLabel} ({$entry['teacher_name']}) on {$dayName} during {$timeDesc}.";
+                }
             }
         }
     }
@@ -395,13 +629,19 @@ function saveMasterTimetableSlot(array $input, string $actorId, array $users, ar
     $staffId = strtoupper(trim((string) ($input['staff_id'] ?? '')));
     $roomCode = strtoupper(trim((string) ($input['room_code'] ?? '')));
     $batchCode = strtoupper(trim((string) ($input['batch'] ?? 'ALL'))) ?: 'ALL';
+    $startTimeIn = trim((string) ($input['start_time'] ?? ''));
+    $endTimeIn = trim((string) ($input['end_time'] ?? ''));
 
     if ($subCode === '' || $staffId === '') {
         return ['ok' => false, 'error' => 'Subject and Teacher are required to schedule a period.'];
     }
 
     $ttStore = loadTimetableStore();
-    $chk = detectTimetableSlotConflict($ttStore, $year, $dept, $sem, $div, $day, $period, $staffId, $roomCode, $batchCode, $subCode, $users, $academics);
+    $effPeriods = getEffectivePeriodsAndBreaks($ttStore, formatStudyYearNumber($sem))['periods'];
+    $slotStart = $startTimeIn !== '' ? $startTimeIn : (string) ($effPeriods[(string) $period]['start'] ?? '');
+    $slotEnd = $endTimeIn !== '' ? $endTimeIn : (string) ($effPeriods[(string) $period]['end'] ?? '');
+
+    $chk = detectTimetableSlotConflict($ttStore, $year, $dept, $sem, $div, $day, $period, $staffId, $roomCode, $batchCode, $subCode, $users, $academics, $startTimeIn, $endTimeIn);
     if (!$chk['ok']) {
         return ['ok' => false, 'error' => implode(' ', $chk['conflicts'])];
     }
@@ -410,16 +650,18 @@ function saveMasterTimetableSlot(array $input, string $actorId, array $users, ar
     $subName = (string) ($subMeta['name'] ?? $subCode);
     $subType = (string) ($subMeta['type'] ?? 'Theory');
     $teacherName = $staffId;
+    $matchedTeacher = null;
     foreach ($users['teachers'] ?? [] as $t) {
         if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
             $teacherName = (string) ($t['full_name'] ?? $t['name'] ?? $staffId);
+            $matchedTeacher = $t;
             break;
         }
     }
 
     $key = makeTimetableKey($year, $dept, $sem, $div);
     storeUpdate('timetables_v2', static function (array $store) use (
-        $key, $year, $dept, $sem, $div, $day, $period, $subCode, $subName, $subType, $staffId, $teacherName, $roomCode, $batchCode, $actorId
+        $key, $year, $dept, $sem, $div, $day, $period, $slotStart, $slotEnd, $subCode, $subName, $subType, $staffId, $teacherName, $roomCode, $batchCode, $actorId
     ): array {
         if (!isset($store['timetables'][$key])) {
             $store['timetables'][$key] = [
@@ -445,6 +687,8 @@ function saveMasterTimetableSlot(array $input, string $actorId, array $users, ar
             'teacher_name' => $teacherName,
             'room_code' => $roomCode,
             'batch' => $batchCode,
+            'start' => $slotStart,
+            'end' => $slotEnd,
             'updated_by' => $actorId,
         ];
         $store['timetables'][$key]['slots'][(string) $day][(string) $period] = $entries;
@@ -452,7 +696,6 @@ function saveMasterTimetableSlot(array $input, string $actorId, array $users, ar
         return $store;
     }, $ttStore);
 
-    // Automatically link teacher to subject assignment if not already present so attendance/marks follow cleanly
     storeUpdate('academics', static function (array $acad) use ($staffId, $dept, $sem, $subCode, $batchCode, $actorId): array {
         $asgs = $acad['teacher_assignments'] ?? [];
         $asgId = 'ta-' . substr(md5("{$staffId}|{$dept}|{$sem}|{$subCode}|{$batchCode}"), 0, 8);
@@ -480,11 +723,19 @@ function saveMasterTimetableSlot(array $input, string $actorId, array $users, ar
         return $acad;
     });
 
+    dbRunSync(static function (PDO $pdo) use ($matchedTeacher, $staffId, $dept, $sem, $day, $period, $subCode, $subName, $roomCode, $year, $div, $batchCode, $slotStart, $slotEnd): void {
+        if (is_array($matchedTeacher)) {
+            dbSyncTeacher($pdo, $matchedTeacher);
+        }
+        dbSyncTimetableSlot($pdo, $staffId, $dept, $sem, (string) $day, $period, $subCode, $subName, $roomCode, $year, $div, $batchCode, $slotStart, $slotEnd);
+    });
+
+    $timeTxt = ($slotStart !== '' && $slotEnd !== '') ? " ({$slotStart}–{$slotEnd})" : '';
     return [
         'ok' => true,
         'error' => '',
         'warnings' => $chk['warnings'],
-        'message' => "Scheduled {$subCode} ({$teacherName}" . ($roomCode !== '' ? " · {$roomCode}" : '') . ") on " . (ttDayNames()[$day] ?? "Day {$day}") . " Period {$period}.",
+        'message' => "Scheduled {$subCode} ({$teacherName}" . ($roomCode !== '' ? " · {$roomCode}" : '') . ") for {$dept} S{$sem} ({$div}) on " . (ttDayNames()[$day] ?? "Day {$day}") . " P{$period}{$timeTxt}.",
     ];
 }
 
@@ -508,6 +759,13 @@ function removeMasterTimetableSlot(string $key, int $day, int $period, string $b
         $store['timetables'][$key]['updated_at'] = date('c');
         return $store;
     }, loadTimetableStore());
+
+    $parts = explode('|', $key);
+    if (count($parts) === 4) {
+        dbRunSync(static function (PDO $pdo) use ($parts, $day, $period, $batch): void {
+            dbDeleteTimetableSlot($pdo, $parts[0], $parts[1], (int) $parts[2], $parts[3], $day, $period, $batch);
+        });
+    }
 }
 
 function setMasterTimetablePublishStatus(string $key, bool $publish, string $actorId): void
@@ -521,6 +779,42 @@ function setMasterTimetablePublishStatus(string $key, bool $publish, string $act
         }
         return $store;
     }, loadTimetableStore());
+
+    $parts = explode('|', $key);
+    if (count($parts) === 4) {
+        dbRunSync(static function (PDO $pdo) use ($parts, $publish, $actorId): void {
+            dbSyncTimetablePublishState($pdo, $parts[0], $parts[1], (int) $parts[2], $parts[3], $publish, $actorId);
+        });
+    }
+}
+
+function publishTeacherTimetables(string $staffId, string $academicYear, bool $publish, string $actorId): int
+{
+    $ttStore = loadTimetableStore();
+    $affected = [];
+    foreach ($ttStore['timetables'] ?? [] as $k => $obj) {
+        if ($academicYear !== '' && ($obj['academic_year'] ?? '') !== $academicYear) {
+            continue;
+        }
+        $hasTeacher = false;
+        foreach ($obj['slots'] ?? [] as $pMap) {
+            foreach ($pMap as $entries) {
+                foreach ($entries as $e) {
+                    if (strcasecmp((string) ($e['staff_id'] ?? ''), $staffId) === 0) {
+                        $hasTeacher = true;
+                        break 3;
+                    }
+                }
+            }
+        }
+        if ($hasTeacher) {
+            $affected[] = (string) $k;
+        }
+    }
+    foreach ($affected as $tk) {
+        setMasterTimetablePublishStatus($tk, $publish, $actorId);
+    }
+    return count($affected);
 }
 
 function deleteMasterTimetable(string $key): void
@@ -529,6 +823,13 @@ function deleteMasterTimetable(string $key): void
         unset($store['timetables'][$key]);
         return $store;
     }, loadTimetableStore());
+
+    $parts = explode('|', $key);
+    if (count($parts) === 4) {
+        dbRunSync(static function (PDO $pdo) use ($parts): void {
+            dbDeleteTimetableHeader($pdo, $parts[0], $parts[1], (int) $parts[2], $parts[3]);
+        });
+    }
 }
 
 /**
@@ -541,12 +842,16 @@ function getLiveClockPeriodState(array $ttStore, ?DateTimeImmutable $now = null)
     $nowMin = ((int) $now->format('H') * 60) + (int) $now->format('i');
     $workingDays = $ttStore['working_days'] ?? [1, 2, 3, 4, 5];
     $periods = $ttStore['periods'] ?? ttDefaultPeriodSlots();
+    $breaks = $ttStore['breaks'] ?? [];
     ksort($periods, SORT_NUMERIC);
 
     $isWorkingDay = in_array($dow, $workingDays, true);
     $currentPeriod = null;
     $remainingMins = 0;
     $nextPeriod = null;
+    $minutesToNextPeriod = 0;
+    $activeBreak = null;
+    $nextBreak = null;
 
     if ($isWorkingDay) {
         foreach ($periods as $pStr => $slot) {
@@ -561,6 +866,29 @@ function getLiveClockPeriodState(array $ttStore, ?DateTimeImmutable $now = null)
                 $remainingMins = $eMin - $nowMin;
             } elseif ($nowMin < $sMin && $nextPeriod === null) {
                 $nextPeriod = $pNum;
+                $minutesToNextPeriod = $sMin - $nowMin;
+            }
+        }
+        foreach ($breaks as $bk) {
+            $bS = ttTimeToMinutes((string) ($bk['start'] ?? ''));
+            $bE = ttTimeToMinutes((string) ($bk['end'] ?? ''));
+            if ($bS < 0 || $bE <= $bS) {
+                continue;
+            }
+            if ($nowMin >= $bS && $nowMin < $bE) {
+                $activeBreak = [
+                    'label' => (string) ($bk['label'] ?? 'Break'),
+                    'start' => (string) ($bk['start'] ?? ''),
+                    'end' => (string) ($bk['end'] ?? ''),
+                    'remaining_minutes' => $bE - $nowMin,
+                ];
+            } elseif ($nowMin < $bS && $nextBreak === null) {
+                $nextBreak = [
+                    'label' => (string) ($bk['label'] ?? 'Break'),
+                    'start' => (string) ($bk['start'] ?? ''),
+                    'end' => (string) ($bk['end'] ?? ''),
+                    'minutes_until' => $bS - $nowMin,
+                ];
             }
         }
     }
@@ -575,6 +903,9 @@ function getLiveClockPeriodState(array $ttStore, ?DateTimeImmutable $now = null)
         'current_period' => $currentPeriod,
         'remaining_minutes' => $remainingMins,
         'next_period' => $nextPeriod,
+        'minutes_to_next_period' => $minutesToNextPeriod,
+        'active_break' => $activeBreak,
+        'next_break' => $nextBreak,
     ];
 }
 
@@ -625,6 +956,7 @@ function getTeacherTimetableBundle(string $staffId, string $academicYear = '', s
     $assignedSubjects = [];
     $assignedClasses = [];
     $overlaps = [];
+    $draftSlotCount = 0;
 
     foreach ($workingDays as $d) {
         $weekly[$d] = [];
@@ -634,7 +966,17 @@ function getTeacherTimetableBundle(string $staffId, string $academicYear = '', s
         if (($ttObj['academic_year'] ?? '') !== $year) {
             continue;
         }
-        if ($publishedOnly && ($ttObj['status'] ?? 'draft') !== 'published') {
+        $isDraft = ($ttObj['status'] ?? 'draft') !== 'published';
+        if ($publishedOnly && $isDraft) {
+            foreach ($ttObj['slots'] ?? [] as $pMapTmp) {
+                foreach ($pMapTmp as $entriesTmp) {
+                    foreach ($entriesTmp as $eTmp) {
+                        if (strcasecmp((string) ($eTmp['staff_id'] ?? ''), $staffId) === 0) {
+                            $draftSlotCount++;
+                        }
+                    }
+                }
+            }
             continue;
         }
         $dept = (string) ($ttObj['department'] ?? '');
@@ -654,13 +996,19 @@ function getTeacherTimetableBundle(string $staffId, string $academicYear = '', s
                         continue;
                     }
                     $slotInfo = $periods[(string) $p] ?? ['start' => '', 'end' => '', 'label' => "Period {$p}"];
+                    $effStart = (string) ($e['start'] ?? $slotInfo['start'] ?? '');
+                    $effEnd = (string) ($e['end'] ?? $slotInfo['end'] ?? '');
+                    $studyYrNum = formatStudyYearNumber($sem);
+                    $studyYrLbl = formatStudyYearLabel($sem);
                     $item = [
                         'day' => $d,
                         'period' => $p,
-                        'start' => (string) ($slotInfo['start'] ?? ''),
-                        'end' => (string) ($slotInfo['end'] ?? ''),
+                        'start' => $effStart,
+                        'end' => $effEnd,
                         'department' => $dept,
                         'semester' => $sem,
+                        'study_year' => $studyYrNum,
+                        'study_year_label' => $studyYrLbl,
                         'division' => $div,
                         'class_label' => $classLabel,
                         'batch' => (string) ($e['batch'] ?? 'ALL'),
@@ -669,6 +1017,7 @@ function getTeacherTimetableBundle(string $staffId, string $academicYear = '', s
                         'room_code' => (string) ($e['room_code'] ?? 'TBD'),
                         'type' => (string) ($e['type'] ?? 'Theory'),
                         'status' => (string) ($ttObj['status'] ?? 'draft'),
+                        'tt_key' => (string) $ttKey,
                     ];
                     if (isset($weekly[$d][$p])) {
                         $overlaps[] = "Overlap on " . (ttDayNames()[$d] ?? "Day {$d}") . " P{$p}: {$weekly[$d][$p]['class_label']} & {$classLabel}";
@@ -686,27 +1035,43 @@ function getTeacherTimetableBundle(string $staffId, string $academicYear = '', s
     $todayClasses = $clock['is_working_day'] ? ($weekly[$todayDow] ?? []) : [];
     ksort($todayClasses, SORT_NUMERIC);
 
-    $currentClass = ($clock['current_period'] !== null && isset($todayClasses[$clock['current_period']]))
-        ? $todayClasses[$clock['current_period']]
-        : null;
+    $currentClass = null;
+    if ($clock['is_working_day']) {
+        foreach ($todayClasses as $tcItem) {
+            $sMin = ttTimeToMinutes((string) ($tcItem['start'] ?? ''));
+            $eMin = ttTimeToMinutes((string) ($tcItem['end'] ?? ''));
+            if ($sMin >= 0 && $eMin > $sMin && $clock['now_min'] >= $sMin && $clock['now_min'] < $eMin) {
+                $tcItem['remaining_minutes'] = $eMin - $clock['now_min'];
+                $currentClass = $tcItem;
+                break;
+            }
+        }
+        if ($currentClass === null && $clock['current_period'] !== null && isset($todayClasses[$clock['current_period']])) {
+            $currentClass = $todayClasses[$clock['current_period']];
+            $currentClass['remaining_minutes'] = $clock['remaining_minutes'];
+        }
+    }
 
     $completedToday = [];
     $upcomingToday = [];
     $freePeriodsToday = [];
     $nextClass = null;
+    $nextClassMinutesUntil = 0;
 
     if ($clock['is_working_day']) {
         foreach ($periods as $pStr => $slotMeta) {
             $pNum = (int) $pStr;
-            $sMin = ttTimeToMinutes((string) ($slotMeta['start'] ?? ''));
-            $eMin = ttTimeToMinutes((string) ($slotMeta['end'] ?? ''));
             if (isset($todayClasses[$pNum])) {
+                $tc = $todayClasses[$pNum];
+                $sMin = ttTimeToMinutes((string) ($tc['start'] ?: ($slotMeta['start'] ?? '')));
+                $eMin = ttTimeToMinutes((string) ($tc['end'] ?: ($slotMeta['end'] ?? '')));
                 if ($eMin > 0 && $eMin <= $clock['now_min']) {
-                    $completedToday[] = $todayClasses[$pNum];
-                } elseif ($pNum !== $clock['current_period']) {
-                    $upcomingToday[] = $todayClasses[$pNum];
-                    if ($nextClass === null && $sMin >= $clock['now_min']) {
-                        $nextClass = $todayClasses[$pNum];
+                    $completedToday[] = $tc;
+                } elseif (!$currentClass || (int) $currentClass['period'] !== $pNum) {
+                    $upcomingToday[] = $tc;
+                    if ($nextClass === null && $sMin > $clock['now_min']) {
+                        $nextClass = $tc;
+                        $nextClassMinutesUntil = $sMin - $clock['now_min'];
                     }
                 }
             } else {
@@ -715,10 +1080,15 @@ function getTeacherTimetableBundle(string $staffId, string $academicYear = '', s
         }
     }
 
-    // Weekly free periods count
     $weeklyFree = [];
+    $totalWeeklyPeriods = 0;
+    $yearsTaught = [];
     foreach ($workingDays as $d) {
         $weeklyFree[$d] = [];
+        foreach ($weekly[$d] ?? [] as $wItem) {
+            $totalWeeklyPeriods++;
+            $yearsTaught[(int) ($wItem['study_year'] ?? 1)] = (string) ($wItem['study_year_label'] ?? 'First Year');
+        }
         foreach (array_keys($periods) as $pStr) {
             $pNum = (int) $pStr;
             if (!isset($weekly[$d][$pNum])) {
@@ -726,24 +1096,32 @@ function getTeacherTimetableBundle(string $staffId, string $academicYear = '', s
             }
         }
     }
+    ksort($yearsTaught, SORT_NUMERIC);
 
+    $breaks = $ttStore['breaks'] ?? [];
     return [
         'academic_year' => $year,
         'periods' => $periods,
+        'breaks' => $breaks,
+        'timeline' => buildDailyTimelineWithBreaks($periods, $breaks),
         'working_days' => $workingDays,
         'weekly' => $weekly,
         'weekly_free' => $weeklyFree,
         'monthly' => buildMonthlyTimetableGrid($ttStore, $weekly, $yearMonth),
         'assigned_subjects' => array_values($assignedSubjects),
         'assigned_classes' => array_values($assignedClasses),
+        'academic_years_taught' => array_values($yearsTaught),
+        'total_weekly_periods' => $totalWeeklyPeriods,
         'overlaps' => $overlaps,
         'clock' => $clock,
         'today_classes' => $todayClasses,
         'current_class' => $currentClass,
         'next_class' => $nextClass,
+        'next_class_minutes_until' => $nextClassMinutesUntil,
         'completed_today' => $completedToday,
         'upcoming_today' => $upcomingToday,
         'free_periods_today' => $freePeriodsToday,
+        'draft_slot_count' => $draftSlotCount,
     ];
 }
 
@@ -798,14 +1176,18 @@ function getHODDepartmentTimetableBundle(string $deptCode, array $users, array $
                 $p = (int) $pStr;
                 $slotMeta = $periods[(string) $p] ?? ['start' => '', 'end' => ''];
                 foreach ($entries as $e) {
+                    $effStart = (string) ($e['start'] ?? $slotMeta['start'] ?? '');
+                    $effEnd = (string) ($e['end'] ?? $slotMeta['end'] ?? '');
+                    $studyYrLbl = formatStudyYearLabel($sem);
                     if ($clock['is_working_day'] && $clock['current_period'] !== null && $d === $clock['dow'] && $p === $clock['current_period']) {
                         $liveRunningClasses[] = array_merge($e, [
                             'class_label' => $classLabel,
                             'semester' => $sem,
+                            'study_year_label' => $studyYrLbl,
                             'division' => $div,
                             'period' => $p,
-                            'start' => $slotMeta['start'] ?? '',
-                            'end' => $slotMeta['end'] ?? '',
+                            'start' => $effStart,
+                            'end' => $effEnd,
                         ]);
                         if (!empty($e['room_code'])) {
                             $occupiedRooms[(string) $e['room_code']] = $classLabel;
@@ -825,6 +1207,7 @@ function getHODDepartmentTimetableBundle(string $deptCode, array $users, array $
 
                     $flatRows[] = [
                         'academic_year' => $year,
+                        'study_year_label' => $studyYrLbl,
                         'department' => $normDept,
                         'semester' => $sem,
                         'division' => $div,
@@ -832,7 +1215,7 @@ function getHODDepartmentTimetableBundle(string $deptCode, array $users, array $
                         'day' => $d,
                         'day_name' => ttDayNames()[$d] ?? "Day {$d}",
                         'period' => $p,
-                        'time' => ($slotMeta['start'] ?? '') . ' – ' . ($slotMeta['end'] ?? ''),
+                        'time' => ($effStart ?: '') . ' – ' . ($effEnd ?: ''),
                         'subject_code' => (string) ($e['subject_code'] ?? ''),
                         'subject_name' => (string) ($e['subject_name'] ?? ''),
                         'staff_id' => (string) ($e['staff_id'] ?? ''),
@@ -849,28 +1232,56 @@ function getHODDepartmentTimetableBundle(string $deptCode, array $users, array $
     usort($flatRows, static fn($a, $b) => [$a['semester'], $a['day'], $a['period']] <=> [$b['semester'], $b['day'], $b['period']]);
 
     $freeTeachersNow = [];
+    $teacherLiveStatus = [];
     foreach ($deptTeachers as $dt) {
         $sid = strtoupper((string) ($dt['staff_id'] ?? ''));
         if (!isset($busyTeachers[$sid])) {
             $freeTeachersNow[] = $dt;
         }
+        $tb = $sid !== '' ? getTeacherTimetableBundle($sid, $year, '', false) : null;
+        $teacherLiveStatus[] = [
+            'teacher' => $dt,
+            'current_class' => $tb['current_class'] ?? null,
+            'next_class' => $tb['next_class'] ?? null,
+            'weekly_periods' => (int) ($tb['total_weekly_periods'] ?? 0),
+            'assigned_classes' => $tb['assigned_classes'] ?? [],
+            'assigned_subjects' => $tb['assigned_subjects'] ?? [],
+        ];
     }
 
     $unscheduledClassesNow = [];
+    $yearSummary = [
+        'First Year' => ['label' => 'First Year (S1–S2)', 'classes' => 0, 'periods' => 0],
+        'Second Year' => ['label' => 'Second Year (S3–S4)', 'classes' => 0, 'periods' => 0],
+        'Third Year' => ['label' => 'Third Year (S5–S6)', 'classes' => 0, 'periods' => 0],
+    ];
     foreach ($classTimetables as $ttObj) {
-        $lbl = $normDept . '-S' . ($ttObj['semester'] ?? 1) . ' (' . ($ttObj['division'] ?? 'A') . ')';
+        $cSem = (int) ($ttObj['semester'] ?? 1);
+        $yKey = formatStudyYearLabel($cSem);
+        $yearSummary[$yKey]['classes']++;
+        foreach ($ttObj['slots'] ?? [] as $pMap) {
+            foreach ($pMap as $entries) {
+                $yearSummary[$yKey]['periods'] += count($entries);
+            }
+        }
+        $lbl = $normDept . '-S' . $cSem . ' (' . ($ttObj['division'] ?? 'A') . ')';
         if (!isset($scheduledClassesNow[$lbl])) {
             $unscheduledClassesNow[] = $lbl;
         }
     }
 
+    $breaks = $ttStore['breaks'] ?? [];
     return [
         'department' => $normDept,
         'academic_year' => $year,
         'periods' => $periods,
+        'breaks' => $breaks,
+        'timeline' => buildDailyTimelineWithBreaks($periods, $breaks),
         'working_days' => $workingDays,
         'clock' => $clock,
         'dept_teachers' => $deptTeachers,
+        'teacher_live_status' => $teacherLiveStatus,
+        'year_summary' => $yearSummary,
         'class_timetables' => $classTimetables,
         'filtered_rows' => $flatRows,
         'live_running' => $liveRunningClasses,
@@ -908,8 +1319,8 @@ function getStudentPublishedTimetable(string $deptCode, int $sem, string $divisi
                     $slotInfo = $periods[(string) $p] ?? ['start' => '', 'end' => ''];
                     $weekly[$d][$p] = [
                         'period' => $p,
-                        'start' => (string) ($slotInfo['start'] ?? ''),
-                        'end' => (string) ($slotInfo['end'] ?? ''),
+                        'start' => (string) ($first['start'] ?? $slotInfo['start'] ?? ''),
+                        'end' => (string) ($first['end'] ?? $slotInfo['end'] ?? ''),
                         'code' => (string) ($first['subject_code'] ?? ''),
                         'subject' => (string) ($first['subject_name'] ?? ''),
                         'teacher' => (string) ($first['teacher_name'] ?? ''),
@@ -923,10 +1334,14 @@ function getStudentPublishedTimetable(string $deptCode, int $sem, string $divisi
     }
 
     $clock = getLiveClockPeriodState($ttStore);
+    $breaks = $ttStore['breaks'] ?? [];
     return [
         'published' => $isPublished,
         'academic_year' => $year,
+        'study_year_label' => formatStudyYearLabel($sem),
         'periods' => $periods,
+        'breaks' => $breaks,
+        'timeline' => buildDailyTimelineWithBreaks($periods, $breaks),
         'working_days' => $workingDays,
         'weekly' => $weekly,
         'monthly' => buildMonthlyTimetableGrid($ttStore, $weekly, $yearMonth),

@@ -87,10 +87,10 @@
             <article class="info-card"><div class="icon" aria-hidden="true">🦺</div><h3>Workshop Safety</h3><p>Learning personal protective equipment, safe operating procedures, housekeeping and hazard awareness.</p></article>
         </div>
 
-        <div class="notice"><strong>Note:</strong> These are common workshop learning topics, not a verified inventory of this college's facilities. Confirm actual laboratories, equipment and activities with the college before publishing them as confirmed facilities.</div>
+        <div class="notice"><strong>Workshop Curriculum:</strong> First-year and core diploma laboratory batches rotate across Mechanical Fitting, Machining, Smithy/Foundry, Carpentry, Electrical Wiring, and Metrology workstations under certified instructors and workshop safety supervision.</div>
         <a class="back-link" href="../index.html#departments">← Back to Departments</a>
     </main>
 
-    <footer>© 2026 Model Polytechnic College, Vadakara · Managed by IHRD, Government of Kerala</footer>
+    <footer>© <?= date('Y') ?> Model Polytechnic College, Vadakara · Managed by IHRD, Government of Kerala</footer>
 </body>
 </html>

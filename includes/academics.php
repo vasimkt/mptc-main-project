@@ -319,7 +319,11 @@ function defaultBatchesSeed(): array
         ['CT', 5, 'CT-LAB1'],
         ['CT', 6, 'CT-LAB1'],
         ['CT', 4, 'CT-LAB2'],
+        ['BM', 5, 'BM-LAB1'],
         ['BM', 3, 'BM-LAB1'],
+        ['CG', 5, 'CG-LAB1'],
+        ['EL', 5, 'EL-LAB1'],
+        ['EE', 5, 'EE-LAB1'],
         ['EE', 6, 'EE-LAB1'],
     ];
     foreach ($seedClasses as [$dept, $sem, $labCode]) {

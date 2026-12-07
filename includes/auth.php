@@ -7,6 +7,8 @@ require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/academics.php';
 if (file_exists(__DIR__ . '/db.php')) {
     require_once __DIR__ . '/db.php';
+} elseif (file_exists(__DIR__ . '/../admin/includes/db.php')) {
+    require_once __DIR__ . '/../admin/includes/db.php';
 }
 
 const AUTH_MAX_ATTEMPTS = 5;
@@ -82,7 +84,9 @@ function startSecureSession(): void
             session_start();
             $_SESSION['flash_auth_error'] = 'Your session expired due to inactivity. Please sign in again.';
         } elseif (!isset($_SESSION['regenerated_at']) || (time() - (int) $_SESSION['regenerated_at']) > AUTH_REGEN_INTERVAL) {
-            session_regenerate_id(true);
+            if (!headers_sent()) {
+                session_regenerate_id(true);
+            }
             $_SESSION['regenerated_at'] = time();
         }
     }
@@ -310,7 +314,9 @@ function attemptLogin(string $role, string $identifier, string $password): array
 
     clearLoginAttempts($role, $cleanId);
     updateMySqlLastLoginIfAvailable((string) $matched[$idField]);
-    session_regenerate_id(true);
+    if (!headers_sent()) {
+        session_regenerate_id(true);
+    }
     rotateCsrfToken();
 
     $_SESSION['auth_user'] = [

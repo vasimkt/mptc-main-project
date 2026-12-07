@@ -2,9 +2,11 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
 require_once __DIR__ . '/../includes/admin_timetable_exam_ui.php';
+require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 $auth = requireAuth('admin', 'login.php');
+$pdo = dbSyncGetPdo();
 $cspNonce = base64_encode(random_bytes(16));
 sendSecurityHeaders($cspNonce);
 
@@ -531,7 +533,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } else {
                 storeUpdate('users', static function (array $users) use ($regNo, $newPw): array {
                     foreach ($users['students'] as &$stu) {
-                        if ($stu['reg_no'] === $regNo) {
+                        if (strcasecmp((string) ($stu['reg_no'] ?? ''), $regNo) === 0) {
                             $stu['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
                         }
                     }
@@ -545,7 +547,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $regNo = trim((string) ($_POST['reg_no'] ?? ''));
             storeUpdate('users', static function (array $users) use ($regNo): array {
                 foreach ($users['students'] as &$stu) {
-                    if ($stu['reg_no'] === $regNo) {
+                    if (strcasecmp((string) ($stu['reg_no'] ?? ''), $regNo) === 0) {
                         $stu['active'] = empty($stu['active']);
                     }
                 }
@@ -923,7 +925,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard | Model Polytechnic College, Vadakara</title>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/portal.css">
+    <link rel="stylesheet" href="../assets/portal.css?v=<?= @filemtime(__DIR__ . '/../assets/portal.css') ?: '2' ?>">
     <style nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
         .avatar-thumb {
             width: 38px;
@@ -950,19 +952,17 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
 </head>
 
 <body>
-    <header class="portal-topbar">
+    <header class="portal-topbar portal-topbar--compact">
         <a href="../index.html" class="portal-brand">
-            <img src="../assets/college-logo.png" alt="MPTC Logo">
+            <img src="../assets/college-logo.png" alt="Model Polytechnic College, Vadakara Logo" width="38" height="38">
             <div>
                 <strong>MPTC Admin Control Panel</strong>
                 <small>Model Polytechnic College, Vadakara</small>
             </div>
         </a>
         <div class="portal-userbar">
-            <a href="../resources.php" class="btn btn-secondary btn-sm">📚 Q-Banks &amp; Notes</a>
-            <a href="../login/teacher-login.php" class="btn btn-secondary btn-sm">Faculty Portal</a>
-            <a href="../login/student-login.php" class="btn btn-secondary btn-sm">Student Portal</a>
-            <span class="user-chip">🛡 <?= htmlspecialchars((string) $auth['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $auth['identifier'], ENT_QUOTES, 'UTF-8') ?>)</span>
+            <a href="../resources.php" class="btn btn-secondary btn-sm">Q-Banks &amp; Notes</a>
+            <span class="user-chip"><?= htmlspecialchars((string) $auth['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $auth['identifier'], ENT_QUOTES, 'UTF-8') ?>)</span>
             <form action="logout.php" method="POST" style="display:inline;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <button type="submit" class="btn btn-secondary btn-sm">Sign Out</button>
@@ -970,22 +970,27 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
         </div>
     </header>
 
-    <nav class="portal-tabs" aria-label="Admin dashboard sections">
-        <div class="portal-tabs-inner">
-            <a class="tab-link" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>📊 Overview</a>
-            <a class="tab-link" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>🗓 7-Period Attendance</a>
-            <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Internals &amp; Exams</a>
-            <a class="tab-link" href="?tab=subjects" <?= $tab === 'subjects' ? 'aria-current="page"' : '' ?>>📚 Subjects &amp; Labs</a>
-            <a class="tab-link" href="?tab=timetables" <?= $tab === 'timetables' ? 'aria-current="page"' : '' ?>>🕒 Master Timetable</a>
-            <a class="tab-link" href="?tab=exams" <?= $tab === 'exams' ? 'aria-current="page"' : '' ?>>🪑 Exams &amp; Seating</a>
-            <a class="tab-link" href="?tab=students" <?= $tab === 'students' ? 'aria-current="page"' : '' ?>>🎓 Students</a>
-            <a class="tab-link" href="?tab=teachers" <?= $tab === 'teachers' ? 'aria-current="page"' : '' ?>>👩‍🏫 Teachers</a>
-            <a class="tab-link" href="?tab=surveys" <?= $tab === 'surveys' ? 'aria-current="page"' : '' ?>>📋 Surveys</a>
-            <a class="tab-link" href="?tab=security" <?= $tab === 'security' ? 'aria-current="page"' : '' ?>>🔒 Security &amp; Audit</a>
+    <div class="train-nav-shell no-print" id="train-nav-shell">
+        <div class="train-nav-inner">
+            <button type="button" class="train-rail-btn train-rail-btn--prev" id="train-rail-prev" aria-label="Scroll modules left">&lsaquo;</button>
+            <nav class="train-nav" id="admin-train-nav" aria-label="Admin dashboard modules">
+                <a class="train-car" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">📊</span><span class="train-car-label">Dashboard</span></a>
+                <a class="train-car" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🗓</span><span class="train-car-label">Attendance</span></a>
+                <a class="train-car" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">📝</span><span class="train-car-label">Internals &amp; Exams</span></a>
+                <a class="train-car" href="?tab=subjects" <?= $tab === 'subjects' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">📚</span><span class="train-car-label">Subjects &amp; Labs</span></a>
+                <a class="train-car" href="?tab=timetables" <?= $tab === 'timetables' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🕒</span><span class="train-car-label">Master Timetable</span></a>
+                <a class="train-car" href="?tab=exams" <?= $tab === 'exams' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🪑</span><span class="train-car-label">Exams &amp; Seating</span></a>
+                <a class="train-car" href="?tab=students" <?= $tab === 'students' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🎓</span><span class="train-car-label">Students</span></a>
+                <a class="train-car" href="?tab=teachers" <?= $tab === 'teachers' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">👩‍🏫</span><span class="train-car-label">Teachers</span></a>
+                <a class="train-car" href="?tab=surveys" <?= $tab === 'surveys' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">📋</span><span class="train-car-label">Surveys</span></a>
+                <a class="train-car" href="?tab=security" <?= $tab === 'security' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🛡</span><span class="train-car-label">Security &amp; Audit</span></a>
+            </nav>
+            <button type="button" class="train-rail-btn train-rail-btn--next" id="train-rail-next" aria-label="Scroll modules right">&rsaquo;</button>
         </div>
-    </nav>
+    </div>
 
-    <main class="portal-main">
+    <div class="portal-layout portal-layout--topnav">
+        <main class="portal-main">
         <?php if (!empty($currentAdmin['must_change_password'])): ?>
             <div class="alert alert-warning" role="status">
                 <strong>Security Reminder:</strong> You are still using the default starter password. Please update it in the
@@ -1032,9 +1037,9 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                 <h2 class="panel-title">Student Attendance &amp; Internal Marks Snapshot</h2>
                 <p class="panel-sub">Search, filter by department, or click any column header to sort.</p>
 
-                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-                    <input type="search" class="stu-search-input" placeholder="Search reg no or name..." aria-label="Search students" style="min-height:36px; padding:6px 10px; border:1px solid #96a89f; border-radius:8px;">
-                    <select class="stu-dept-select" aria-label="Filter by department" style="min-height:36px; padding:6px 10px; border:1px solid #96a89f; border-radius:8px;">
+                <div class="filter-toolbar">
+                    <input type="search" class="stu-search-input" placeholder="Search reg no or name..." aria-label="Search students">
+                    <select class="stu-dept-select" aria-label="Filter by department">
                         <option value="">All Departments (5)</option>
                         <?php foreach ($depts as $code => $label): ?>
                             <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?></option>
@@ -1052,7 +1057,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                 <th scope="col" data-sort="3">Attended / Total Periods ↕</th>
                                 <th scope="col" data-sort="4">Overall % ↕</th>
                                 <th scope="col" data-sort="5">Attendance Mark ↕</th>
-                                <th scope="col">Actions</th>
+                                <th scope="col" class="col-actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1061,19 +1066,21 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                 $att = $sum['present_count'] + $sum['late_count'];
                             ?>
                                 <tr data-dept="<?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?>">
-                                    <td><strong><?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                    <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                                     <td><?= htmlspecialchars((string) $stu['name'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td><?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $stu['semester'], ENT_QUOTES, 'UTF-8') ?>)</td>
-                                    <td><?= $att ?> / <?= $sum['total_classes'] ?></td>
+                                    <td style="white-space:nowrap;"><?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $stu['semester'], ENT_QUOTES, 'UTF-8') ?>)</td>
+                                    <td style="white-space:nowrap;"><?= $att ?> / <?= $sum['total_classes'] ?></td>
                                     <td>
                                         <span class="badge <?= $sum['overall_pct'] >= 75 ? 'badge-p' : 'badge-a' ?>">
                                             <?= number_format((float) $sum['overall_pct'], 1) ?>%
                                         </span>
                                     </td>
-                                    <td><?= $sum['attendance_marks']['marks'] ?> / <?= $sum['attendance_marks']['max'] ?></td>
-                                    <td>
-                                        <a class="btn btn-secondary btn-sm" href="?tab=attendance&amp;student=<?= urlencode((string) $stu['reg_no']) ?>">Mark 7 Periods</a>
-                                        <a class="btn btn-secondary btn-sm" href="?tab=marks&amp;student=<?= urlencode((string) $stu['reg_no']) ?>">Marks</a>
+                                    <td style="white-space:nowrap;"><?= $sum['attendance_marks']['marks'] ?> / <?= $sum['attendance_marks']['max'] ?></td>
+                                    <td class="col-actions">
+                                        <div class="action-group">
+                                            <a class="btn btn-secondary btn-sm" href="?tab=attendance&amp;student=<?= urlencode((string) $stu['reg_no']) ?>">Mark 7 Periods</a>
+                                            <a class="btn btn-secondary btn-sm" href="?tab=marks&amp;student=<?= urlencode((string) $stu['reg_no']) ?>">Marks</a>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -1209,15 +1216,15 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     <td><strong><?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                                     <td><?= htmlspecialchars((string) $sub['name'], ENT_QUOTES, 'UTF-8') ?></td>
                                     <td colspan="4">
-                                        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                                            <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" class="form-grid-inline" style="flex:1;">
+                                        <div class="action-group">
+                                            <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" class="tbl-marks-form">
                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="action" value="save_internal">
                                                 <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="subject_code" value="<?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="number" step="0.5" name="series1" min="0" max="20" value="<?= (float) ($m['series1'] ?? 0) ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
-                                                <input type="number" step="0.5" name="series2" min="0" max="20" value="<?= (float) ($m['series2'] ?? 0) ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
-                                                <input type="number" step="0.5" name="assignment" min="0" max="10" value="<?= (float) ($m['assignment'] ?? 0) ?>" style="min-height:38px; padding:6px 8px; border:1px solid #96a89f; border-radius:8px;">
+                                                <input type="number" step="0.5" name="series1" min="0" max="20" value="<?= (float) ($m['series1'] ?? 0) ?>" class="tbl-input">
+                                                <input type="number" step="0.5" name="series2" min="0" max="20" value="<?= (float) ($m['series2'] ?? 0) ?>" class="tbl-input">
+                                                <input type="number" step="0.5" name="assignment" min="0" max="10" value="<?= (float) ($m['assignment'] ?? 0) ?>" class="tbl-input">
                                                 <button type="submit" class="btn btn-primary btn-sm">Save</button>
                                             </form>
                                             <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" onsubmit="return confirm('Delete internal marks for <?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>?');">
@@ -1344,7 +1351,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
             <h1 class="section-heading">Semester-Wise Subjects &amp; Labs (All Departments)</h1>
             <p class="section-sub">Semesters 1–6 subjects and labs — add, edit, or delete entries anytime.</p>
 
-            <div class="grid-2">
+            <div class="grid-2 grid-2--directory">
                 <div class="panel">
                     <?php if ($editingSubject): ?>
                         <h2 class="panel-title">Edit Subject / Lab (<?= htmlspecialchars((string) $editingSubject['code'], ENT_QUOTES, 'UTF-8') ?>)</h2>
@@ -1479,18 +1486,18 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                 <th scope="col">Subject / Lab</th>
                                                 <th scope="col">Type</th>
                                                 <th scope="col">Credits</th>
-                                                <th scope="col">Actions</th>
+                                                <th scope="col" class="col-actions">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php foreach ($semBuckets[$s] as $row): ?>
                                                 <tr>
-                                                    <td><strong><?= htmlspecialchars((string) ($row['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                                    <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) ($row['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
                                                     <td><?= htmlspecialchars((string) ($row['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                                                     <td><span class="badge badge-info"><?= htmlspecialchars((string) ($row['type'] ?? 'Theory'), ENT_QUOTES, 'UTF-8') ?></span></td>
-                                                    <td><?= htmlspecialchars((string) ($row['credits'] ?? '3.0'), ENT_QUOTES, 'UTF-8') ?></td>
-                                                    <td>
-                                                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                                    <td style="white-space:nowrap;"><?= htmlspecialchars((string) ($row['credits'] ?? '3.0'), ENT_QUOTES, 'UTF-8') ?></td>
+                                                    <td class="col-actions">
+                                                        <div class="action-group">
                                                             <a class="btn btn-secondary btn-sm" href="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>&amp;edit_sub=<?= urlencode((string) ($row['code'] ?? '')) ?>&amp;edit_sem=<?= $s ?>">Edit</a>
                                                             <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>" onsubmit="return confirm('Delete this subject/lab?');">
                                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1528,7 +1535,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
             <h1 class="section-heading">Student Registration &amp; Accounts</h1>
             <p class="section-sub">Add, edit, enable/disable, reset passwords, or delete student accounts across all departments.</p>
 
-            <div class="grid-2">
+            <div class="grid-2 grid-2--directory">
                 <div class="panel">
                     <?php if ($editingStudent): ?>
                         <h2 class="panel-title">Edit Student (<?= htmlspecialchars((string) $editingStudent['reg_no'], ENT_QUOTES, 'UTF-8') ?>)</h2>
@@ -1657,9 +1664,9 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
 
                 <div class="panel">
                     <h2 class="panel-title">Registered Students Directory</h2>
-                    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-                        <input type="search" class="stu-search-input" placeholder="Search reg no or name..." aria-label="Search student directory" style="min-height:36px; padding:6px 10px; border:1px solid #96a89f; border-radius:8px;">
-                        <select class="stu-dept-select" aria-label="Filter student directory by department" style="min-height:36px; padding:6px 10px; border:1px solid #96a89f; border-radius:8px;">
+                    <div class="filter-toolbar">
+                        <input type="search" class="stu-search-input" placeholder="Search reg no or name..." aria-label="Search student directory">
+                        <select class="stu-dept-select" aria-label="Filter student directory by department">
                             <option value="">All Departments (5)</option>
                             <?php foreach ($depts as $code => $label): ?>
                                 <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?></option>
@@ -1675,7 +1682,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     <th scope="col" data-sort="2">Name ↕</th>
                                     <th scope="col" data-sort="3">Dept ↕</th>
                                     <th scope="col" data-sort="4">Status ↕</th>
-                                    <th scope="col">Actions</th>
+                                    <th scope="col" class="col-actions">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1690,18 +1697,18 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                 <span class="avatar-placeholder"><?= htmlspecialchars(strtoupper(substr((string) ($stu['name'] ?? 'S'), 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                                             <?php endif; ?>
                                         </td>
-                                        <td><strong><?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                        <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                                         <td><?= htmlspecialchars((string) $stu['name'], ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td style="white-space:nowrap;"><?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?></td>
                                         <td>
                                             <span class="badge <?= !empty($stu['active']) ? 'badge-p' : 'badge-a' ?>">
                                                 <?= !empty($stu['active']) ? 'Active' : 'Disabled' ?>
                                             </span>
                                         </td>
-                                        <td>
-                                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                        <td class="col-actions">
+                                            <div class="action-group">
                                                 <a class="btn btn-secondary btn-sm" href="?tab=students&amp;edit_stu=<?= urlencode((string) $stu['reg_no']) ?>">Edit</a>
-                                                <form method="POST" action="?tab=students" style="display:inline;">
+                                                <form method="POST" action="?tab=students">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="toggle_student">
                                                     <input type="hidden" name="reg_no" value="<?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>">
@@ -1709,7 +1716,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                         <?= !empty($stu['active']) ? 'Disable' : 'Enable' ?>
                                                     </button>
                                                 </form>
-                                                <form method="POST" action="?tab=students" style="display:inline;" onsubmit="return confirm('Delete student <?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>?');">
+                                                <form method="POST" action="?tab=students" onsubmit="return confirm('Delete student <?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>?');">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_student">
                                                     <input type="hidden" name="reg_no" value="<?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>">
@@ -1740,7 +1747,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
             <h1 class="section-heading">Faculty Management &amp; Role Access</h1>
             <p class="section-sub">Add, edit, disable, reset passwords, or delete HOD, Sub HOD, Class Tutor, Lecturer, Demonstrator, and Tradesman accounts.</p>
 
-            <div class="grid-2">
+            <div class="grid-2 grid-2--directory">
                 <div class="panel">
                     <?php if ($editingTeacher): ?>
                         <h2 class="panel-title">Edit Faculty (<?= htmlspecialchars((string) $editingTeacher['staff_id'], ENT_QUOTES, 'UTF-8') ?>)</h2>
@@ -1888,7 +1895,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     <th scope="col">Name &amp; Designation</th>
                                     <th scope="col">Dept</th>
                                     <th scope="col">Role</th>
-                                    <th scope="col">Actions</th>
+                                    <th scope="col" class="col-actions">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1906,17 +1913,17 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                 <span class="avatar-placeholder"><?= htmlspecialchars(strtoupper(substr($tDisplayName, 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                                             <?php endif; ?>
                                         </td>
-                                        <td><strong><?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                        <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
                                         <td>
                                             <?= htmlspecialchars($tDisplayName, ENT_QUOTES, 'UTF-8') ?>
                                             <?php if ($tDesig !== '' && $tDesig !== $tRole): ?>
                                                 <div style="font-size:12px; color:var(--muted);"><?= htmlspecialchars($tDesig, ENT_QUOTES, 'UTF-8') ?></div>
                                             <?php endif; ?>
                                         </td>
-                                        <td><?= htmlspecialchars((string) ($t['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td style="white-space:nowrap;"><?= htmlspecialchars((string) ($t['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><span class="badge badge-info"><?= htmlspecialchars($tRole, ENT_QUOTES, 'UTF-8') ?></span></td>
-                                        <td>
-                                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                        <td class="col-actions">
+                                            <div class="action-group">
                                                 <a class="btn btn-secondary btn-sm" href="?tab=teachers&amp;edit_tch=<?= urlencode((string) ($t['staff_id'] ?? '')) ?>">Edit</a>
                                                 <form method="POST" action="?tab=teachers" onsubmit="return confirm('Delete teacher <?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1946,7 +1953,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
             <h1 class="section-heading">Student Surveys &amp; Feedback</h1>
             <p class="section-sub">Publish campus or academic surveys, toggle status, or delete surveys.</p>
 
-            <div class="grid-2">
+            <div class="grid-2 grid-2--directory">
                 <div class="panel">
                     <h2 class="panel-title">Create New Survey</h2>
                     <form method="POST" action="?tab=surveys">
@@ -1973,7 +1980,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     <th scope="col">Survey</th>
                                     <th scope="col">Responses</th>
                                     <th scope="col">Avg Rating</th>
-                                    <th scope="col">Actions</th>
+                                    <th scope="col" class="col-actions">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1987,11 +1994,11 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                             <strong><?= htmlspecialchars((string) $srv['title'], ENT_QUOTES, 'UTF-8') ?></strong><br>
                                             <small style="color:var(--muted);"><?= htmlspecialchars((string) $srv['description'], ENT_QUOTES, 'UTF-8') ?></small>
                                         </td>
-                                        <td><?= $cnt ?></td>
-                                        <td><?= $cnt > 0 ? "{$avg} / 5" : '—' ?></td>
-                                        <td>
-                                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                                <form method="POST" action="?tab=surveys" style="display:inline;">
+                                        <td style="white-space:nowrap;"><?= $cnt ?></td>
+                                        <td style="white-space:nowrap;"><?= $cnt > 0 ? "{$avg} / 5" : '—' ?></td>
+                                        <td class="col-actions">
+                                            <div class="action-group">
+                                                <form method="POST" action="?tab=surveys">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="toggle_survey">
                                                     <input type="hidden" name="survey_id" value="<?= htmlspecialchars((string) $srv['id'], ENT_QUOTES, 'UTF-8') ?>">
@@ -1999,7 +2006,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                         <?= !empty($srv['active']) ? 'Close' : 'Reopen' ?>
                                                     </button>
                                                 </form>
-                                                <form method="POST" action="?tab=surveys" style="display:inline;" onsubmit="return confirm('Delete this survey?');">
+                                                <form method="POST" action="?tab=surveys" onsubmit="return confirm('Delete this survey?');">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_survey">
                                                     <input type="hidden" name="survey_id" value="<?= htmlspecialchars((string) $srv['id'], ENT_QUOTES, 'UTF-8') ?>">
@@ -2086,8 +2093,10 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                 </div>
             </div>
         <?php endif; ?>
-    </main>
+        </main>
+    </div>
 
+    <script src="../assets/portal-ui.js?v=<?= @filemtime(__DIR__ . '/../assets/portal-ui.js') ?: '2' ?>" defer></script>
     <script nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
     (() => {
         const table = document.querySelector('.sortable-student-table');

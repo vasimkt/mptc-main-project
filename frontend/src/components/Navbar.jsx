@@ -78,9 +78,9 @@ export default function Navbar({ session }) {
   return (
     <>
       {/* Top Bar */}
-      <div className="bg-[#072219] text-emerald-100/90 text-xs border-b border-white/10">
+      <div data-surface="dark" className="bg-[#062017] text-emerald-100/90 text-xs border-b border-white/10">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
-          <span className="font-medium tracking-wide">
+          <span className="font-medium tracking-wide text-emerald-100/85">
             Institute of Human Resources Development (Govt. of Kerala)
           </span>
           <div className="flex flex-wrap items-center gap-4">
@@ -88,14 +88,14 @@ export default function Navbar({ session }) {
               href="tel:04962524920"
               className="inline-flex items-center gap-1.5 transition hover:text-white"
             >
-              <Phone className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              <Phone className="h-3.5 w-3.5 text-[#9ae6c3]" aria-hidden="true" />
               0496-2524920
             </a>
             <a
               href="mailto:mptvadakara.ihrd@gmail.com"
               className="inline-flex items-center gap-1.5 transition hover:text-white"
             >
-              <Mail className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              <Mail className="h-3.5 w-3.5 text-[#9ae6c3]" aria-hidden="true" />
               mptvadakara.ihrd@gmail.com
             </a>
           </div>
@@ -104,15 +104,16 @@ export default function Navbar({ session }) {
 
       {/* Main Sticky Navigation */}
       <header
+        data-surface={solidHeader ? 'light' : 'dark'}
         className={`sticky top-0 z-50 transition-all duration-300 ${
           solidHeader
-            ? 'border-b border-emerald-950/10 bg-white/95 shadow-sm backdrop-blur-md'
-            : 'border-b border-white/15 bg-[#0a2e22]/75 text-white backdrop-blur-md'
+            ? 'border-b border-[#0f3d2e]/10 bg-white/96 shadow-[0_4px_20px_-8px_rgba(15,61,46,0.12)] backdrop-blur-md'
+            : 'border-b border-white/12 bg-[#08271d]/90 text-white backdrop-blur-md'
         }`}
       >
         <nav
           aria-label="Primary navigation"
-          className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
+          className="mx-auto flex min-h-[4.25rem] max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8"
         >
           <Link to="/" className="group flex items-center gap-3">
             <img
@@ -185,10 +186,10 @@ export default function Navbar({ session }) {
             <li>
               <Link
                 to="/question-banks"
-                className={`ml-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+                className={`ml-1 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition active:scale-[0.98] ${
                   solidHeader
-                    ? 'bg-[#e7f2ec] text-[#0f3d2e] hover:bg-[#d5eadd]'
-                    : 'bg-white/15 text-white hover:bg-white/25'
+                    ? 'border border-[#0f3d2e]/12 bg-[#edf5f0] text-[#0f3d2e] hover:bg-[#dfece5]'
+                    : 'border border-white/22 bg-[#124534]/80 text-white hover:border-white/40 hover:bg-[#1a5c45]'
                 }`}
               >
                 <BookOpen className="h-4 w-4" aria-hidden="true" />
@@ -227,7 +228,7 @@ export default function Navbar({ session }) {
             aria-label="Open navigation menu"
             aria-expanded={drawerOpen}
             aria-controls="mobile-nav-drawer"
-            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition lg:hidden ${
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition active:scale-[0.97] lg:hidden ${
               solidHeader
                 ? 'border-emerald-900/15 bg-[#f5f7f6] text-[#0f3d2e] hover:bg-[#e7f2ec]'
                 : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
@@ -372,17 +373,17 @@ function DropdownNavItem({
         type="button"
         aria-expanded={isOpen}
         onClick={() => setOpenDropdown(isOpen ? null : id)}
-        className={`inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition active:scale-[0.98] ${
           highlight
             ? solidHeader
-              ? 'bg-[#1a5c45] text-white hover:bg-[#0f3d2e]'
-              : 'bg-white text-[#0f3d2e] hover:bg-emerald-50'
+              ? 'bg-[#1a5c45] text-white shadow-xs hover:bg-[#0f3d2e]'
+              : 'bg-white text-[#0f3d2e] shadow-xs hover:bg-[#edf5f0]'
             : solidHeader
             ? active
-              ? 'bg-[#e7f2ec] text-[#0f3d2e]'
-              : 'text-slate-700 hover:bg-[#e7f2ec] hover:text-[#0f3d2e]'
+              ? 'bg-[#edf5f0] text-[#0f3d2e]'
+              : 'text-slate-700 hover:bg-[#edf5f0] hover:text-[#0f3d2e]'
             : active
-            ? 'bg-white/20 text-white'
+            ? 'bg-white/18 text-white'
             : 'text-emerald-100 hover:bg-white/10 hover:text-white'
         }`}
       >
@@ -397,11 +398,12 @@ function DropdownNavItem({
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 8, scale: 0.98 }}
+            style={{ transformOrigin: 'top right' }}
+            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: prefersReduced ? 0 : 0.18 }}
-            className="absolute right-0 top-full mt-1.5 w-68 rounded-2xl border border-emerald-950/10 bg-white p-2 text-slate-800 shadow-xl ring-1 ring-black/5"
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+            transition={{ duration: prefersReduced ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute right-0 top-full mt-2 w-72 rounded-2xl border border-[#0f3d2e]/12 bg-white p-2 text-slate-800 shadow-[0_18px_40px_-12px_rgba(10,36,26,0.18)]"
           >
             {items.map((item) =>
               item.type === 'route' ? (

@@ -30,15 +30,15 @@ export default function DepartmentsPage({ overview }) {
             <Link
               key={dept.code}
               to={`/department/${dept.slug}`}
-              className="gsap-card group flex flex-col overflow-hidden rounded-2xl border border-emerald-950/10 bg-white shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-xl"
+              className="gsap-card academic-card group flex flex-col overflow-hidden active:scale-[0.99]"
             >
               <div className="relative h-48 overflow-hidden bg-[#0f3d2e]">
                 <img
                   src={appUrl(dept.image)}
                   alt={dept.name}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-108"
+                  className="h-full w-full object-cover transition-transform duration-400 group-hover:scale-[1.03]"
                 />
-                <span className="absolute top-3 left-3 rounded-lg bg-[#072219]/80 px-2.5 py-1 text-xs font-bold text-white">
+                <span className="absolute top-3 left-3 rounded-lg bg-[#08271d]/85 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-xs">
                   {dept.code}
                 </span>
               </div>

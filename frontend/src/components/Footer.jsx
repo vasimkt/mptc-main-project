@@ -1,18 +1,27 @@
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ExternalLink, Mail, MapPin, Phone, Smartphone } from 'lucide-react';
 import { COLLEGE_INFO } from '../data/collegeData';
 import { appUrl } from '../lib/api';
 
 export default function Footer() {
+  const prefersReduced = useReducedMotion();
   return (
-    <footer className="bg-[#072219] text-emerald-100/80">
+    <motion.footer
+      data-surface="dark"
+      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.06 }}
+      transition={{ duration: prefersReduced ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
+      className="bg-[#08271d] text-emerald-100/80"
+    >
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
           <div className="flex items-start gap-3.5">
             <img
               src={appUrl('assets/college-logo.png')}
               alt="Model Polytechnic College Logo"
-              className="h-14 w-14 shrink-0 rounded-xl bg-white p-1.5 object-contain"
+              className="h-14 w-14 shrink-0 rounded-xl bg-white p-1.5 object-contain shadow-sm"
               loading="lazy"
             />
             <div>
@@ -35,7 +44,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4 className="mb-4 inline-block border-b-2 border-[#e67e22] pb-1.5 text-sm font-bold tracking-wide text-white uppercase">
+          <h4 className="mb-4 inline-block border-b-2 border-[#c99a45] pb-1.5 text-xs font-bold tracking-wider text-white uppercase">
             Explore
           </h4>
           <ul className="space-y-2.5 text-sm">
@@ -49,7 +58,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4 className="mb-4 inline-block border-b-2 border-[#e67e22] pb-1.5 text-sm font-bold tracking-wide text-white uppercase">
+          <h4 className="mb-4 inline-block border-b-2 border-[#c99a45] pb-1.5 text-xs font-bold tracking-wider text-white uppercase">
             Departments &amp; Portals
           </h4>
           <ul className="space-y-2.5 text-sm">
@@ -61,7 +70,7 @@ export default function Footer() {
             <li className="pt-1">
               <a
                 href={appUrl('login/teacher-login.php')}
-                className="inline-flex items-center gap-1.5 font-semibold text-emerald-300 transition hover:text-white"
+                className="inline-flex items-center gap-1.5 font-semibold text-emerald-200 transition hover:text-white"
               >
                 Faculty &amp; Student Login <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
@@ -70,7 +79,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4 className="mb-4 inline-block border-b-2 border-[#e67e22] pb-1.5 text-sm font-bold tracking-wide text-white uppercase">
+          <h4 className="mb-4 inline-block border-b-2 border-[#c99a45] pb-1.5 text-xs font-bold tracking-wider text-white uppercase">
             Location &amp; Contact
           </h4>
           <ul className="space-y-3 text-sm">
@@ -97,6 +106,6 @@ export default function Footer() {
       <div className="border-t border-white/10 py-5 text-center text-xs text-emerald-200/60">
         © {new Date().getFullYear()} Model Polytechnic College, Vadakara · Managed by IHRD, Government of Kerala
       </div>
-    </footer>
+    </motion.footer>
   );
 }

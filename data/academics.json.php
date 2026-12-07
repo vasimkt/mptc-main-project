@@ -391,7 +391,7 @@
             },
             {
                 "code": "5138",
-                "name": "Full Stack \/ Application Development Lab",
+                "name": "Full Stack / Application Development Lab",
                 "semester": 5,
                 "type": "Lab",
                 "credits": 1.5
@@ -1610,7 +1610,7 @@
             },
             {
                 "code": "5138",
-                "name": "Full Stack \/ Application Development Lab",
+                "name": "Full Stack / Application Development Lab",
                 "semester": 5,
                 "type": "Lab",
                 "credits": 1.5
@@ -3294,6 +3294,138 @@
             "code": "B3",
             "name": "Batch B3",
             "lab_code": "CT-LAB1",
+            "active": true
+        },
+        {
+            "id": "bm-s5-b1",
+            "class_id": "BM-S5",
+            "department": "BM",
+            "semester": 5,
+            "code": "B1",
+            "name": "Batch B1",
+            "student_range": "1-7",
+            "lab_code": "BM-LAB1",
+            "active": true
+        },
+        {
+            "id": "bm-s5-b2",
+            "class_id": "BM-S5",
+            "department": "BM",
+            "semester": 5,
+            "code": "B2",
+            "name": "Batch B2",
+            "student_range": "8-14",
+            "lab_code": "BM-LAB1",
+            "active": true
+        },
+        {
+            "id": "bm-s5-b3",
+            "class_id": "BM-S5",
+            "department": "BM",
+            "semester": 5,
+            "code": "B3",
+            "name": "Batch B3",
+            "student_range": "15-21",
+            "lab_code": "BM-LAB1",
+            "active": true
+        },
+        {
+            "id": "el-s5-b1",
+            "class_id": "EL-S5",
+            "department": "EL",
+            "semester": 5,
+            "code": "B1",
+            "name": "Batch B1",
+            "student_range": "1-7",
+            "lab_code": "EL-LAB1",
+            "active": true
+        },
+        {
+            "id": "el-s5-b2",
+            "class_id": "EL-S5",
+            "department": "EL",
+            "semester": 5,
+            "code": "B2",
+            "name": "Batch B2",
+            "student_range": "8-14",
+            "lab_code": "EL-LAB1",
+            "active": true
+        },
+        {
+            "id": "el-s5-b3",
+            "class_id": "EL-S5",
+            "department": "EL",
+            "semester": 5,
+            "code": "B3",
+            "name": "Batch B3",
+            "student_range": "15-21",
+            "lab_code": "EL-LAB1",
+            "active": true
+        },
+        {
+            "id": "cg-s5-b1",
+            "class_id": "CG-S5",
+            "department": "CG",
+            "semester": 5,
+            "code": "B1",
+            "name": "Batch B1",
+            "student_range": "1-7",
+            "lab_code": "CG-LAB1",
+            "active": true
+        },
+        {
+            "id": "cg-s5-b2",
+            "class_id": "CG-S5",
+            "department": "CG",
+            "semester": 5,
+            "code": "B2",
+            "name": "Batch B2",
+            "student_range": "8-14",
+            "lab_code": "CG-LAB1",
+            "active": true
+        },
+        {
+            "id": "cg-s5-b3",
+            "class_id": "CG-S5",
+            "department": "CG",
+            "semester": 5,
+            "code": "B3",
+            "name": "Batch B3",
+            "student_range": "15-21",
+            "lab_code": "CG-LAB1",
+            "active": true
+        },
+        {
+            "id": "ee-s5-b1",
+            "class_id": "EE-S5",
+            "department": "EE",
+            "semester": 5,
+            "code": "B1",
+            "name": "Batch B1",
+            "student_range": "1-7",
+            "lab_code": "EE-LAB1",
+            "active": true
+        },
+        {
+            "id": "ee-s5-b2",
+            "class_id": "EE-S5",
+            "department": "EE",
+            "semester": 5,
+            "code": "B2",
+            "name": "Batch B2",
+            "student_range": "8-14",
+            "lab_code": "EE-LAB1",
+            "active": true
+        },
+        {
+            "id": "ee-s5-b3",
+            "class_id": "EE-S5",
+            "department": "EE",
+            "semester": 5,
+            "code": "B3",
+            "name": "Batch B3",
+            "student_range": "15-21",
+            "lab_code": "EE-LAB1",
             "active": true
         }
     ],

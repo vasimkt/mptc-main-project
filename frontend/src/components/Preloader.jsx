@@ -13,7 +13,7 @@ export default function Preloader() {
   useEffect(() => {
     if (!visible) return undefined;
     window.sessionStorage.setItem('mptc_intro_seen', '1');
-    const timer = window.setTimeout(() => setVisible(false), prefersReduced ? 120 : 850);
+    const timer = window.setTimeout(() => setVisible(false), prefersReduced ? 100 : 550);
     return () => window.clearTimeout(timer);
   }, [visible, prefersReduced]);
 

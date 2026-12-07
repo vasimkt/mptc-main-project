@@ -80,7 +80,7 @@ export default function ResourcesPage() {
               href={driveLinks.google_drive}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0f3d2e] hover:bg-emerald-50"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0f3d2e] shadow-[0_6px_18px_-6px_rgba(4,18,13,0.4)] transition hover:-translate-y-0.5 hover:bg-[#edf5f0]"
             >
               <Cloud className="h-4 w-4 text-[#1a5c45]" aria-hidden="true" />
               Google Drive Repository
@@ -90,9 +90,9 @@ export default function ResourcesPage() {
               href={driveLinks.onedrive}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/25 bg-[#124534]/85 px-4 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:-translate-y-0.5 hover:border-white/45 hover:bg-[#1a5c45]"
             >
-              <FileText className="h-4 w-4" aria-hidden="true" />
+              <FileText className="h-4 w-4 text-[#b8e2cc]" aria-hidden="true" />
               OneDrive Study Archive
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>

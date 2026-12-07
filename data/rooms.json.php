@@ -95,5 +95,21 @@
         "available": true,
         "room_location": "EE Workshop 01",
         "updated_at": "2026-12-06T12:48:25+05:30"
+    },
+    {
+        "id": "rm-benchhall",
+        "room_code": "BENCHHALL",
+        "room_name": "Dual Bench Hall",
+        "building_name": "Main Block",
+        "floor_number": "Ground Floor",
+        "department": "",
+        "room_type": "Classroom",
+        "rows": 3,
+        "cols": 4,
+        "seats_per_row": 2,
+        "total_seats": 24,
+        "available": true,
+        "room_location": "Main Block (Ground Floor)",
+        "updated_at": "2026-12-07T11:15:12+05:30"
     }
 ]

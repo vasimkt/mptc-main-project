@@ -232,6 +232,35 @@ function mergeCandidatesIntoExam(string $examUid, array $candidates, string $act
     return ['added' => $added, 'duplicates' => $skippedDup, 'invalid' => $invalid];
 }
 
+function parseSemesterList(string $semRaw): array
+{
+    $out = [];
+    if (preg_match_all('/\d+/', $semRaw, $matches)) {
+        foreach ($matches[0] as $numStr) {
+            $n = (int) $numStr;
+            if ($n >= 1 && $n <= 6 && !in_array($n, $out, true)) {
+                $out[] = $n;
+            }
+        }
+    }
+    return $out;
+}
+
+function areConsecutiveRegNumbers(string $regA, string $regB): bool
+{
+    $a = strtoupper(trim($regA));
+    $b = strtoupper(trim($regB));
+    if ($a === '' || $b === '' || $a === $b) {
+        return false;
+    }
+    if (preg_match('/^(.*?)(\d+)$/', $a, $ma) && preg_match('/^(.*?)(\d+)$/', $b, $mb)) {
+        if (strcasecmp($ma[1], $mb[1]) === 0) {
+            return abs((int) $ma[2] - (int) $mb[2]) === 1;
+        }
+    }
+    return false;
+}
+
 function importExamCandidatesFromDatabase(string $examUid, array $filters, array $allStudents, string $actorId): array
 {
     $fDept = strtoupper(trim((string) ($filters['department'] ?? 'ALL')));
@@ -244,11 +273,16 @@ function importExamCandidatesFromDatabase(string $examUid, array $filters, array
     $endReg = strtoupper(trim((string) ($filters['end_reg'] ?? '')));
 
     $matched = [];
+    $missingRegSkipped = 0;
     foreach ($allStudents as $stu) {
         if (empty($stu['active'])) {
             continue;
         }
         $reg = strtoupper(trim((string) ($stu['reg_no'] ?? '')));
+        if ($reg === '') {
+            $missingRegSkipped++;
+            continue;
+        }
         $sDept = normalizeDeptCode((string) ($stu['department'] ?? ''));
         $sSem = parseSemesterNumber((string) ($stu['semester'] ?? ''));
         $sBatch = strtoupper(trim((string) ($stu['batch'] ?? 'B1')));
@@ -262,10 +296,10 @@ function importExamCandidatesFromDatabase(string $examUid, array $filters, array
         if ($fBatch !== '' && $fBatch !== 'ALL' && $sBatch !== $fBatch) {
             continue;
         }
-        if ($startReg !== '' && strcmp($reg, $startReg) < 0) {
+        if ($startReg !== '' && strnatcasecmp($reg, $startReg) < 0) {
             continue;
         }
-        if ($endReg !== '' && strcmp($reg, $endReg) > 0) {
+        if ($endReg !== '' && strnatcasecmp($reg, $endReg) > 0) {
             continue;
         }
 
@@ -279,7 +313,9 @@ function importExamCandidatesFromDatabase(string $examUid, array $filters, array
         ];
     }
 
-    return mergeCandidatesIntoExam($examUid, $matched, $actorId, 'Database Intake');
+    $res = mergeCandidatesIntoExam($examUid, $matched, $actorId, 'Database Intake');
+    $res['invalid'] = ($res['invalid'] ?? 0) + $missingRegSkipped;
+    return $res;
 }
 
 function parseSpreadsheetOrCsvRows(string $rawText, ?string $uploadedTmpPath = null, string $fileName = ''): array
@@ -430,10 +466,244 @@ function removeExamCandidate(string $examUid, string $regNo, string $actorId): v
     }, loadExaminationsStore());
 }
 
+function parseExcludedRegList($raw): array
+{
+    if (is_array($raw)) {
+        $tokens = $raw;
+    } else {
+        $tokens = preg_split('/[\s,;]+/', trim((string) $raw)) ?: [];
+    }
+    $out = [];
+    foreach ($tokens as $tok) {
+        $clean = strtoupper(preg_replace('/[^A-Z0-9\-_]/i', '', trim((string) $tok)));
+        if ($clean !== '') {
+            $out[$clean] = true;
+        }
+    }
+    return array_keys($out);
+}
+
+function candidateGroupKey(array $stu, string $groupBy): string
+{
+    if ($groupBy === 'semester') {
+        return 'S' . (int) ($stu['semester'] ?? 5);
+    }
+    return strtoupper(trim((string) ($stu['department'] ?? 'GEN'))) ?: 'GEN';
+}
+
+function scoreSeatPlacement(
+    array $grid,
+    int $r,
+    int $c,
+    int $b,
+    array $candidate,
+    array $rules,
+    int $perBench = 1
+): int {
+    $groupBy = $rules['group_by'];
+    $candGrp = candidateGroupKey($candidate, $groupBy);
+    $candReg = (string) ($candidate['reg_no'] ?? '');
+    $perBench = max(1, $perBench);
+    $x = (($c - 1) * $perBench) + $b;
+    $penalty = 0;
+
+    $lookupPhys = static function (int $nr, int $nx) use ($grid, $perBench): ?array {
+        if ($nr < 1 || $nx < 1) {
+            return null;
+        }
+        $nc = intdiv($nx - 1, $perBench) + 1;
+        $nb = (($nx - 1) % $perBench) + 1;
+        return $grid[$nr][$nc][$nb] ?? null;
+    };
+
+    $checkNeighbor = static function (?array $nb, int $sameGrpWeight, bool $checkReg) use ($groupBy, $candGrp, $candReg, &$penalty): void {
+        if ($nb === null) {
+            return;
+        }
+        if ($sameGrpWeight > 0 && candidateGroupKey($nb, $groupBy) === $candGrp) {
+            $penalty += $sameGrpWeight;
+        }
+        if ($checkReg && areConsecutiveRegNumbers($candReg, (string) ($nb['reg_no'] ?? ''))) {
+            $penalty += 550;
+        }
+    };
+
+    $hW = !empty($rules['avoid_horizontal']) ? 1000 : 0;
+    $vW = !empty($rules['avoid_vertical']) ? 1000 : 0;
+    $dW = !empty($rules['avoid_diagonal']) ? 800 : 0;
+    $regChk = !empty($rules['separate_consecutive_reg']);
+
+    foreach ([$x - 1, $x + 1] as $nx) {
+        $checkNeighbor($lookupPhys($r, $nx), $hW, $regChk);
+    }
+
+    foreach ([$r - 1, $r + 1] as $nr) {
+        $checkNeighbor($lookupPhys($nr, $x), $vW, $regChk);
+    }
+
+    if ($dW > 0 || $regChk) {
+        foreach ([$r - 1, $r + 1] as $nr) {
+            foreach ([$x - 1, $x + 1] as $nx) {
+                $checkNeighbor($lookupPhys($nr, $nx), $dW, $regChk);
+            }
+        }
+    }
+
+    return $penalty;
+}
+
+function analyzeExamSeatingConstraints(array $assignments, array $selectedRooms, array $rules): array
+{
+    $groupBy = $rules['group_by'];
+    $roomBenchMap = [];
+    foreach ($selectedRooms as $rm) {
+        $code = (string) ($rm['room_code'] ?? '');
+        if ($code !== '') {
+            $roomBenchMap[$code] = max(1, (int) ($rm['seats_per_row'] ?? 1));
+        }
+    }
+    $roomMaxBenchSeen = [];
+    foreach ($assignments as $a) {
+        $rc = (string) ($a['room_code'] ?? '');
+        $b = max(1, (int) ($a['bench_slot'] ?? 1));
+        if (!isset($roomMaxBenchSeen[$rc]) || $b > $roomMaxBenchSeen[$rc]) {
+            $roomMaxBenchSeen[$rc] = $b;
+        }
+    }
+
+    $roomPhysGrids = [];
+    $groupCounts = [];
+    foreach ($assignments as $a) {
+        $rc = (string) ($a['room_code'] ?? '');
+        $perBench = $roomBenchMap[$rc] ?? ($roomMaxBenchSeen[$rc] ?? 1);
+        $r = max(1, (int) ($a['row'] ?? 1));
+        $c = max(1, (int) ($a['col'] ?? 1));
+        $b = max(1, (int) ($a['bench_slot'] ?? 1));
+        $x = (($c - 1) * $perBench) + $b;
+        $roomPhysGrids[$rc][$r][$x] = $a;
+        $g = candidateGroupKey($a, $groupBy);
+        $groupCounts[$g] = ($groupCounts[$g] ?? 0) + 1;
+    }
+
+    $horizViolations = [];
+    $vertViolations = [];
+    $diagViolations = [];
+    $regViolations = [];
+
+    $pairSeen = [];
+    $recordPair = static function (array &$bucket, string $rc, array $a, array $b, string $tag) use (&$pairSeen): void {
+        $ra = (string) ($a['reg_no'] ?? '');
+        $rb = (string) ($b['reg_no'] ?? '');
+        $k = $tag . '|' . ($ra < $rb ? "{$ra}|{$rb}" : "{$rb}|{$ra}");
+        if (isset($pairSeen[$k])) {
+            return;
+        }
+        $pairSeen[$k] = true;
+        $ba = (int) ($a['bench_slot'] ?? 1) > 1 ? 'B' . $a['bench_slot'] : '';
+        $bb = (int) ($b['bench_slot'] ?? 1) > 1 ? 'B' . $b['bench_slot'] : '';
+        $bucket[] = "{$rc}: R{$a['row']}C{$a['col']}{$ba} ({$ra}) & R{$b['row']}C{$b['col']}{$bb} ({$rb})";
+    };
+
+    foreach ($roomPhysGrids as $rc => $grid) {
+        foreach ($grid as $r => $xMap) {
+            foreach ($xMap as $x => $cur) {
+                $curGrp = candidateGroupKey($cur, $groupBy);
+                $curReg = (string) ($cur['reg_no'] ?? '');
+
+                $right = $grid[$r][$x + 1] ?? null;
+                if ($right !== null) {
+                    if (candidateGroupKey($right, $groupBy) === $curGrp) {
+                        $recordPair($horizViolations, $rc, $cur, $right, 'H');
+                    }
+                    if (areConsecutiveRegNumbers($curReg, (string) ($right['reg_no'] ?? ''))) {
+                        $recordPair($regViolations, $rc, $cur, $right, 'R');
+                    }
+                }
+
+                $down = $grid[$r + 1][$x] ?? null;
+                if ($down !== null) {
+                    if (candidateGroupKey($down, $groupBy) === $curGrp) {
+                        $recordPair($vertViolations, $rc, $cur, $down, 'V');
+                    }
+                    if (areConsecutiveRegNumbers($curReg, (string) ($down['reg_no'] ?? ''))) {
+                        $recordPair($regViolations, $rc, $cur, $down, 'R');
+                    }
+                }
+
+                foreach ([$x - 1, $x + 1] as $dx) {
+                    $diag = $grid[$r + 1][$dx] ?? null;
+                    if ($diag !== null) {
+                        if (candidateGroupKey($diag, $groupBy) === $curGrp) {
+                            $recordPair($diagViolations, $rc, $cur, $diag, 'D');
+                        }
+                        if (!empty($rules['avoid_diagonal']) && areConsecutiveRegNumbers($curReg, (string) ($diag['reg_no'] ?? ''))) {
+                            $recordPair($regViolations, $rc, $cur, $diag, 'R');
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    arsort($groupCounts);
+    $totalPlaced = count($assignments);
+    $maxGrp = (string) (array_key_first($groupCounts) ?? 'GEN');
+    $maxGrpCnt = (int) ($groupCounts[$maxGrp] ?? 0);
+    $numGroups = count($groupCounts);
+
+    $checks = [];
+    $explanations = [];
+    $allSatisfied = true;
+
+    $ruleDefs = [
+        ['key' => 'avoid_horizontal', 'label' => 'No same-group horizontal neighbors', 'violations' => $horizViolations],
+        ['key' => 'avoid_vertical', 'label' => 'No same-group vertical neighbors', 'violations' => $vertViolations],
+        ['key' => 'avoid_diagonal', 'label' => 'No same-group diagonal neighbors', 'violations' => $diagViolations],
+        ['key' => 'separate_consecutive_reg', 'label' => 'Consecutive register numbers separated', 'violations' => $regViolations],
+    ];
+
+    foreach ($ruleDefs as $rd) {
+        $enabled = !empty($rules[$rd['key']]);
+        $vCount = count($rd['violations']);
+        if (!$enabled) {
+            $checks[] = ['key' => $rd['key'], 'label' => $rd['label'], 'status' => 'disabled', 'violations' => 0, 'samples' => []];
+            continue;
+        }
+        $passed = ($vCount === 0);
+        if (!$passed) {
+            $allSatisfied = false;
+            $sampleStr = implode('; ', array_slice($rd['violations'], 0, 3));
+            if ($numGroups <= 1 && $rd['key'] !== 'separate_consecutive_reg') {
+                $explanations[] = "{$rd['label']}: {$vCount} conflict(s) cannot be avoided because all {$totalPlaced} candidate(s) belong to a single group ({$maxGrp}). ({$sampleStr})";
+            } elseif ($rd['key'] === 'avoid_diagonal' && $totalPlaced > 0 && $maxGrpCnt > (int) ceil($totalPlaced / 4)) {
+                $explanations[] = "{$rd['label']}: {$vCount} diagonal conflict(s) unavoidable — dominant group '{$maxGrp}' ({$maxGrpCnt}/{$totalPlaced} seats) exceeds strict 4-neighbor grid independence capacity (~25%). ({$sampleStr})";
+            } elseif (in_array($rd['key'], ['avoid_horizontal', 'avoid_vertical'], true) && $totalPlaced > 0 && $maxGrpCnt > (int) ceil($totalPlaced / 2)) {
+                $explanations[] = "{$rd['label']}: {$vCount} conflict(s) unavoidable — dominant group '{$maxGrp}' ({$maxGrpCnt}/{$totalPlaced} seats, " . round(($maxGrpCnt / $totalPlaced) * 100, 1) . "%) exceeds the 50% bipartite checkerboard limit. ({$sampleStr})";
+            } else {
+                $explanations[] = "{$rd['label']}: {$vCount} neighbor conflict(s) occurred due to room dimensions or group size imbalance. ({$sampleStr})";
+            }
+        }
+        $checks[] = [
+            'key' => $rd['key'],
+            'label' => $rd['label'],
+            'status' => $passed ? 'pass' : 'violated',
+            'violations' => $vCount,
+            'samples' => array_slice($rd['violations'], 0, 5),
+        ];
+    }
+
+    return [
+        'satisfied' => $allSatisfied,
+        'group_counts' => $groupCounts,
+        'checks' => $checks,
+        'explanations' => $explanations,
+    ];
+}
+
 /**
- * Intelligent Seating Arrangement Generator with strict capacity & uniqueness invariants.
+ * Intelligent Seating Arrangement Generator with multi-constraint optimization & impossibility reporting.
  */
-function generateExamSeatingArrangement(string $examUid, array $roomIds, string $strategy, string $actorId, string $versionLabel = ''): array
+function generateExamSeatingArrangement(string $examUid, array $roomIds, string $strategy, string $actorId, string $versionLabel = '', array $options = []): array
 {
     $store = loadExaminationsStore();
     if (!isset($store['exams'][$examUid])) {
@@ -442,25 +712,38 @@ function generateExamSeatingArrangement(string $examUid, array $roomIds, string 
     $exam = $store['exams'][$examUid];
     $candidates = array_values($exam['students'] ?? []);
 
-    // Deduplicate safety check by reg_no
+    $excludedRegs = parseExcludedRegList($options['excluded_regs'] ?? []);
+    $excludedLookup = array_fill_keys($excludedRegs, true);
+    $excludedApplied = [];
+
     $seenRegs = [];
     $uniqueCandidates = [];
     foreach ($candidates as $c) {
         $reg = strtoupper((string) ($c['reg_no'] ?? ''));
-        if ($reg !== '' && !isset($seenRegs[$reg])) {
-            $seenRegs[$reg] = true;
-            $uniqueCandidates[] = $c;
+        if ($reg === '' || isset($seenRegs[$reg])) {
+            continue;
         }
+        $seenRegs[$reg] = true;
+        if (isset($excludedLookup[$reg])) {
+            $excludedApplied[] = $reg;
+            continue;
+        }
+        $uniqueCandidates[] = $c;
     }
 
     if (empty($uniqueCandidates)) {
-        return ['ok' => false, 'error' => 'No eligible candidates added to this examination yet.'];
+        return ['ok' => false, 'error' => 'No eligible candidates available after deduplication/exclusions.'];
     }
 
     $allRooms = getClassrooms(true);
     $selectedRooms = [];
     foreach ($allRooms as $rm) {
         if (empty($roomIds) || in_array($rm['id'], $roomIds, true)) {
+            $rows = max(1, (int) ($rm['rows'] ?? 5));
+            $cols = max(1, (int) ($rm['cols'] ?? 6));
+            $perBench = max(1, (int) ($rm['seats_per_row'] ?? 1));
+            $geomCap = $rows * $cols * $perBench;
+            $rm['usable_seats'] = min((int) ($rm['total_seats'] ?? $geomCap), $geomCap);
             $selectedRooms[] = $rm;
         }
     }
@@ -471,7 +754,7 @@ function generateExamSeatingArrangement(string $examUid, array $roomIds, string 
 
     $totalCapacity = 0;
     foreach ($selectedRooms as $rm) {
-        $totalCapacity += (int) ($rm['total_seats'] ?? 0);
+        $totalCapacity += (int) ($rm['usable_seats'] ?? $rm['total_seats'] ?? 0);
     }
     $totalStudents = count($uniqueCandidates);
 
@@ -479,64 +762,41 @@ function generateExamSeatingArrangement(string $examUid, array $roomIds, string 
         $shortfall = $totalStudents - $totalCapacity;
         return [
             'ok' => false,
-            'error' => "Insufficient seating capacity: {$totalStudents} students require {$shortfall} additional seat(s). Available seats: {$totalCapacity}.",
+            'error' => "Insufficient seating capacity: {$totalStudents} eligible students require {$shortfall} additional seat(s). Usable seats in selected rooms: {$totalCapacity}.",
         ];
     }
 
-    // Prepare ordering according to allocation strategy
-    $strategy = in_array($strategy, ['sequential', 'department', 'mixed_dept', 'mixed_sem', 'custom'], true) ? $strategy : 'sequential';
-    $ordered = $uniqueCandidates;
+    $strategy = in_array($strategy, ['sequential', 'department', 'mixed_dept', 'mixed_sem', 'strict_separation', 'custom'], true)
+        ? $strategy
+        : 'sequential';
 
-    if ($strategy === 'sequential') {
-        usort($ordered, static fn($a, $b) => strcmp($a['reg_no'], $b['reg_no']));
-    } elseif ($strategy === 'department') {
-        usort($ordered, static fn($a, $b) => [$a['department'], $a['semester'], $a['reg_no']] <=> [$b['department'], $b['semester'], $b['reg_no']]);
-    } elseif ($strategy === 'mixed_dept' || $strategy === 'mixed_sem') {
-        $groupKey = $strategy === 'mixed_dept' ? 'department' : 'semester';
-        $buckets = [];
-        foreach ($uniqueCandidates as $c) {
-            $k = (string) ($c[$groupKey] ?? 'GEN');
-            $buckets[$k][] = $c;
-        }
-        foreach ($buckets as &$bk) {
-            usort($bk, static fn($a, $b) => strcmp($a['reg_no'], $b['reg_no']));
-        }
-        unset($bk);
-        ksort($buckets);
-        $ordered = [];
-        $bucketKeys = array_keys($buckets);
-        $remaining = $totalStudents;
-        while ($remaining > 0) {
-            foreach ($bucketKeys as $bkKey) {
-                if (!empty($buckets[$bkKey])) {
-                    $ordered[] = array_shift($buckets[$bkKey]);
-                    $remaining--;
-                }
-            }
-        }
-    } elseif ($strategy === 'custom') {
-        // Interleave departments AND spread fairly across rooms
-        usort($ordered, static fn($a, $b) => [$a['semester'], $a['department'], $a['reg_no']] <=> [$b['semester'], $b['department'], $b['reg_no']]);
-    }
+    $isSequentialRaw = ($strategy === 'sequential' || $strategy === 'department');
+    $groupBy = ($strategy === 'mixed_sem' || (($options['group_by'] ?? '') === 'semester')) ? 'semester' : 'department';
+    $rules = [
+        'group_by' => $groupBy,
+        'avoid_horizontal' => array_key_exists('avoid_horizontal', $options) ? (bool) $options['avoid_horizontal'] : !$isSequentialRaw,
+        'avoid_vertical' => array_key_exists('avoid_vertical', $options) ? (bool) $options['avoid_vertical'] : !$isSequentialRaw,
+        'avoid_diagonal' => array_key_exists('avoid_diagonal', $options) ? (bool) $options['avoid_diagonal'] : ($strategy === 'strict_separation'),
+        'separate_consecutive_reg' => array_key_exists('separate_consecutive_reg', $options) ? (bool) $options['separate_consecutive_reg'] : !$isSequentialRaw,
+    ];
+    $useConstraintPlacer = ($rules['avoid_horizontal'] || $rules['avoid_vertical'] || $rules['avoid_diagonal'] || $rules['separate_consecutive_reg']);
 
-    // Fair room distribution quotas when multiple rooms selected
     $numRooms = count($selectedRooms);
     $roomQuotas = [];
-    if ($strategy === 'custom' && $numRooms > 1) {
-        $idealPerRoom = (int) ceil($totalStudents / $numRooms);
+    if ($numRooms > 1 && ($strategy === 'custom' || $strategy === 'strict_separation' || $useConstraintPlacer)) {
         $left = $totalStudents;
+        $remRooms = $numRooms;
         foreach ($selectedRooms as $idx => $rm) {
-            $cap = (int) $rm['total_seats'];
-            $alloc = min($cap, $idealPerRoom, $left);
+            $cap = (int) $rm['usable_seats'];
+            $ideal = (int) ceil($left / max(1, $remRooms));
+            $alloc = min($cap, $ideal, $left);
             $roomQuotas[$idx] = $alloc;
             $left -= $alloc;
+            $remRooms--;
         }
-        // Assign any spillover to rooms with spare capacity
         foreach ($selectedRooms as $idx => $rm) {
-            if ($left <= 0) {
-                break;
-            }
-            $spare = (int) $rm['total_seats'] - $roomQuotas[$idx];
+            if ($left <= 0) break;
+            $spare = (int) $rm['usable_seats'] - $roomQuotas[$idx];
             if ($spare > 0) {
                 $add = min($spare, $left);
                 $roomQuotas[$idx] += $add;
@@ -546,76 +806,231 @@ function generateExamSeatingArrangement(string $examUid, array $roomIds, string 
     } else {
         $left = $totalStudents;
         foreach ($selectedRooms as $idx => $rm) {
-            $cap = (int) $rm['total_seats'];
+            $cap = (int) $rm['usable_seats'];
             $alloc = min($cap, $left);
             $roomQuotas[$idx] = $alloc;
             $left -= $alloc;
         }
     }
 
-    // Allocate exact row/col/seat positions
+    $ordered = $uniqueCandidates;
+    if ($strategy === 'department') {
+        usort($ordered, static fn($a, $b) => [$a['department'], $a['semester'], $a['reg_no']] <=> [$b['department'], $b['semester'], $b['reg_no']]);
+    } else {
+        usort($ordered, static fn($a, $b) => strnatcasecmp((string) $a['reg_no'], (string) $b['reg_no']));
+    }
+
+    $roomBuckets = array_fill(0, $numRooms, []);
+    if ($useConstraintPlacer && $numRooms > 1) {
+        $byGrp = [];
+        foreach ($ordered as $c) {
+            $byGrp[candidateGroupKey($c, $groupBy)][] = $c;
+        }
+        ksort($byGrp);
+        $interleaved = [];
+        $rem = $totalStudents;
+        while ($rem > 0) {
+            foreach ($byGrp as $gk => &$arr) {
+                if (!empty($arr)) {
+                    $interleaved[] = array_shift($arr);
+                    $rem--;
+                }
+            }
+            unset($arr);
+        }
+        $rPtr = 0;
+        foreach ($interleaved as $cand) {
+            $tries = 0;
+            while (count($roomBuckets[$rPtr]) >= ($roomQuotas[$rPtr] ?? 0) && $tries < $numRooms) {
+                $rPtr = ($rPtr + 1) % $numRooms;
+                $tries++;
+            }
+            $roomBuckets[$rPtr][] = $cand;
+            $rPtr = ($rPtr + 1) % $numRooms;
+        }
+    } else {
+        $cursor = 0;
+        foreach ($selectedRooms as $rIdx => $rm) {
+            $q = $roomQuotas[$rIdx] ?? 0;
+            $roomBuckets[$rIdx] = array_slice($ordered, $cursor, $q);
+            $cursor += $q;
+        }
+    }
+
     $assignments = [];
-    $studentCursor = 0;
     $occupiedSeatsCheck = [];
     $allocatedRegsCheck = [];
 
     foreach ($selectedRooms as $rIdx => $rm) {
-        $quota = $roomQuotas[$rIdx] ?? 0;
-        if ($quota <= 0) {
+        $roomCands = $roomBuckets[$rIdx] ?? [];
+        if (empty($roomCands)) {
             continue;
         }
         $rows = max(1, (int) ($rm['rows'] ?? 5));
         $cols = max(1, (int) ($rm['cols'] ?? 6));
         $perBench = max(1, (int) ($rm['seats_per_row'] ?? 1));
         $rmCode = (string) ($rm['room_code'] ?? '');
-        $seatNo = 0;
-        $placedInRoom = 0;
+        $usableCap = (int) ($rm['usable_seats'] ?? $rm['total_seats'] ?? ($rows * $cols * $perBench));
 
-        for ($r = 1; $r <= $rows && $placedInRoom < $quota && $studentCursor < $totalStudents; $r++) {
-            for ($c = 1; $c <= $cols && $placedInRoom < $quota && $studentCursor < $totalStudents; $c++) {
-                for ($b = 1; $b <= $perBench && $placedInRoom < $quota && $studentCursor < $totalStudents; $b++) {
-                    $seatNo++;
-                    if ($seatNo > (int) $rm['total_seats']) {
+        $seatsList = [];
+        $sNo = 0;
+        for ($r = 1; $r <= $rows && count($seatsList) < count($roomCands); $r++) {
+            for ($c = 1; $c <= $cols && count($seatsList) < count($roomCands); $c++) {
+                for ($b = 1; $b <= $perBench && count($seatsList) < count($roomCands); $b++) {
+                    $sNo++;
+                    if ($sNo > $usableCap) {
                         break 3;
                     }
-                    $stu = $ordered[$studentCursor++];
-                    $reg = (string) $stu['reg_no'];
-                    $seatCoord = "{$rmCode}|{$r}|{$c}|{$b}";
-                    if (isset($allocatedRegsCheck[$reg]) || isset($occupiedSeatsCheck[$seatCoord])) {
-                        return ['ok' => false, 'error' => 'Internal allocation invariant check failed (duplicate seat/student).'];
-                    }
-                    $allocatedRegsCheck[$reg] = true;
-                    $occupiedSeatsCheck[$seatCoord] = true;
-
-                    $assignments[] = [
-                        'reg_no' => $reg,
-                        'student_name' => (string) $stu['name'],
-                        'department' => (string) $stu['department'],
-                        'semester' => (int) ($stu['semester'] ?? 5),
-                        'division' => (string) ($stu['division'] ?? 'A'),
-                        'room_id' => (string) $rm['id'],
-                        'room_code' => $rmCode,
-                        'room_name' => (string) ($rm['room_name'] ?? $rmCode),
-                        'building_name' => (string) ($rm['building_name'] ?? ''),
-                        'floor_number' => (string) ($rm['floor_number'] ?? ''),
-                        'row' => $r,
-                        'col' => $c,
-                        'bench_slot' => $b,
-                        'seat_no' => $seatNo,
-                    ];
-                    $placedInRoom++;
+                    $seatsList[] = ['r' => $r, 'c' => $c, 'b' => $b, 'seat_no' => $sNo];
                 }
             }
+        }
+
+        $grid = [];
+        if ($useConstraintPlacer) {
+            $queues = [];
+            foreach ($roomCands as $cand) {
+                $queues[candidateGroupKey($cand, $groupBy)][] = $cand;
+            }
+            foreach ($queues as $gk => &$qArr) {
+                usort($qArr, static fn($a, $b) => strnatcasecmp((string) $a['reg_no'], (string) $b['reg_no']));
+                $nQ = count($qArr);
+                if ($nQ > 2 && !empty($rules['separate_consecutive_reg'])) {
+                    $half = (int) ceil($nQ / 2);
+                    $reord = [];
+                    for ($i = 0; $i < $half; $i++) {
+                        $reord[] = $qArr[$i];
+                        if ($i + $half < $nQ) {
+                            $reord[] = $qArr[$i + $half];
+                        }
+                    }
+                    $qArr = $reord;
+                }
+            }
+            unset($qArr);
+            uksort($queues, static fn($ga, $gb) => count($queues[$gb]) <=> count($queues[$ga]));
+            $groupOrder = array_keys($queues);
+
+            foreach ($seatsList as $seat) {
+                $r = $seat['r'];
+                $c = $seat['c'];
+                $b = $seat['b'];
+
+                $bestKey = null;
+                $bestScore = PHP_INT_MAX;
+                $parity = ($r + (($c - 1) * $perBench) + ($b - 1)) % 2;
+
+                foreach ($groupOrder as $gIdx => $gk) {
+                    if (empty($queues[$gk])) {
+                        continue;
+                    }
+                    $candPeek = $queues[$gk][0];
+                    $sc = scoreSeatPlacement($grid, $r, $c, $b, $candPeek, $rules, $perBench);
+                    $remBonus = min(45, count($queues[$gk]) * 3);
+                    $parityBonus = ($gIdx % 2 === $parity) ? 10 : 0;
+                    $net = $sc - $remBonus - $parityBonus;
+                    if ($net < $bestScore) {
+                        $bestScore = $net;
+                        $bestKey = $gk;
+                    }
+                }
+
+                if ($bestKey !== null) {
+                    $pickedIdx = 0;
+                    if (count($queues[$bestKey]) > 1 && !empty($rules['separate_consecutive_reg'])) {
+                        $sc0 = scoreSeatPlacement($grid, $r, $c, $b, $queues[$bestKey][0], $rules, $perBench);
+                        $sc1 = scoreSeatPlacement($grid, $r, $c, $b, $queues[$bestKey][1], $rules, $perBench);
+                        if ($sc1 < $sc0) {
+                            $pickedIdx = 1;
+                        }
+                    }
+                    $chosen = array_splice($queues[$bestKey], $pickedIdx, 1)[0];
+                    $grid[$r][$c][$b] = $chosen;
+                }
+            }
+
+            $numSeats = count($seatsList);
+            for ($pass = 0; $pass < 2; $pass++) {
+                $improved = false;
+                for ($i = 0; $i < $numSeats; $i++) {
+                    $sa = $seatsList[$i];
+                    $ca = $grid[$sa['r']][$sa['c']][$sa['b']] ?? null;
+                    if (!$ca) continue;
+                    $penA = scoreSeatPlacement($grid, $sa['r'], $sa['c'], $sa['b'], $ca, $rules, $perBench);
+                    if ($penA === 0) continue;
+
+                    for ($j = $i + 1; $j < $numSeats; $j++) {
+                        $sb = $seatsList[$j];
+                        $cb = $grid[$sb['r']][$sb['c']][$sb['b']] ?? null;
+                        if (!$cb || candidateGroupKey($ca, $groupBy) === candidateGroupKey($cb, $groupBy)) {
+                            continue;
+                        }
+                        $penB = scoreSeatPlacement($grid, $sb['r'], $sb['c'], $sb['b'], $cb, $rules, $perBench);
+                        $grid[$sa['r']][$sa['c']][$sa['b']] = $cb;
+                        $grid[$sb['r']][$sb['c']][$sb['b']] = $ca;
+                        $newPen = scoreSeatPlacement($grid, $sa['r'], $sa['c'], $sa['b'], $cb, $rules, $perBench)
+                                + scoreSeatPlacement($grid, $sb['r'], $sb['c'], $sb['b'], $ca, $rules, $perBench);
+                        if ($newPen < ($penA + $penB)) {
+                            $improved = true;
+                            break;
+                        }
+                        $grid[$sa['r']][$sa['c']][$sa['b']] = $ca;
+                        $grid[$sb['r']][$sb['c']][$sb['b']] = $cb;
+                    }
+                }
+                if (!$improved) break;
+            }
+        } else {
+            foreach ($seatsList as $idx => $seat) {
+                $grid[$seat['r']][$seat['c']][$seat['b']] = $roomCands[$idx];
+            }
+        }
+
+        foreach ($seatsList as $seat) {
+            $r = $seat['r'];
+            $c = $seat['c'];
+            $b = $seat['b'];
+            $stu = $grid[$r][$c][$b] ?? null;
+            if (!$stu) {
+                continue;
+            }
+            $reg = (string) $stu['reg_no'];
+            $seatCoord = "{$rmCode}|{$r}|{$c}|{$b}";
+            if (isset($allocatedRegsCheck[$reg]) || isset($occupiedSeatsCheck[$seatCoord])) {
+                return ['ok' => false, 'error' => 'Internal allocation invariant check failed (duplicate seat/student).'];
+            }
+            $allocatedRegsCheck[$reg] = true;
+            $occupiedSeatsCheck[$seatCoord] = true;
+
+            $assignments[] = [
+                'reg_no' => $reg,
+                'student_name' => (string) ($stu['name'] ?? ''),
+                'department' => (string) ($stu['department'] ?? 'CT'),
+                'semester' => (int) ($stu['semester'] ?? 5),
+                'division' => (string) ($stu['division'] ?? 'A'),
+                'room_id' => (string) $rm['id'],
+                'room_code' => $rmCode,
+                'room_name' => (string) ($rm['room_name'] ?? $rmCode),
+                'building_name' => (string) ($rm['building_name'] ?? ''),
+                'floor_number' => (string) ($rm['floor_number'] ?? ''),
+                'row' => $r,
+                'col' => $c,
+                'bench_slot' => $b,
+                'seat_no' => $seat['seat_no'],
+            ];
         }
     }
 
     if (count($assignments) !== $totalStudents) {
-        return ['ok' => false, 'error' => 'Could not allocate all candidates inside selected room grids. Verify row × col dimensions match room capacities.'];
+        return ['ok' => false, 'error' => 'Could not allocate all candidates inside selected room grids. Verify row × col × seats-per-bench matches total_seats.'];
     }
 
+    $constraintReport = analyzeExamSeatingConstraints($assignments, $selectedRooms, $rules);
     $versionId = 'ver-' . date('YmdHis') . '-' . bin2hex(random_bytes(2));
+
     storeUpdate('examinations', static function (array $store) use (
-        $examUid, $versionId, $versionLabel, $strategy, $selectedRooms, $totalStudents, $totalCapacity, $assignments, $actorId
+        $examUid, $versionId, $versionLabel, $strategy, $rules, $constraintReport, $excludedApplied,
+        $selectedRooms, $totalStudents, $totalCapacity, $assignments, $actorId
     ): array {
         $exam = &$store['exams'][$examUid];
         $nextNo = count($exam['versions'] ?? []) + 1;
@@ -625,6 +1040,9 @@ function generateExamSeatingArrangement(string $examUid, array $roomIds, string 
             'version_no' => $nextNo,
             'version_label' => $label,
             'strategy' => $strategy,
+            'rules' => $rules,
+            'constraint_report' => $constraintReport,
+            'excluded_regs' => $excludedApplied,
             'rooms_snapshot' => array_values($selectedRooms),
             'total_students' => $totalStudents,
             'total_capacity' => $totalCapacity,
@@ -634,11 +1052,18 @@ function generateExamSeatingArrangement(string $examUid, array $roomIds, string 
             'created_at' => date('c'),
         ];
         $exam['latest_version_id'] = $versionId;
-        appendExamAuditLog($exam, $actorId, 'SEATING_GENERATED', "Generated {$label}: {$totalStudents} students across " . count($selectedRooms) . " rooms.");
+        $ruleSummary = $constraintReport['satisfied'] ? 'All enabled restrictions satisfied' : (count($constraintReport['explanations']) . ' restriction warning(s)');
+        appendExamAuditLog($exam, $actorId, 'SEATING_GENERATED', "Generated {$label}: {$totalStudents} students across " . count($selectedRooms) . " rooms ({$ruleSummary}).");
         return $store;
     }, $store);
 
-    return ['ok' => true, 'error' => '', 'version_id' => $versionId];
+    return [
+        'ok' => true,
+        'error' => '',
+        'version_id' => $versionId,
+        'constraint_report' => $constraintReport,
+        'excluded_count' => count($excludedApplied),
+    ];
 }
 
 function setExamVersionPublishState(string $examUid, string $versionId, bool $publish, string $actorId): void
@@ -662,10 +1087,10 @@ function setExamVersionPublishState(string $examUid, string $versionId, bool $pu
     }, loadExaminationsStore());
 }
 
-function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, string $targetRoomCode, int $targetRow, int $targetCol, string $actorId): array
+function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, string $targetRoomCode, int $targetRow, int $targetCol, string $actorId, int $targetBench = 1): array
 {
     $error = '';
-    storeUpdate('examinations', static function (array $store) use ($examUid, $versionId, $regNo, $targetRoomCode, $targetRow, $targetCol, $actorId, &$error): array {
+    storeUpdate('examinations', static function (array $store) use ($examUid, $versionId, $regNo, $targetRoomCode, $targetRow, $targetCol, $targetBench, $actorId, &$error): array {
         if (!isset($store['exams'][$examUid])) {
             $error = 'Examination not found.';
             return $store;
@@ -697,6 +1122,8 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
             }
             $maxR = max(1, (int) ($roomMeta['rows'] ?? 5));
             $maxC = max(1, (int) ($roomMeta['cols'] ?? 6));
+            $perBench = max(1, (int) ($roomMeta['seats_per_row'] ?? 1));
+            $cleanBench = max(1, min($perBench, $targetBench));
             if ($targetRow < 1 || $targetRow > $maxR || $targetCol < 1 || $targetCol > $maxC) {
                 $error = "Seat coordinate Row {$targetRow}, Col {$targetCol} is outside {$targetRoomCode} ({$maxR}×{$maxC}).";
                 return $store;
@@ -708,7 +1135,8 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
                 if (strcasecmp((string) ($a['reg_no'] ?? ''), $regNo) === 0) {
                     $srcIdx = $idx;
                 }
-                if (strcasecmp((string) ($a['room_code'] ?? ''), $targetRoomCode) === 0 && (int) $a['row'] === $targetRow && (int) $a['col'] === $targetCol) {
+                $aBench = max(1, (int) ($a['bench_slot'] ?? 1));
+                if (strcasecmp((string) ($a['room_code'] ?? ''), $targetRoomCode) === 0 && (int) $a['row'] === $targetRow && (int) $a['col'] === $targetCol && $aBench === $cleanBench) {
                     $dstIdx = $idx;
                 }
             }
@@ -718,9 +1146,8 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
             }
 
             $srcOld = $ver['assignments'][$srcIdx];
-            $newSeatNo = (($targetRow - 1) * $maxC) + $targetCol;
+            $newSeatNo = ((($targetRow - 1) * $maxC) + ($targetCol - 1)) * $perBench + $cleanBench;
             if ($dstIdx !== null && $dstIdx !== $srcIdx) {
-                // Swap seats atomically
                 $ver['assignments'][$srcIdx]['room_id'] = (string) $roomMeta['id'];
                 $ver['assignments'][$srcIdx]['room_code'] = (string) $roomMeta['room_code'];
                 $ver['assignments'][$srcIdx]['room_name'] = (string) $roomMeta['room_name'];
@@ -728,6 +1155,7 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
                 $ver['assignments'][$srcIdx]['floor_number'] = (string) ($roomMeta['floor_number'] ?? '');
                 $ver['assignments'][$srcIdx]['row'] = $targetRow;
                 $ver['assignments'][$srcIdx]['col'] = $targetCol;
+                $ver['assignments'][$srcIdx]['bench_slot'] = $cleanBench;
                 $ver['assignments'][$srcIdx]['seat_no'] = $newSeatNo;
 
                 $ver['assignments'][$dstIdx]['room_id'] = $srcOld['room_id'];
@@ -737,10 +1165,10 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
                 $ver['assignments'][$dstIdx]['floor_number'] = $srcOld['floor_number'];
                 $ver['assignments'][$dstIdx]['row'] = $srcOld['row'];
                 $ver['assignments'][$dstIdx]['col'] = $srcOld['col'];
+                $ver['assignments'][$dstIdx]['bench_slot'] = $srcOld['bench_slot'] ?? 1;
                 $ver['assignments'][$dstIdx]['seat_no'] = $srcOld['seat_no'];
                 appendExamAuditLog($exam, $actorId, 'SEAT_SWAPPED', "Swapped {$regNo} with {$ver['assignments'][$dstIdx]['reg_no']} -> {$targetRoomCode} R{$targetRow}C{$targetCol}.");
             } else {
-                // Move to empty seat
                 $ver['assignments'][$srcIdx]['room_id'] = (string) $roomMeta['id'];
                 $ver['assignments'][$srcIdx]['room_code'] = (string) $roomMeta['room_code'];
                 $ver['assignments'][$srcIdx]['room_name'] = (string) $roomMeta['room_name'];
@@ -748,8 +1176,13 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
                 $ver['assignments'][$srcIdx]['floor_number'] = (string) ($roomMeta['floor_number'] ?? '');
                 $ver['assignments'][$srcIdx]['row'] = $targetRow;
                 $ver['assignments'][$srcIdx]['col'] = $targetCol;
+                $ver['assignments'][$srcIdx]['bench_slot'] = $cleanBench;
                 $ver['assignments'][$srcIdx]['seat_no'] = $newSeatNo;
                 appendExamAuditLog($exam, $actorId, 'SEAT_MOVED', "Moved {$regNo} to {$targetRoomCode} R{$targetRow}C{$targetCol} (Seat {$newSeatNo}).");
+            }
+
+            if (!empty($ver['rules']) && is_array($ver['rules'])) {
+                $ver['constraint_report'] = analyzeExamSeatingConstraints($ver['assignments'], $ver['rooms_snapshot'] ?? [], $ver['rules']);
             }
             break;
         }
@@ -811,7 +1244,7 @@ function getStudentPublishedExamSeating(string $regNo, string $deptCode, int $se
 
     foreach ($store['exams'] ?? [] as $exam) {
         $exDept = strtoupper(trim((string) ($exam['department'] ?? 'ALL')));
-        $exSem = parseSemesterNumber((string) ($exam['semester'] ?? '0'));
+        $exSems = parseSemesterList((string) ($exam['semester'] ?? '0'));
         $isCand = false;
         foreach ($exam['students'] ?? [] as $st) {
             if (strcasecmp((string) ($st['reg_no'] ?? ''), $regNo) === 0) {
@@ -819,7 +1252,9 @@ function getStudentPublishedExamSeating(string $regNo, string $deptCode, int $se
                 break;
             }
         }
-        $matchesClass = ($exDept === 'ALL' || normalizeDeptCode($exDept) === $normDept) && ($exSem === 0 || $exSem === $semNum);
+        $deptOk = ($exDept === 'ALL' || normalizeDeptCode($exDept) === $normDept);
+        $semOk = (empty($exSems) || in_array($semNum, $exSems, true));
+        $matchesClass = $deptOk && $semOk;
 
         if ($isCand || $matchesClass) {
             $schedules[] = $exam;

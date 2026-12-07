@@ -184,6 +184,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
     if ($action === 'mark_period_attendance') {
         $tab = 'attendance';
         $dept = normalizeDeptCode((string) ($_POST['dept'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only mark attendance within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
         $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
         $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'ALL'))) ?: 'ALL';
@@ -306,6 +309,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
     if ($action === 'save_class_marks') {
         $tab = 'marks';
         $dept = normalizeDeptCode((string) ($_POST['dept'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only enter marks within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
         $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
         $rows = $_POST['marks'] ?? [];
@@ -368,6 +374,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Permission denied for lesson plans.'];
         }
         $dept = normalizeDeptCode((string) ($_POST['dept'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only create lesson plans within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
         $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'ALL'))) ?: 'ALL';
         $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
@@ -480,6 +489,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             ? $_POST['type']
             : 'Study Notes';
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
         $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
         $provider = in_array($_POST['provider'] ?? '', ['Google Drive', 'OneDrive', 'External Link'], true)
@@ -600,6 +612,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         }
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
         if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
             return ['success' => '', 'error' => 'Sub HOD can only add subjects in their own department.'];
         }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
@@ -637,6 +652,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         }
         $targetStaffId = strtoupper(trim((string) ($_POST['target_staff_id'] ?? '')));
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
         $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
         $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'ALL'))) ?: 'ALL';
@@ -744,6 +762,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         }
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
         if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
             return ['success' => '', 'error' => 'Sub HOD can only manage batches in their own department.'];
         }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
@@ -825,6 +846,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         }
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
         if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
             return ['success' => '', 'error' => 'Sub HOD can only manage labs in their own department.'];
         }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 1)));
@@ -865,6 +889,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Only HOD or Sub HOD can assign Class Tutors.'];
         }
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
             return ['success' => '', 'error' => 'Sub HOD can only assign Class Tutors in their own department.'];
         }
@@ -915,6 +942,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $newStaffId = strtoupper(trim((string) ($_POST['staff_id'] ?? $origStaffId)));
         $fullName = trim((string) ($_POST['full_name'] ?? ''));
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $role = normalizeFacultyRole((string) ($_POST['role'] ?? 'Teacher'));
         $designation = trim((string) ($_POST['designation'] ?? '')) ?: $role;
         $assignedClass = trim((string) ($_POST['assigned_class'] ?? ''));
@@ -1028,6 +1058,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $regNo = strtoupper(trim((string) ($_POST['reg_no'] ?? $origReg)));
         $name = trim((string) ($_POST['name'] ?? ''));
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $semNum = max(1, min(6, (int) ($_POST['semester'] ?? 5)));
         $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'B1'))) ?: 'B1';
         $rollNo = (int) ($_POST['roll_no'] ?? 0);
@@ -1135,6 +1168,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete subjects.'];
         }
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
+        if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => 'You can only upload study materials within your assigned department (' . $perms['dept_scope'] . ').'];
+        }
         $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
         $sem = (int) ($_POST['semester'] ?? 0);
         if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
@@ -1176,9 +1212,35 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
 
     if ($action === 'post_note') {
         $tab = 'reports';
-        $regNo = trim((string) ($_POST['reg_no'] ?? ''));
+        $regNo = strtoupper(trim((string) ($_POST['reg_no'] ?? '')));
         $category = trim((string) ($_POST['category'] ?? 'Academic Update'));
         $message = trim((string) ($_POST['message'] ?? ''));
+
+        $targetStu = null;
+        foreach ($users['students'] ?? [] as $s) {
+            if (strcasecmp((string) ($s['reg_no'] ?? ''), $regNo) === 0) {
+                $targetStu = $s;
+                break;
+            }
+        }
+        if (!$targetStu) {
+            return ['success' => '', 'error' => 'Student register number not found.'];
+        }
+        $sDept = normalizeDeptCode((string) ($targetStu['department'] ?? ''));
+        $sSem = parseSemesterNumber((string) ($targetStu['semester'] ?? '1'));
+        if (!$perms['full_college_access'] && !($perms['full_dept_access'] && $sDept === $perms['dept_scope'])) {
+            $hasClassAccess = false;
+            foreach (getAccessibleClassesForTeacher($teacher, $perms, $academics) as $ac) {
+                if ($ac['department'] === $sDept && (int) $ac['semester'] === $sSem) {
+                    $hasClassAccess = true;
+                    break;
+                }
+            }
+            if (!$hasClassAccess) {
+                recordSecurityEvent('NOTE_IDOR_BLOCKED', $staffId, "Blocked remark on out-of-scope student {$regNo} ({$sDept} S{$sSem}).");
+                return ['success' => '', 'error' => 'You can only post academic remarks for students in your department or assigned classes.'];
+            }
+        }
         if (strlen($message) < 5 || strlen($message) > 500) {
             return ['success' => '', 'error' => 'Remark must be 5–500 characters.'];
         }

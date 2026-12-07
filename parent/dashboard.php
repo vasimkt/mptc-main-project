@@ -18,7 +18,7 @@ foreach ($users['parents'] ?? [] as $par) {
     }
 }
 
-if (!$parent) {
+if (!$parent || empty($parent['active'])) {
     destroyAuthSession();
     header('Location: ../login/parent-login.php');
     exit;
@@ -110,13 +110,13 @@ if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Parent Portal | Model Polytechnic College, Vadakara</title>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/portal.css">
+    <link rel="stylesheet" href="../assets/portal.css?v=<?= @filemtime(__DIR__ . '/../assets/portal.css') ?: '2' ?>">
 </head>
 
 <body>
     <header class="portal-topbar">
         <a href="../index.html" class="portal-brand">
-            <img src="../assets/college-logo.png" alt="MPTC Logo">
+            <img src="../assets/college-logo.png" alt="MPTC Logo" width="38" height="38">
             <div>
                 <strong>MPTC Parent Portal</strong>
                 <small>Model Polytechnic College, Vadakara</small>

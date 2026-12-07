@@ -46,14 +46,14 @@ $csrf = getCsrfToken();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login | Model Polytechnic College, Vadakara</title>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/portal.css">
+    <link rel="stylesheet" href="../assets/portal.css?v=<?= @filemtime(__DIR__ . '/../assets/portal.css') ?: '2' ?>">
 </head>
 
 <body>
     <main class="auth-shell">
         <section class="auth-card" aria-labelledby="admin-login-heading">
             <div class="auth-header">
-                <img src="../assets/college-logo.png" alt="MPTC Vadakara Logo">
+                <img src="../assets/college-logo.png" alt="MPTC Vadakara Logo" width="48" height="48">
                 <div>
                     <h1 id="admin-login-heading">Admin Portal</h1>
                     <p>Model Polytechnic College, Vadakara</p>

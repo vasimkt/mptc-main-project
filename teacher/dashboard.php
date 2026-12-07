@@ -23,7 +23,7 @@ foreach ($users['teachers'] ?? [] as $tch) {
     }
 }
 
-if (!$teacher) {
+if (!$teacher || empty($teacher['active'])) {
     destroyAuthSession();
     header('Location: ../login/teacher-login.php');
     exit;
@@ -183,7 +183,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Faculty Portal (<?= htmlspecialchars($roleName, ENT_QUOTES, 'UTF-8') ?>) | Model Polytechnic College, Vadakara</title>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/portal.css">
+    <link rel="stylesheet" href="../assets/portal.css?v=<?= @filemtime(__DIR__ . '/../assets/portal.css') ?: '2' ?>">
     <style nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
         .role-pill {
             display: inline-flex;
@@ -245,7 +245,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
             background: #dcebe2; border: 2px solid #2d5a43; flex-shrink: 0;
         }
         .profile-meta-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
             gap: 14px; margin-top: 14px;
         }
         .profile-meta-item {
@@ -263,13 +263,14 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
 <body>
     <header class="portal-topbar">
         <a href="../index.html" class="portal-brand">
-            <img src="../assets/college-logo.png" alt="MPTC Logo">
+            <img src="../assets/college-logo.png" alt="MPTC Logo" width="38" height="38">
             <div>
                 <strong>MPTC Faculty Portal</strong>
                 <small><?= htmlspecialchars($deptName, ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($teacherDept, ENT_QUOTES, 'UTF-8') ?>) · <?= htmlspecialchars($roleName, ENT_QUOTES, 'UTF-8') ?></small>
             </div>
         </a>
         <div class="portal-userbar">
+            <button type="button" class="sidebar-toggle-btn" id="btn-sidebar-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="portal-sidebar">☰ Menu</button>
             <a href="../resources.php" class="btn btn-secondary btn-sm">📚 Notes &amp; Q-Banks</a>
             <a href="?tab=profile" class="user-chip" style="text-decoration:none; color:#fff;">👩‍🏫 <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($roleName, ENT_QUOTES, 'UTF-8') ?>)</a>
             <form action="logout.php" method="POST" style="display:inline;">
@@ -279,28 +280,35 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
         </div>
     </header>
 
-    <nav class="portal-tabs" aria-label="Faculty portal sections">
-        <div class="portal-tabs-inner">
-            <a class="tab-link" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>🏠 Overview</a>
-            <a class="tab-link" href="?tab=timetable" <?= $tab === 'timetable' ? 'aria-current="page"' : '' ?>>🕒 My Timetable</a>
-            <?php if (in_array('dept_timetable', $allowedTabs, true)): ?>
-                <a class="tab-link" href="?tab=dept_timetable" <?= $tab === 'dept_timetable' ? 'aria-current="page"' : '' ?>>📅 Dept Timetables</a>
-            <?php endif; ?>
-            <a class="tab-link" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>☑ Period Attendance</a>
-            <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Marks &amp; Assessments</a>
-            <a class="tab-link" href="?tab=lessons" <?= $tab === 'lessons' ? 'aria-current="page"' : '' ?>>📖 Lesson Plans</a>
-            <a class="tab-link" href="?tab=materials" <?= $tab === 'materials' ? 'aria-current="page"' : '' ?>>📁 Notes &amp; Question Banks</a>
-            <?php if (in_array('reports', $allowedTabs, true)): ?>
-                <a class="tab-link" href="?tab=reports" <?= $tab === 'reports' ? 'aria-current="page"' : '' ?>>📊 Reports <?= $roleName === 'Class Tutor' ? '(Tutor Class)' : '' ?></a>
-            <?php endif; ?>
-            <?php if (in_array('structure', $allowedTabs, true)): ?>
-                <a class="tab-link" href="?tab=structure" <?= $tab === 'structure' ? 'aria-current="page"' : '' ?>>🏛 Structure &amp; Assignments</a>
-            <?php endif; ?>
-            <a class="tab-link" href="?tab=profile" <?= $tab === 'profile' ? 'aria-current="page"' : '' ?>>👤 Profile</a>
-        </div>
-    </nav>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+    <div class="portal-layout">
+        <aside class="portal-sidebar" id="portal-sidebar" aria-label="Faculty portal sections">
+            <nav aria-label="Faculty navigation" style="display:flex; flex-direction:column; gap:4px;">
+                <div class="sidebar-section-label">Workspace &amp; Timetables</div>
+                <a class="tab-link" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>🏠 Overview</a>
+                <a class="tab-link" href="?tab=timetable" <?= $tab === 'timetable' ? 'aria-current="page"' : '' ?>>🕒 My Timetable</a>
+                <?php if (in_array('dept_timetable', $allowedTabs, true)): ?>
+                    <a class="tab-link" href="?tab=dept_timetable" <?= $tab === 'dept_timetable' ? 'aria-current="page"' : '' ?>>📅 Dept Timetables</a>
+                <?php endif; ?>
+                <?php if (in_array('structure', $allowedTabs, true)): ?>
+                    <a class="tab-link" href="?tab=structure" <?= $tab === 'structure' ? 'aria-current="page"' : '' ?>>🏛 Structure &amp; Assignments</a>
+                <?php endif; ?>
 
-    <main class="portal-main">
+                <div class="sidebar-section-label">Classroom &amp; Grading</div>
+                <a class="tab-link" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>☑ Period Attendance</a>
+                <a class="tab-link" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>>📝 Marks &amp; Assessments</a>
+                <a class="tab-link" href="?tab=lessons" <?= $tab === 'lessons' ? 'aria-current="page"' : '' ?>>📖 Lesson Plans</a>
+                <a class="tab-link" href="?tab=materials" <?= $tab === 'materials' ? 'aria-current="page"' : '' ?>>📁 Notes &amp; Question Banks</a>
+
+                <div class="sidebar-section-label">Reports &amp; Account</div>
+                <?php if (in_array('reports', $allowedTabs, true)): ?>
+                    <a class="tab-link" href="?tab=reports" <?= $tab === 'reports' ? 'aria-current="page"' : '' ?>>📊 Reports <?= $roleName === 'Class Tutor' ? '(Tutor Class)' : '' ?></a>
+                <?php endif; ?>
+                <a class="tab-link" href="?tab=profile" <?= $tab === 'profile' ? 'aria-current="page"' : '' ?>>👤 Profile</a>
+            </nav>
+        </aside>
+
+        <main class="portal-main">
         <?php if ($flashSuccess !== ''): ?>
             <div class="alert alert-success" role="status"><?= htmlspecialchars($flashSuccess, ENT_QUOTES, 'UTF-8') ?></div>
         <?php endif; ?>
@@ -338,7 +346,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         <div style="font-size:18px; font-weight:700; margin-top:6px;">
                             Ongoing Period P<?= (int) $liveCur['period'] ?>: <?= htmlspecialchars($liveCur['subject_code'] . ' — ' . $liveCur['subject_name'], ENT_QUOTES, 'UTF-8') ?>
                         </div>
-                        <div style="font-size:13.5px; opacity:0.9;">Class: <?= htmlspecialchars($liveCur['class_label'] . ' · Room: ' . $liveCur['room_code'], ENT_QUOTES, 'UTF-8') ?> · <?= (int) $liveClk['remaining_minutes'] ?> min remaining</div>
+                        <div style="font-size:13.5px; opacity:0.9;"><?= htmlspecialchars((string) ($liveCur['study_year_label'] ?? '') . ' · Class: ' . $liveCur['class_label'] . ' · Room: ' . ($liveCur['room_code'] ?: 'TBD'), ENT_QUOTES, 'UTF-8') ?> · <?= (int) ($liveCur['remaining_minutes'] ?? $liveClk['remaining_minutes']) ?> min remaining</div>
                     <?php else: ?>
                         <div style="font-size:18px; font-weight:700; margin-top:6px;">Currently Free</div>
                         <div style="font-size:13.5px; opacity:0.9;">
@@ -386,18 +394,20 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                         <th scope="col">Class</th>
                                         <th scope="col">Batch</th>
                                         <th scope="col">Subject</th>
-                                        <th scope="col">Quick Action</th>
+                                        <th scope="col" class="col-actions">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <?php foreach ($teacherAssignments as $asg): ?>
                                         <tr>
-                                            <td><strong><?= htmlspecialchars($asg['class_id'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                            <td style="white-space:nowrap;"><strong><?= htmlspecialchars($asg['class_id'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                                             <td><span class="badge badge-info"><?= htmlspecialchars($asg['batch'], ENT_QUOTES, 'UTF-8') ?></span></td>
                                             <td><strong><?= htmlspecialchars($asg['subject_code'], ENT_QUOTES, 'UTF-8') ?></strong> — <?= htmlspecialchars($asg['subject_name'], ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td>
-                                                <a class="btn btn-secondary btn-sm" href="?tab=attendance&amp;class_id=<?= urlencode($asg['class_id']) ?>&amp;subject=<?= urlencode($asg['subject_code']) ?>&amp;batch=<?= urlencode($asg['batch']) ?>">Attendance</a>
-                                                <a class="btn btn-secondary btn-sm" href="?tab=marks&amp;class_id=<?= urlencode($asg['class_id']) ?>&amp;subject=<?= urlencode($asg['subject_code']) ?>">Marks</a>
+                                            <td class="col-actions">
+                                                <div class="action-group">
+                                                    <a class="btn btn-secondary btn-sm" href="?tab=attendance&amp;class_id=<?= urlencode($asg['class_id']) ?>&amp;subject=<?= urlencode($asg['subject_code']) ?>&amp;batch=<?= urlencode($asg['batch']) ?>">Attendance</a>
+                                                    <a class="btn btn-secondary btn-sm" href="?tab=marks&amp;class_id=<?= urlencode($asg['class_id']) ?>&amp;subject=<?= urlencode($asg['subject_code']) ?>">Marks</a>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -1453,16 +1463,16 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
 
                     <div class="table-wrapper" style="margin-top:16px; max-height:280px; overflow:auto;" tabindex="0" role="region" aria-label="Faculty directory">
                         <table class="portal-table">
-                            <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Dept</th><th scope="col">Role</th><th scope="col">Actions</th></tr></thead>
+                            <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Dept</th><th scope="col">Role</th><th scope="col" class="col-actions">Actions</th></tr></thead>
                             <tbody>
                                 <?php foreach ($deptTeachersList as $dt): ?>
                                     <tr>
-                                        <td><strong><?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                        <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
                                         <td><?= htmlspecialchars((string) ($dt['full_name'] ?? $dt['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($dt['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td style="white-space:nowrap;"><?= htmlspecialchars((string) ($dt['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><span class="badge badge-info"><?= htmlspecialchars((string) ($dt['role'] ?? 'Teacher'), ENT_QUOTES, 'UTF-8') ?></span></td>
-                                        <td>
-                                            <div style="display:flex; gap:6px;">
+                                        <td class="col-actions">
+                                            <div class="action-group">
                                                 <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_fac=<?= urlencode((string) ($dt['staff_id'] ?? '')) ?>">Edit</a>
                                                 <?php if (strcasecmp((string) ($dt['staff_id'] ?? ''), $teacherStaffId) !== 0): ?>
                                                     <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete faculty <?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
@@ -1542,15 +1552,15 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
 
                     <div class="table-wrapper" style="margin-top:16px; max-height:280px; overflow:auto;" tabindex="0" role="region" aria-label="Students directory">
                         <table class="portal-table">
-                            <thead><tr><th scope="col">PRN</th><th scope="col">Name</th><th scope="col">Class</th><th scope="col">Actions</th></tr></thead>
+                            <thead><tr><th scope="col">PRN</th><th scope="col">Name</th><th scope="col">Class</th><th scope="col" class="col-actions">Actions</th></tr></thead>
                             <tbody>
                                 <?php foreach ($deptStudentsManage as $ds): ?>
                                     <tr>
-                                        <td><strong><?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                        <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
                                         <td><?= htmlspecialchars((string) ($ds['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars(($ds['department'] ?? '') . ' · ' . ($ds['semester'] ?? '') . ' (' . ($ds['batch'] ?? 'B1') . ')', ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td>
-                                            <div style="display:flex; gap:6px;">
+                                        <td style="white-space:nowrap;"><?= htmlspecialchars(($ds['department'] ?? '') . ' · ' . ($ds['semester'] ?? '') . ' (' . ($ds['batch'] ?? 'B1') . ')', ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="col-actions">
+                                            <div class="action-group">
                                                 <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_stu=<?= urlencode((string) ($ds['reg_no'] ?? '')) ?>">Edit</a>
                                                 <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete student <?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1665,8 +1675,10 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
         ?>
 
         <?php endif; ?>
-    </main>
+        </main>
+    </div>
 
+    <script src="../assets/portal-ui.js?v=<?= @filemtime(__DIR__ . '/../assets/portal-ui.js') ?: '2' ?>" defer></script>
     <script nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
     (() => {
         const presentBoxes = Array.from(document.querySelectorAll('.att-present-cb'));

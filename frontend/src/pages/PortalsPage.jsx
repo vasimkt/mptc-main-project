@@ -84,7 +84,7 @@ export default function PortalsPage({ session }) {
           return (
             <div
               key={r.title}
-              className="flex flex-col justify-between rounded-2xl border border-emerald-950/10 bg-white p-6 shadow-xs"
+              className="academic-card flex flex-col justify-between p-6"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">

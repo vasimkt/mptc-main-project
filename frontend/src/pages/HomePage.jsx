@@ -2,12 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Award,
   Bell,
   Building2,
   Calendar,
   ChevronRight,
-  Quote,
   X,
 } from 'lucide-react';
 import HeroSection from '../components/HeroSection';
@@ -15,7 +13,6 @@ import {
   AnimatedStat,
   GsapStaggerGrid,
   PageTransition,
-  ParallaxCampusFrame,
   RevealSection,
 } from '../components/MotionPrimitives';
 import {
@@ -93,65 +90,70 @@ export default function HomePage({ overview }) {
         </div>
       </RevealSection>
 
-      {/* 3. Principal's Message (Prominent Portrait & Responsive Framing) */}
-      <RevealSection className="border-y border-[#0f3d2e]/10 bg-white py-14 sm:py-16">
+      {/* 3. Principal's Message (Clean Open Editorial Spread) */}
+      <RevealSection className="border-y border-[#0f3d2e]/10 bg-white py-16 sm:py-20 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-8 rounded-3xl border border-[#0f3d2e]/12 bg-[#f7faf8] p-5 shadow-[0_12px_36px_-14px_rgba(15,61,46,0.1)] sm:p-8 md:grid-cols-12 lg:gap-12 lg:p-10">
-            {/* Large Framed Portrait Column */}
-            <div className="mx-auto w-full max-w-[300px] sm:max-w-[340px] md:col-span-5 lg:col-span-4 lg:max-w-none">
-              <div className="group relative rounded-2xl bg-white p-2.5 shadow-[0_18px_40px_-14px_rgba(15,61,46,0.2)] ring-1 ring-[#0f3d2e]/12 transition-transform duration-300 hover:-translate-y-1">
-                <ParallaxCampusFrame className="rounded-xl bg-[#edf5f0]">
-                  <img
-                    src={COLLEGE_INFO.principal.photoUrl}
-                    alt={`${COLLEGE_INFO.principal.name}, Principal`}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.src = appUrl(COLLEGE_INFO.principal.fallbackPhoto);
-                    }}
-                    className="aspect-[4/5] w-full rounded-xl object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
-                  />
-                </ParallaxCampusFrame>
-                <div className="mt-3 rounded-xl bg-[#0f3d2e] px-4 py-3 text-center text-white sm:text-left">
-                  <h3 className="font-serif text-xl tracking-wide text-white">
-                    {COLLEGE_INFO.principal.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs font-medium text-[#b8e2cc]">
-                    {COLLEGE_INFO.principal.designation} · {COLLEGE_INFO.shortName}
-                  </p>
-                </div>
+          <div className="grid items-center gap-10 md:grid-cols-12 lg:gap-16">
+            {/* Large, Borderless Architectural Portrait Column */}
+            <div className="mx-auto w-full max-w-[340px] sm:max-w-[380px] md:col-span-5 md:max-w-none">
+              <div className="relative isolate">
+                <div
+                  className="pointer-events-none absolute -right-3 -bottom-3 -z-10 h-full w-full rounded-2xl bg-[#e7f2ec] sm:-right-4 sm:-bottom-4"
+                  aria-hidden="true"
+                />
+                <img
+                  src={COLLEGE_INFO.principal.photoUrl}
+                  alt={`${COLLEGE_INFO.principal.name}, Principal`}
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.src = appUrl(COLLEGE_INFO.principal.fallbackPhoto);
+                  }}
+                  className="aspect-[4/5] w-full rounded-2xl bg-[#edf5f0] object-cover object-[center_18%] shadow-[0_24px_60px_-20px_rgba(15,61,46,0.28)] ring-1 ring-[#0f3d2e]/12"
+                />
               </div>
             </div>
 
-            {/* Balanced Message Column */}
-            <div className="md:col-span-7 lg:col-span-8">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f2ec] px-3 py-1 text-xs font-bold tracking-widest text-[#1a5c45] uppercase">
-                <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                From the Principal’s Desk
-              </span>
-              <h2 className="mt-3 font-serif text-3xl text-[#0f3d2e] sm:text-4xl">
-                Message from the Principal
-              </h2>
-              <blockquote className="mt-5 flex gap-3.5 rounded-2xl border border-[#0f3d2e]/10 border-l-4 border-l-[#1a5c45] bg-white p-5 shadow-2xs sm:p-6">
-                <Quote className="h-6 w-6 shrink-0 text-[#1a5c45]/75" aria-hidden="true" />
-                <p className="font-serif text-xl italic leading-snug text-[#0f3d2e] sm:text-2xl">
-                  “{COLLEGE_INFO.principal.quote}”
+            {/* Clean Editorial Quote & Signature Column */}
+            <div className="md:col-span-7">
+              <div className="mb-4 inline-flex items-center gap-3 text-xs font-bold tracking-[0.16em] text-[#1a5c45] uppercase">
+                <span className="inline-block h-px w-8 bg-[#c99a45]" aria-hidden="true" />
+                <span>From the Principal’s Desk</span>
+              </div>
+
+              <blockquote className="relative border-l-2 border-[#1a5c45]/45 pl-5 sm:pl-7">
+                <span
+                  aria-hidden="true"
+                  className="font-serif text-5xl leading-none text-[#1a5c45]/25 select-none"
+                >
+                  “
+                </span>
+                <p className="-mt-4 font-serif text-2xl leading-[1.32] text-[#0f3d2e] sm:text-3xl lg:text-[2.1rem]">
+                  {COLLEGE_INFO.principal.quote}
                 </p>
               </blockquote>
-              <p className="text-pretty-copy mt-5 text-sm leading-relaxed text-slate-600 sm:text-base">
+
+              <p className="text-pretty-copy mt-6 max-w-[54ch] text-base leading-relaxed text-slate-600">
                 {COLLEGE_INFO.principal.paragraphs[0]}
               </p>
-              <div className="mt-6 flex flex-wrap items-center gap-4">
+
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#0f3d2e]/12 pt-6">
+                <div>
+                  <h2 className="font-serif text-2xl text-[#0f3d2e] sm:text-[1.75rem]">
+                    {COLLEGE_INFO.principal.name}
+                  </h2>
+                  <p className="mt-0.5 text-sm font-medium text-[#1a5c45]">
+                    {COLLEGE_INFO.principal.designation} · {COLLEGE_INFO.name}
+                  </p>
+                </div>
+
                 <Link
                   to="/administration-info/principal"
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0f3d2e] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:-translate-y-0.5 hover:bg-[#1a5c45]"
+                  className="group inline-flex items-center gap-2 text-sm font-semibold text-[#0f3d2e] transition hover:text-[#1a5c45]"
                 >
-                  Read Full Message <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/administration-info/organization-chart"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1a5c45] transition hover:text-[#0f3d2e] hover:underline"
-                >
-                  Organization Chart →
+                  <span className="border-b border-[#0f3d2e]/30 pb-0.5 group-hover:border-[#1a5c45]">
+                    Read Full Message
+                  </span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </Link>
               </div>
             </div>

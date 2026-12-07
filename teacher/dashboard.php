@@ -272,7 +272,6 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
         </a>
         <div class="portal-userbar">
             <button type="button" class="sidebar-toggle-btn" id="btn-sidebar-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="portal-sidebar">☰ Menu</button>
-            <a href="../resources.php" class="btn btn-secondary btn-sm">📚 Notes &amp; Q-Banks</a>
             <a href="?tab=profile" class="user-chip" style="text-decoration:none; color:#fff;">👩‍🏫 <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($roleName, ENT_QUOTES, 'UTF-8') ?>)</a>
             <form action="logout.php" method="POST" style="display:inline;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">

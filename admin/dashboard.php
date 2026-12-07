@@ -1096,7 +1096,6 @@ foreach ($users['admins'] ?? [] as $adm) {
             </div>
         </a>
         <div class="portal-userbar">
-            <a href="../resources.php" class="btn btn-secondary btn-sm">Q-Banks &amp; Notes</a>
             <span class="user-chip"><?= htmlspecialchars((string) $auth['name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $auth['identifier'], ENT_QUOTES, 'UTF-8') ?>)</span>
             <form action="logout.php" method="POST" style="display:inline;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">

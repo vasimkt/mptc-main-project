@@ -446,3 +446,15 @@ CREATE TABLE IF NOT EXISTS examination_audit_logs (
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (examination_id) REFERENCES examinations(id) ON DELETE CASCADE
 );
+
+-- ====================== WEBSITE PUBLIC ENQUIRIES ======================
+CREATE TABLE IF NOT EXISTS public_enquiries (
+    id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    enquiry_uid  VARCHAR(40)  NOT NULL UNIQUE,
+    full_name    VARCHAR(120) NOT NULL,
+    email        VARCHAR(150) NOT NULL,
+    phone        VARCHAR(30)  NULL,
+    topic        VARCHAR(120) NOT NULL DEFAULT 'General Enquiry',
+    message      TEXT         NOT NULL,
+    created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

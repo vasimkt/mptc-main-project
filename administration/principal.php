@@ -47,8 +47,9 @@ require __DIR__ . '/../includes/header.php';
 
             <div class="principal-image">
                 <img
-                    src="https://mptcvadakara.ac.in/staff/principal.jpg"
+                    src="../assets/principal.jpg"
                     alt="Deepa M Kuruvilla, Principal of Model Polytechnic College, Vadakara"
+                    onerror="this.onerror=null;this.src='../assets/college-building.webp';"
                     loading="lazy"
                 >
             </div>

@@ -102,7 +102,7 @@ export default function HomePage({ overview }) {
                   aria-hidden="true"
                 />
                 <img
-                  src={COLLEGE_INFO.principal.photoUrl}
+                  src={appUrl(COLLEGE_INFO.principal.photoUrl)}
                   alt={`${COLLEGE_INFO.principal.name}, Principal`}
                   loading="lazy"
                   onError={(e) => {

@@ -790,6 +790,9 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                                         <strong><?= htmlspecialchars(($mat['subject_code'] ?? '') . ' · Semester ' . ($mat['semester'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
                                     </p>
                                     <p style="font-size:13px; color:var(--ink);"><?= htmlspecialchars((string) ($mat['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
+                                    <div style="font-size:12px; font-weight:600; color:var(--accent-dark); background:var(--accent-soft); border:1px solid #cce0d5; border-radius:8px; padding:6px 10px; margin:10px 0 4px;">
+                                        👩‍🏫 <?= htmlspecialchars(formatStudyMaterialUploaderRemark($mat), ENT_QUOTES, 'UTF-8') ?>
+                                    </div>
                                 </div>
                                 <a class="btn btn-primary btn-sm" href="<?= htmlspecialchars((string) ($mat['url'] ?? '#'), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">View / Download ↗</a>
                             </article>

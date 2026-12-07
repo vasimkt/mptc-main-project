@@ -1063,6 +1063,401 @@ function canTeacherAccessClassSubject(
 }
 
 /**
+ * Determine which users a logged-in Admin or Faculty member may reset passwords for,
+ * strictly enforcing role priority and department/class scope:
+ *   Priority 5: College Admin (All 5 departments, all students & all faculty tiers)
+ *   Priority 4: HOD (Own department students + Sub HOD / Class Tutor / Teacher / Lab Asst in own dept)
+ *   Priority 3: Sub HOD (Own department students + Class Tutor / Teacher / Lab Asst in own dept)
+ *   Priority 2: Class Tutor (Students in assigned tutor class(es) only; no faculty resets)
+ *   Priority 1: Teacher / Lab Assistant (Self password change only; no resets for others)
+ */
+function getActorPasswordResetCapabilities(string $actorKind, ?array $actor = null, ?array $academics = null): array
+{
+    if ($academics === null) {
+        $academics = storeRead('academics', []);
+    }
+
+    if ($actorKind === 'admin') {
+        return [
+            'actor_kind' => 'admin',
+            'actor_priority' => 5,
+            'actor_role' => 'College Admin',
+            'dept_scope' => '',
+            'full_college_access' => true,
+            'tutor_classes' => [],
+            'can_reset_students' => true,
+            'can_reset_faculty' => true,
+            'max_faculty_priority' => 4,
+            'summary' => 'College Admin (Priority 5) — Can reset passwords across all 5 departments, students, and all faculty priorities.',
+        ];
+    }
+
+    if ($actorKind !== 'teacher' || !$actor) {
+        return [
+            'actor_kind' => $actorKind,
+            'actor_priority' => 0,
+            'actor_role' => ucfirst($actorKind),
+            'dept_scope' => '',
+            'full_college_access' => false,
+            'tutor_classes' => [],
+            'can_reset_students' => false,
+            'can_reset_faculty' => false,
+            'max_faculty_priority' => 0,
+            'summary' => 'Self-service account access only.',
+        ];
+    }
+
+    $perms = getFacultyRolePermissions($actor, $academics);
+    $priority = !empty($perms['full_college_access']) ? 5 : (int) ($perms['priority'] ?? 1);
+    $deptScope = normalizeDeptCode((string) ($perms['dept_scope'] ?? ($actor['department'] ?? '')));
+    $tutorClasses = $perms['tutor_classes'] ?? [];
+
+    if ($priority >= 5) {
+        return [
+            'actor_kind' => 'teacher',
+            'actor_priority' => 5,
+            'actor_role' => $perms['role'],
+            'dept_scope' => '',
+            'full_college_access' => true,
+            'tutor_classes' => $tutorClasses,
+            'can_reset_students' => true,
+            'can_reset_faculty' => true,
+            'max_faculty_priority' => 4,
+            'summary' => "{$perms['role']} (Priority 5) — Full college access for student and faculty password resets.",
+        ];
+    }
+
+    if ($priority === 4) {
+        return [
+            'actor_kind' => 'teacher',
+            'actor_priority' => 4,
+            'actor_role' => 'HOD',
+            'dept_scope' => $deptScope,
+            'full_college_access' => false,
+            'tutor_classes' => $tutorClasses,
+            'can_reset_students' => true,
+            'can_reset_faculty' => true,
+            'max_faculty_priority' => 3,
+            'summary' => "HOD · {$deptScope} (Priority 4) — Can reset {$deptScope} student passwords and lower-priority {$deptScope} faculty (Sub HOD, Class Tutors, Teachers, Lab Assistants).",
+        ];
+    }
+
+    if ($priority === 3) {
+        return [
+            'actor_kind' => 'teacher',
+            'actor_priority' => 3,
+            'actor_role' => 'Sub HOD',
+            'dept_scope' => $deptScope,
+            'full_college_access' => false,
+            'tutor_classes' => $tutorClasses,
+            'can_reset_students' => true,
+            'can_reset_faculty' => true,
+            'max_faculty_priority' => 2,
+            'summary' => "Sub HOD · {$deptScope} (Priority 3) — Can reset {$deptScope} student passwords and lower-priority {$deptScope} faculty (Class Tutors, Teachers, Lab Assistants; cannot reset HOD).",
+        ];
+    }
+
+    if ($priority === 2) {
+        $classLabels = array_map(static fn($c) => (string) ($c['id'] ?? ''), $tutorClasses);
+        $classStr = !empty($classLabels) ? implode(', ', $classLabels) : 'None Assigned';
+        return [
+            'actor_kind' => 'teacher',
+            'actor_priority' => 2,
+            'actor_role' => 'Class Tutor',
+            'dept_scope' => $deptScope,
+            'full_college_access' => false,
+            'tutor_classes' => $tutorClasses,
+            'can_reset_students' => !empty($tutorClasses),
+            'can_reset_faculty' => false,
+            'max_faculty_priority' => 0,
+            'summary' => "Class Tutor · {$classStr} (Priority 2) — Can reset student passwords inside assigned tutor class(es) only.",
+        ];
+    }
+
+    return [
+        'actor_kind' => 'teacher',
+        'actor_priority' => 1,
+        'actor_role' => $perms['role'],
+        'dept_scope' => $deptScope,
+        'full_college_access' => false,
+        'tutor_classes' => [],
+        'can_reset_students' => false,
+        'can_reset_faculty' => false,
+        'max_faculty_priority' => 0,
+        'summary' => "{$perms['role']} · {$deptScope} (Priority 1) — Self-service password change only. Higher priority (Class Tutor / Sub HOD / HOD / Admin) is required to reset other accounts.",
+    ];
+}
+
+/**
+ * Validate whether an actor has priority & department/class authority to reset a target account's password.
+ */
+function resolvePasswordResetAuthority(
+    string $actorKind,
+    ?array $actor,
+    string $targetType,
+    array $target,
+    ?array $academics = null
+): array {
+    if ($academics === null) {
+        $academics = storeRead('academics', []);
+    }
+
+    $caps = getActorPasswordResetCapabilities($actorKind, $actor, $academics);
+    $actorPriority = (int) $caps['actor_priority'];
+    $actorRole = (string) $caps['actor_role'];
+    $actorDept = (string) $caps['dept_scope'];
+
+    $cleanTargetType = strtolower(trim($targetType));
+    if ($cleanTargetType === 'faculty') {
+        $cleanTargetType = 'teacher';
+    }
+
+    $targetDeptRaw = trim((string) ($target['department'] ?? ''));
+    $targetDept = strcasecmp($targetDeptRaw, 'WORKSHOP') === 0 ? 'WORKSHOP' : normalizeDeptCode($targetDeptRaw);
+
+    if ($cleanTargetType === 'student') {
+        $targetSem = parseSemesterNumber((string) ($target['semester'] ?? ''));
+        if ($caps['full_college_access']) {
+            return [
+                'allowed' => true,
+                'reason' => '',
+                'actor_priority' => $actorPriority,
+                'actor_role' => $actorRole,
+                'target_priority' => 0,
+                'target_role' => 'Student',
+                'target_dept' => $targetDept,
+                'target_sem' => $targetSem,
+            ];
+        }
+        if (!$caps['can_reset_students']) {
+            return [
+                'allowed' => false,
+                'reason' => "Permission denied: {$actorRole} (Priority {$actorPriority}) cannot reset student passwords.",
+                'actor_priority' => $actorPriority,
+                'actor_role' => $actorRole,
+                'target_priority' => 0,
+                'target_role' => 'Student',
+                'target_dept' => $targetDept,
+                'target_sem' => $targetSem,
+            ];
+        }
+        if ($actorPriority >= 3) {
+            if ($targetDept !== $actorDept) {
+                return [
+                    'allowed' => false,
+                    'reason' => "Department Scope Block: {$actorRole} ({$actorDept}) cannot reset student passwords in {$targetDept}.",
+                    'actor_priority' => $actorPriority,
+                    'actor_role' => $actorRole,
+                    'target_priority' => 0,
+                    'target_role' => 'Student',
+                    'target_dept' => $targetDept,
+                    'target_sem' => $targetSem,
+                ];
+            }
+            return [
+                'allowed' => true,
+                'reason' => '',
+                'actor_priority' => $actorPriority,
+                'actor_role' => $actorRole,
+                'target_priority' => 0,
+                'target_role' => 'Student',
+                'target_dept' => $targetDept,
+                'target_sem' => $targetSem,
+            ];
+        }
+        // Priority 2 Class Tutor: must belong to one of the actor's tutor classes
+        foreach ($caps['tutor_classes'] as $tc) {
+            if (($tc['department'] ?? '') === $targetDept && (int) ($tc['semester'] ?? 0) === $targetSem) {
+                return [
+                    'allowed' => true,
+                    'reason' => '',
+                    'actor_priority' => $actorPriority,
+                    'actor_role' => $actorRole,
+                    'target_priority' => 0,
+                    'target_role' => 'Student',
+                    'target_dept' => $targetDept,
+                    'target_sem' => $targetSem,
+                ];
+            }
+        }
+        return [
+            'allowed' => false,
+            'reason' => "Class Tutor Scope Block: Student belongs to {$targetDept} S{$targetSem}, outside your assigned tutor class(es).",
+            'actor_priority' => $actorPriority,
+            'actor_role' => $actorRole,
+            'target_priority' => 0,
+            'target_role' => 'Student',
+            'target_dept' => $targetDept,
+            'target_sem' => $targetSem,
+        ];
+    }
+
+    // Target is faculty / teacher
+    $tPerms = getFacultyRolePermissions($target, $academics);
+    $targetPriority = (int) ($tPerms['priority'] ?? 1);
+    $targetRole = (string) ($tPerms['role'] ?? 'Teacher');
+
+    if ($caps['full_college_access']) {
+        return [
+            'allowed' => true,
+            'reason' => '',
+            'actor_priority' => $actorPriority,
+            'actor_role' => $actorRole,
+            'target_priority' => $targetPriority,
+            'target_role' => $targetRole,
+            'target_dept' => $targetDept,
+            'target_sem' => 0,
+        ];
+    }
+
+    if (!$caps['can_reset_faculty'] || $actorPriority < 3) {
+        return [
+            'allowed' => false,
+            'reason' => "Priority Block: {$actorRole} (Priority {$actorPriority}) cannot reset faculty passwords.",
+            'actor_priority' => $actorPriority,
+            'actor_role' => $actorRole,
+            'target_priority' => $targetPriority,
+            'target_role' => $targetRole,
+            'target_dept' => $targetDept,
+            'target_sem' => 0,
+        ];
+    }
+
+    $actorId = (string) ($actor['staff_id'] ?? '');
+    $targetId = (string) ($target['staff_id'] ?? '');
+    if ($actorId !== '' && $targetId !== '' && strcasecmp($actorId, $targetId) === 0) {
+        return [
+            'allowed' => false,
+            'reason' => "Self-Reset Notice: Use the 'Change My Password' section on your Profile tab to update your own password.",
+            'actor_priority' => $actorPriority,
+            'actor_role' => $actorRole,
+            'target_priority' => $targetPriority,
+            'target_role' => $targetRole,
+            'target_dept' => $targetDept,
+            'target_sem' => 0,
+        ];
+    }
+
+    if ($targetDept !== $actorDept) {
+        return [
+            'allowed' => false,
+            'reason' => "Department Scope Block: {$actorRole} ({$actorDept}) cannot reset faculty passwords in {$targetDept}.",
+            'actor_priority' => $actorPriority,
+            'actor_role' => $actorRole,
+            'target_priority' => $targetPriority,
+            'target_role' => $targetRole,
+            'target_dept' => $targetDept,
+            'target_sem' => 0,
+        ];
+    }
+
+    if ($targetPriority >= $actorPriority) {
+        return [
+            'allowed' => false,
+            'reason' => "Priority Block: {$actorRole} (Priority {$actorPriority}) cannot reset {$targetRole} (Priority {$targetPriority}) password — target must have strictly lower priority.",
+            'actor_priority' => $actorPriority,
+            'actor_role' => $actorRole,
+            'target_priority' => $targetPriority,
+            'target_role' => $targetRole,
+            'target_dept' => $targetDept,
+            'target_sem' => 0,
+        ];
+    }
+
+    return [
+        'allowed' => true,
+        'reason' => '',
+        'actor_priority' => $actorPriority,
+        'actor_role' => $actorRole,
+        'target_priority' => $targetPriority,
+        'target_role' => $targetRole,
+        'target_dept' => $targetDept,
+        'target_sem' => 0,
+    ];
+}
+
+/**
+ * Filter & sort students eligible for password reset by an actor (for autofill & dropdowns).
+ */
+function getResettableStudentsForActor(string $actorKind, ?array $actor, array $students, ?array $academics = null): array
+{
+    if ($academics === null) {
+        $academics = storeRead('academics', []);
+    }
+    $out = [];
+    foreach ($students as $stu) {
+        $auth = resolvePasswordResetAuthority($actorKind, $actor, 'student', $stu, $academics);
+        if (!empty($auth['allowed'])) {
+            $semNum = parseSemesterNumber((string) ($stu['semester'] ?? ''));
+            $out[] = [
+                'id' => strtoupper((string) ($stu['reg_no'] ?? '')),
+                'name' => (string) ($stu['name'] ?? 'Student'),
+                'dept' => (string) $auth['target_dept'],
+                'sem' => $semNum,
+                'batch' => strtoupper((string) ($stu['batch'] ?? 'B1')),
+                'roll_no' => (int) ($stu['roll_no'] ?? 0),
+                'priority' => 0,
+                'role' => 'Student',
+                'meta' => (string) $auth['target_dept'] . ' · ' . ($semNum > 0 ? "S{$semNum}" : (string) ($stu['semester'] ?? '')) . ' · Batch ' . strtoupper((string) ($stu['batch'] ?? 'B1')),
+            ];
+        }
+    }
+    usort($out, static fn($a, $b) => [
+        $a['dept'],
+        isOngoingSemester($a['sem']) ? 0 : 1,
+        $a['sem'],
+        $a['roll_no'],
+        $a['id'],
+    ] <=> [
+        $b['dept'],
+        isOngoingSemester($b['sem']) ? 0 : 1,
+        $b['sem'],
+        $b['roll_no'],
+        $b['id'],
+    ]);
+    return $out;
+}
+
+/**
+ * Filter & sort faculty eligible for password reset by an actor, ordered by User Priority DESC.
+ */
+function getResettableTeachersForActor(string $actorKind, ?array $actor, array $teachers, ?array $academics = null): array
+{
+    if ($academics === null) {
+        $academics = storeRead('academics', []);
+    }
+    $out = [];
+    foreach ($teachers as $tch) {
+        $auth = resolvePasswordResetAuthority($actorKind, $actor, 'teacher', $tch, $academics);
+        if (!empty($auth['allowed'])) {
+            $pri = (int) $auth['target_priority'];
+            $tRole = (string) $auth['target_role'];
+            $tDept = (string) $auth['target_dept'];
+            $out[] = [
+                'id' => strtoupper((string) ($tch['staff_id'] ?? '')),
+                'name' => (string) ($tch['full_name'] ?? $tch['name'] ?? 'Faculty'),
+                'dept' => $tDept,
+                'sem' => 0,
+                'priority' => $pri,
+                'role' => $tRole,
+                'designation' => (string) ($tch['designation'] ?? $tRole),
+                'meta' => "{$tDept} · {$tRole} (Priority {$pri})",
+            ];
+        }
+    }
+    usort($out, static fn($a, $b) => [
+        -$a['priority'],
+        $a['dept'],
+        $a['id'],
+    ] <=> [
+        -$b['priority'],
+        $b['dept'],
+        $b['id'],
+    ]);
+    return $out;
+}
+
+/**
  * Compute internal attendance marks (out of 5) from attendance percentage.
  */
 function calculateAttendanceMarks(float $pct): array
@@ -1315,38 +1710,93 @@ function getDriveHubLinks(): array
     ];
 }
 
+function formatStudyMaterialUploaderRemark(array $item): string
+{
+    $explicit = trim((string) ($item['uploader_remark'] ?? ''));
+    if ($explicit !== '') {
+        return $explicit;
+    }
+    $name = trim((string) ($item['uploaded_by_name'] ?? ''));
+    $role = trim((string) ($item['uploaded_by_role'] ?? ''));
+    $staffId = strtoupper(trim((string) ($item['uploaded_by_id'] ?? '')));
+
+    if ($name === '') {
+        return $staffId !== '' ? "Uploaded by Teacher ({$staffId})" : 'Uploaded by College Faculty';
+    }
+    $metaParts = [];
+    if ($role !== '') {
+        $metaParts[] = $role;
+    }
+    if ($staffId !== '') {
+        $metaParts[] = $staffId;
+    }
+    return !empty($metaParts)
+        ? "Uploaded by {$name} (" . implode(' · ', $metaParts) . ')'
+        : "Uploaded by {$name}";
+}
+
 function getStudyMaterials(array $filters = []): array
 {
     $data = storeRead('materials', ['items' => []]);
     $items = $data['items'] ?? [];
+    $users = storeRead('users', ['teachers' => []]);
+    $teacherMap = [];
+    foreach ($users['teachers'] ?? [] as $tch) {
+        $sid = strtoupper(trim((string) ($tch['staff_id'] ?? '')));
+        if ($sid !== '') {
+            $teacherMap[$sid] = $tch;
+        }
+    }
+
     $deptFilter = !empty($filters['department']) ? normalizeDeptCode((string) $filters['department']) : '';
     $semFilter = (int) ($filters['semester'] ?? 0);
     $typeFilter = trim((string) ($filters['type'] ?? ''));
     $query = strtolower(trim((string) ($filters['q'] ?? '')));
 
-    return array_values(array_filter($items, static function (array $item) use ($deptFilter, $semFilter, $typeFilter, $query): bool {
+    $filtered = [];
+    foreach ($items as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $upId = strtoupper(trim((string) ($item['uploaded_by_id'] ?? '')));
+        if ($upId !== '' && isset($teacherMap[$upId])) {
+            $tRow = $teacherMap[$upId];
+            if (trim((string) ($item['uploaded_by_name'] ?? '')) === '') {
+                $item['uploaded_by_name'] = (string) ($tRow['full_name'] ?? $tRow['name'] ?? $upId);
+            }
+            if (trim((string) ($item['uploaded_by_role'] ?? '')) === '') {
+                $item['uploaded_by_role'] = normalizeFacultyRole((string) ($tRow['role'] ?? 'Teacher'));
+            }
+        }
+        $item['uploader_remark'] = formatStudyMaterialUploaderRemark($item);
+
         if ($deptFilter !== '' && normalizeDeptCode((string) ($item['department'] ?? '')) !== $deptFilter) {
-            return false;
+            continue;
         }
         if ($semFilter > 0 && (int) ($item['semester'] ?? 0) !== $semFilter) {
-            return false;
+            continue;
         }
         if ($typeFilter !== '' && strcasecmp((string) ($item['type'] ?? ''), $typeFilter) !== 0) {
-            return false;
+            continue;
         }
         if ($query !== '') {
             $haystack = strtolower(
                 ($item['title'] ?? '') . ' ' .
                 ($item['subject_code'] ?? '') . ' ' .
                 ($item['subject_name'] ?? '') . ' ' .
-                ($item['description'] ?? '')
+                ($item['description'] ?? '') . ' ' .
+                ($item['uploaded_by_name'] ?? '') . ' ' .
+                ($item['uploaded_by_id'] ?? '') . ' ' .
+                ($item['uploader_remark'] ?? '')
             );
             if (!str_contains($haystack, $query)) {
-                return false;
+                continue;
             }
         }
-        return true;
-    }));
+        $filtered[] = $item;
+    }
+
+    return $filtered;
 }
 
 function getLessonPlans(array $filters = []): array

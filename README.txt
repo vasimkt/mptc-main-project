@@ -44,8 +44,9 @@ Follow these 4 tiny steps on Windows using XAMPP:
           Click the "Start" button next to MySQL.
           (Wait until both names turn green!)
 
-  STEP 2: Make sure your project folder is placed inside:
-            C:\xampp\htdocs\mptc-project
+  STEP 2: Put the folder anywhere! The website is 100% portable:
+            C:\xampp\htdocs\mptc-project   (or ANY folder name you choose!)
+          Links, routes, images, and API calls adjust automatically.
           (If you edit files inside Documents\mptc-project, remember to copy
            them to C:\xampp\htdocs\mptc-project so the browser sees them!)
 
@@ -53,13 +54,14 @@ Follow these 4 tiny steps on Windows using XAMPP:
           - Default database name: mptc_vadakara
           - Default host/port:     127.0.0.1 : 3306
           - Default MySQL login:   user = root, password = "" (blank)
-          - Schema file:           database\schema.sql
-          - Optional config file:  Copy admin\includes\config.example.php to
-                                   admin\includes\config.php if your MySQL
-                                   uses a custom username or password.
-          - Good news: Even without setting up MySQL manually, the website
-            automatically saves safe backup files inside the "data\" folder as
-            .json.php files, and also syncs with MySQL when connected!
+          - Auto-Install Built In: As soon as MySQL is running, opening any
+            page automatically creates the database & tables from
+            database\schema.sql and syncs starter data on first run!
+          - Custom server option: Set env vars (MPTC_DB_HOST, MPTC_DB_NAME,
+            MPTC_DB_USER, MPTC_DB_PASS) or copy
+            admin\includes\config.example.php to admin\includes\config.php.
+          - Dual safety: Everything saves live to BOTH MySQL tables AND
+            safe backup files inside "data\" (.json.php).
 
   STEP 4: Open your web browser (Chrome / Edge / Brave / Firefox) and type:
             http://localhost/mptc-project/index.html
@@ -262,6 +264,8 @@ Right now, the college runs on ONGOING EVEN SEMESTERS:
     8. Security & Audit
        - Change the Admin password (minimum 10 characters).
        - View hardening rules and active lockout count.
+       - Check live MySQL Database Connection & Row Counts, or click
+         "Sync All Website Data -> MySQL Now" to sync every module instantly.
        - Click "Clear All Lockout Buckets" if a student or teacher got locked
          out after 5 wrong password tries.
        - View the live Security & Audit Event Log (who logged in or changed

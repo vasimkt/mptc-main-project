@@ -9,6 +9,7 @@ require_once __DIR__ . '/store.php';
 
 function dbSyncGetPdo(?string &$errorOut = null): ?PDO
 {
+    static $bootstrapSynced = false;
     if (!defined('MPTC_DB_NONFATAL')) {
         define('MPTC_DB_NONFATAL', true);
     }
@@ -19,7 +20,19 @@ function dbSyncGetPdo(?string &$errorOut = null): ?PDO
     }
     require_once $dbFile;
     if (function_exists('mptc_get_pdo')) {
-        return mptc_get_pdo(true, $errorOut);
+        $pdo = mptc_get_pdo(true, $errorOut);
+        if ($pdo instanceof PDO && !$bootstrapSynced) {
+            $bootstrapSynced = true;
+            try {
+                $userCount = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+                if ($userCount === 0) {
+                    dbSyncAllFromStores($pdo);
+                }
+            } catch (Throwable $ignored) {
+                // Schema bootstrap may not have completed under custom permissions
+            }
+        }
+        return $pdo;
     }
     return null;
 }
@@ -670,8 +683,20 @@ function dbResolveSubjectByCodeForStudent(PDO $pdo, int $deptId, int $sem, strin
     return (int)$stmt->fetchColumn();
 }
 
-function dbSyncInternalMarks(PDO $pdo, string $regNo, string $subCode, int $s1, int $s2, int $assign, ?string $staffId = null): void
-{
+function dbSyncInternalMarks(
+    PDO $pdo,
+    string $regNo,
+    string $subCode,
+    float|int $s1,
+    float|int $s2,
+    float|int $assign,
+    ?string $staffId = null,
+    ?float $schematic = null,
+    ?float $explicitInternal = null,
+    string $attMode = 'auto',
+    float $attPct = 0.0,
+    string $remarks = 'Series & Internal Marks'
+): void {
     $sStmt = $pdo->prepare('SELECT id, department_id, current_semester FROM students WHERE register_number = :reg LIMIT 1');
     $sStmt->execute(['reg' => strtoupper(trim($regNo))]);
     $stu = $sStmt->fetch();
@@ -692,22 +717,27 @@ function dbSyncInternalMarks(PDO $pdo, string $regNo, string $subCode, int $s1, 
         $teacherId = $tid ? (int)$tid : null;
     }
 
-    $testAvg = round(($s1 + $s2) / 2, 2);
-    $internal = round($testAvg + $assign, 2);
+    $testAvg = round(((float)$s1 + (float)$s2) / 2, 2);
+    $schemVal = $schematic !== null ? round((float)$schematic, 2) : 0.0;
+    $internal = $explicitInternal !== null ? round((float)$explicitInternal, 2) : round($testAvg + (float)$assign + $schemVal, 2);
+    $modeClean = ($attMode === 'manual') ? 'manual' : 'auto';
     $pdo->prepare(
         'INSERT INTO marks (student_id, subject_id, teacher_id, internal_marks, assignment_marks, test_marks, series1_marks, series2_marks, schematic_marks, attendance_mode, attendance_pct, academic_year, remarks)
-         VALUES (:sid, :subid, :tid, :im, :am, :tm, :s1, :s2, 0.00, \'auto\', 0.00, \'2026-2027\', :rem)
-         ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), internal_marks = VALUES(internal_marks), assignment_marks = VALUES(assignment_marks), test_marks = VALUES(test_marks), series1_marks = VALUES(series1_marks), series2_marks = VALUES(series2_marks), remarks = VALUES(remarks)'
+         VALUES (:sid, :subid, :tid, :im, :am, :tm, :s1, :s2, :sch, :amode, :apct, \'2026-2027\', :rem)
+         ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), internal_marks = VALUES(internal_marks), assignment_marks = VALUES(assignment_marks), test_marks = VALUES(test_marks), series1_marks = VALUES(series1_marks), series2_marks = VALUES(series2_marks), schematic_marks = VALUES(schematic_marks), attendance_mode = VALUES(attendance_mode), attendance_pct = VALUES(attendance_pct), remarks = VALUES(remarks)'
     )->execute([
         'sid'   => $studentId,
         'subid' => $subjectId,
         'tid'   => $teacherId,
         'im'    => $internal,
-        'am'    => (float)$assign,
+        'am'    => round((float)$assign, 2),
         'tm'    => $testAvg,
-        's1'    => (float)$s1,
-        's2'    => (float)$s2,
-        'rem'   => 'Series & Internal Marks',
+        's1'    => round((float)$s1, 2),
+        's2'    => round((float)$s2, 2),
+        'sch'   => $schemVal,
+        'amode' => $modeClean,
+        'apct'  => round(max(0.0, min(100.0, $attPct)), 2),
+        'rem'   => substr(trim($remarks) ?: 'Series & Internal Marks', 0, 255),
     ]);
 }
 
@@ -1019,6 +1049,564 @@ function dbSyncClassroomRecord(PDO $pdo, array $room): void
     ]);
 }
 
+function dbSyncDepartment(PDO $pdo, array $dept): ?int
+{
+    $code = dbNormalizeDeptCode((string)($dept['code'] ?? ''));
+    $name = trim((string)($dept['name'] ?? ''));
+    if ($code === '' || $name === '') {
+        return null;
+    }
+    $short = trim((string)($dept['short_name'] ?? $name));
+    $active = ($dept['active'] ?? true) ? 1 : 0;
+    $pdo->prepare(
+        'INSERT INTO departments (code, name, short_name, is_active)
+         VALUES (:code, :name, :short, :act)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), short_name = VALUES(short_name), is_active = VALUES(is_active)'
+    )->execute([
+        'code'  => substr($code, 0, 10),
+        'name'  => substr($name, 0, 120),
+        'short' => substr($short, 0, 40),
+        'act'   => $active,
+    ]);
+    $stmt = $pdo->prepare('SELECT id FROM departments WHERE code = :code LIMIT 1');
+    $stmt->execute(['code' => $code]);
+    $id = $stmt->fetchColumn();
+    return $id ? (int)$id : null;
+}
+
+function dbSyncClassTutor(PDO $pdo, string $deptCode, int $semNum, string $tutorStaffId, string $year = '2026-2027'): void
+{
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $classId = dbEnsureClassId($pdo, $deptId, max(1, min(6, $semNum)), $year);
+    $tutorId = null;
+    if ($tutorStaffId !== '') {
+        $tStmt = $pdo->prepare('SELECT id FROM teachers WHERE staff_id = :sid LIMIT 1');
+        $tStmt->execute(['sid' => strtoupper(trim($tutorStaffId))]);
+        $tid = $tStmt->fetchColumn();
+        $tutorId = $tid ? (int)$tid : null;
+    }
+    $pdo->prepare('UPDATE classes SET tutor_teacher_id = :tid WHERE id = :cid')
+        ->execute(['tid' => $tutorId, 'cid' => $classId]);
+}
+
+function dbSyncLab(PDO $pdo, array $lab): ?int
+{
+    $code = strtoupper(trim((string)($lab['code'] ?? '')));
+    $name = trim((string)($lab['name'] ?? ''));
+    $deptCode = (string)($lab['department'] ?? 'CT');
+    if ($code === '' || $name === '') {
+        return null;
+    }
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return null;
+    }
+    $inchargeId = null;
+    $inStaff = strtoupper(trim((string)($lab['incharge_staff_id'] ?? '')));
+    if ($inStaff !== '') {
+        $tStmt = $pdo->prepare('SELECT id FROM teachers WHERE staff_id = :sid LIMIT 1');
+        $tStmt->execute(['sid' => $inStaff]);
+        $tid = $tStmt->fetchColumn();
+        $inchargeId = $tid ? (int)$tid : null;
+    }
+    $sem = isset($lab['semester']) ? max(1, min(6, (int)$lab['semester'])) : null;
+    $pdo->prepare(
+        'INSERT INTO labs (code, name, department_id, semester, room_no, capacity, incharge_teacher_id, is_active)
+         VALUES (:code, :name, :dept, :sem, :room, :cap, :inc, :act)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), semester = VALUES(semester), room_no = VALUES(room_no), capacity = VALUES(capacity), incharge_teacher_id = VALUES(incharge_teacher_id), is_active = VALUES(is_active)'
+    )->execute([
+        'code' => substr($code, 0, 25),
+        'name' => substr($name, 0, 160),
+        'dept' => $deptId,
+        'sem'  => $sem,
+        'room' => !empty($lab['room_no']) ? substr((string)$lab['room_no'], 0, 40) : null,
+        'cap'  => max(5, min(200, (int)($lab['capacity'] ?? 30))),
+        'inc'  => $inchargeId,
+        'act'  => ($lab['active'] ?? true) ? 1 : 0,
+    ]);
+    $stmt = $pdo->prepare('SELECT id FROM labs WHERE department_id = :dept AND code = :code LIMIT 1');
+    $stmt->execute(['dept' => $deptId, 'code' => substr($code, 0, 25)]);
+    $id = $stmt->fetchColumn();
+    return $id ? (int)$id : null;
+}
+
+function dbDeleteLabByCode(PDO $pdo, string $deptCode, string $labCode): void
+{
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId || $labCode === '') {
+        return;
+    }
+    $pdo->prepare('DELETE FROM labs WHERE department_id = :dept AND code = :code')
+        ->execute(['dept' => $deptId, 'code' => strtoupper(trim($labCode))]);
+}
+
+function dbSyncBatch(PDO $pdo, array $batch): ?int
+{
+    $deptId = dbResolveDepartmentId($pdo, (string)($batch['department'] ?? 'CT'));
+    $sem = dbParseSemesterNumber((string)($batch['semester'] ?? '1'));
+    $code = strtoupper(trim((string)($batch['code'] ?? '')));
+    if (!$deptId || $code === '') {
+        return null;
+    }
+    $classId = dbEnsureClassId($pdo, $deptId, $sem);
+    $labId = null;
+    $labCode = strtoupper(trim((string)($batch['lab_code'] ?? '')));
+    if ($labCode !== '') {
+        $lStmt = $pdo->prepare('SELECT id FROM labs WHERE department_id = :dept AND code = :code LIMIT 1');
+        $lStmt->execute(['dept' => $deptId, 'code' => $labCode]);
+        $lid = $lStmt->fetchColumn();
+        $labId = $lid ? (int)$lid : null;
+    }
+    $pdo->prepare(
+        'INSERT INTO batches (class_id, code, name, lab_id, is_active)
+         VALUES (:cid, :code, :name, :lid, :act)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), lab_id = VALUES(lab_id), is_active = VALUES(is_active)'
+    )->execute([
+        'cid'  => $classId,
+        'code' => substr($code, 0, 15),
+        'name' => substr(trim((string)($batch['name'] ?? ("Batch {$code}"))), 0, 100),
+        'lid'  => $labId,
+        'act'  => ($batch['active'] ?? true) ? 1 : 0,
+    ]);
+    $stmt = $pdo->prepare('SELECT id FROM batches WHERE class_id = :cid AND code = :code LIMIT 1');
+    $stmt->execute(['cid' => $classId, 'code' => substr($code, 0, 15)]);
+    $id = $stmt->fetchColumn();
+    return $id ? (int)$id : null;
+}
+
+function dbSyncStudentBatch(PDO $pdo, string $regNo, string $deptCode, int $semNum, string $batchCode): void
+{
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId || $regNo === '') {
+        return;
+    }
+    $batchId = dbSyncBatch($pdo, [
+        'department' => $deptCode,
+        'semester'   => $semNum,
+        'code'       => $batchCode ?: 'B1',
+        'name'       => 'Batch ' . ($batchCode ?: 'B1'),
+        'active'     => true,
+    ]);
+    if ($batchId) {
+        $pdo->prepare('UPDATE students SET batch_id = :bid WHERE register_number = :reg')
+            ->execute(['bid' => $batchId, 'reg' => strtoupper(trim($regNo))]);
+    }
+}
+
+function dbSyncTeacherSubjectAssignment(PDO $pdo, array $asg): void
+{
+    $staffId = strtoupper(trim((string)($asg['staff_id'] ?? '')));
+    $deptCode = (string)($asg['department'] ?? 'CT');
+    $sem = max(1, min(6, (int)($asg['semester'] ?? 1)));
+    $subCode = strtoupper(trim((string)($asg['subject_code'] ?? '')));
+    $batchCode = strtoupper(trim((string)($asg['batch'] ?? 'ALL')));
+    if ($staffId === '' || $subCode === '') {
+        return;
+    }
+    $tStmt = $pdo->prepare('SELECT id FROM teachers WHERE staff_id = :sid LIMIT 1');
+    $tStmt->execute(['sid' => $staffId]);
+    $teacherId = (int)$tStmt->fetchColumn();
+    if ($teacherId <= 0) {
+        return;
+    }
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $classId = dbEnsureClassId($pdo, $deptId, $sem);
+    $subjectId = dbResolveSubjectByCodeForStudent($pdo, $deptId, $sem, $subCode);
+    $batchId = null;
+    if ($batchCode !== '' && $batchCode !== 'ALL') {
+        $batchId = dbSyncBatch($pdo, [
+            'department' => $deptCode,
+            'semester'   => $sem,
+            'code'       => $batchCode,
+            'name'       => 'Batch ' . $batchCode,
+            'active'     => true,
+        ]);
+    }
+    $chk = $pdo->prepare(
+        'SELECT id FROM teacher_subjects WHERE teacher_id = :tid AND subject_id = :subid AND class_id = :cid AND (batch_id <=> :bid) AND academic_year = \'2026-2027\' LIMIT 1'
+    );
+    $chk->execute(['tid' => $teacherId, 'subid' => $subjectId, 'cid' => $classId, 'bid' => $batchId]);
+    if ($chk->fetchColumn()) {
+        return;
+    }
+    $pdo->prepare(
+        'INSERT IGNORE INTO teacher_subjects (teacher_id, subject_id, class_id, batch_id, academic_year, is_active)
+         VALUES (:tid, :subid, :cid, :bid, \'2026-2027\', 1)'
+    )->execute([
+        'tid'   => $teacherId,
+        'subid' => $subjectId,
+        'cid'   => $classId,
+        'bid'   => $batchId,
+    ]);
+}
+
+function dbDeleteTeacherSubjectAssignment(PDO $pdo, array $asg): void
+{
+    $staffId = strtoupper(trim((string)($asg['staff_id'] ?? '')));
+    $deptCode = (string)($asg['department'] ?? 'CT');
+    $sem = max(1, min(6, (int)($asg['semester'] ?? 1)));
+    $subCode = strtoupper(trim((string)($asg['subject_code'] ?? '')));
+    if ($staffId === '' || $subCode === '') {
+        return;
+    }
+    $tStmt = $pdo->prepare('SELECT id FROM teachers WHERE staff_id = :sid LIMIT 1');
+    $tStmt->execute(['sid' => $staffId]);
+    $teacherId = (int)$tStmt->fetchColumn();
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if ($teacherId <= 0 || !$deptId) {
+        return;
+    }
+    $classId = dbEnsureClassId($pdo, $deptId, $sem);
+    $sStmt = $pdo->prepare('SELECT id FROM subjects WHERE department_id = :dept AND code = :code ORDER BY (semester = :sem) DESC LIMIT 1');
+    $sStmt->execute(['dept' => $deptId, 'code' => $subCode, 'sem' => $sem]);
+    $subjectId = (int)$sStmt->fetchColumn();
+    if ($subjectId > 0) {
+        $pdo->prepare('DELETE FROM teacher_subjects WHERE teacher_id = :tid AND subject_id = :subid AND class_id = :cid')
+            ->execute(['tid' => $teacherId, 'subid' => $subjectId, 'cid' => $classId]);
+    }
+}
+
+function dbSyncLessonPlan(PDO $pdo, array $plan): void
+{
+    $staffId = strtoupper(trim((string)($plan['staff_id'] ?? '')));
+    $deptCode = (string)($plan['department'] ?? 'CT');
+    $sem = max(1, min(6, (int)($plan['semester'] ?? 1)));
+    $subCode = strtoupper(trim((string)($plan['subject_code'] ?? '')));
+    $unitNo = trim((string)($plan['unit_no'] ?? ''));
+    $topic = trim((string)($plan['topic'] ?? ''));
+    if ($staffId === '' || $subCode === '' || $topic === '') {
+        return;
+    }
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $teacherId = dbResolveFallbackTeacherId($pdo, $deptId, $staffId);
+    $classId = dbEnsureClassId($pdo, $deptId, $sem);
+    $subjectId = dbResolveSubjectByCodeForStudent($pdo, $deptId, $sem, $subCode, (string)($plan['subject_name'] ?? ''));
+    $status = in_array($plan['status'] ?? '', ['Planned', 'In Progress', 'Completed'], true) ? $plan['status'] : 'Planned';
+    $plannedDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($plan['planned_date'] ?? '')) ? $plan['planned_date'] : date('Y-m-d');
+    $completedDate = !empty($plan['completed_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$plan['completed_date']) ? $plan['completed_date'] : null;
+
+    $chk = $pdo->prepare('SELECT id FROM lesson_plans WHERE teacher_id = :tid AND class_id = :cid AND subject_id = :subid AND unit_no = :uno AND topic = :top LIMIT 1');
+    $chk->execute(['tid' => $teacherId, 'cid' => $classId, 'subid' => $subjectId, 'uno' => substr($unitNo, 0, 20), 'top' => substr($topic, 0, 200)]);
+    $existingId = (int)$chk->fetchColumn();
+
+    if ($existingId > 0) {
+        $pdo->prepare('UPDATE lesson_plans SET status = :st, completed_date = :cd, remarks = :rem WHERE id = :id')
+            ->execute(['st' => $status, 'cd' => $completedDate, 'rem' => !empty($plan['remarks']) ? substr((string)$plan['remarks'], 0, 255) : null, 'id' => $existingId]);
+        return;
+    }
+
+    $pdo->prepare(
+        'INSERT INTO lesson_plans (teacher_id, class_id, subject_id, unit_no, topic, objectives, teaching_method, planned_date, hours, status, completed_date, remarks)
+         VALUES (:tid, :cid, :subid, :uno, :top, :obj, :mth, :pd, :hrs, :st, :cd, :rem)'
+    )->execute([
+        'tid'   => $teacherId,
+        'cid'   => $classId,
+        'subid' => $subjectId,
+        'uno'   => substr($unitNo, 0, 20),
+        'top'   => substr($topic, 0, 200),
+        'obj'   => !empty($plan['objectives']) ? (string)$plan['objectives'] : null,
+        'mth'   => !empty($plan['teaching_method']) ? substr((string)$plan['teaching_method'], 0, 120) : null,
+        'pd'    => $plannedDate,
+        'hrs'   => max(0.5, min(12.0, (float)($plan['hours'] ?? 1.0))),
+        'st'    => $status,
+        'cd'    => $completedDate,
+        'rem'   => !empty($plan['remarks']) ? substr((string)$plan['remarks'], 0, 255) : null,
+    ]);
+}
+
+function dbSyncStudyMaterial(PDO $pdo, array $mat): void
+{
+    $title = trim((string)($mat['title'] ?? ''));
+    $url = trim((string)($mat['url'] ?? ''));
+    $deptCode = (string)($mat['department'] ?? 'CT');
+    if ($title === '' || $url === '') {
+        return;
+    }
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $sem = max(1, min(6, (int)($mat['semester'] ?? 2)));
+    $subId = null;
+    $subCode = strtoupper(trim((string)($mat['subject_code'] ?? '')));
+    if ($subCode !== '') {
+        $subId = dbResolveSubjectByCodeForStudent($pdo, $deptId, $sem, $subCode, (string)($mat['subject_name'] ?? ''));
+    }
+    $upBy = null;
+    $upStaff = strtoupper(trim((string)($mat['uploaded_by_id'] ?? '')));
+    if ($upStaff !== '') {
+        $tStmt = $pdo->prepare('SELECT id FROM teachers WHERE staff_id = :sid LIMIT 1');
+        $tStmt->execute(['sid' => $upStaff]);
+        $tid = $tStmt->fetchColumn();
+        $upBy = $tid ? (int)$tid : null;
+    }
+    $type = in_array($mat['type'] ?? '', ['Question Bank', 'Study Notes', 'Lab Manual', 'Solved Paper'], true) ? $mat['type'] : 'Study Notes';
+    $prov = in_array($mat['provider'] ?? '', ['Google Drive', 'OneDrive', 'External Link'], true) ? $mat['provider'] : 'Google Drive';
+
+    $chk = $pdo->prepare('SELECT id FROM study_materials WHERE department_id = :dept AND title = :ttl AND share_url = :url LIMIT 1');
+    $chk->execute(['dept' => $deptId, 'ttl' => substr($title, 0, 180), 'url' => substr($url, 0, 500)]);
+    if ($chk->fetchColumn()) {
+        return;
+    }
+
+    $pdo->prepare(
+        'INSERT INTO study_materials (title, material_type, department_id, semester, subject_id, provider, share_url, description, uploaded_by)
+         VALUES (:ttl, :tp, :dept, :sem, :subid, :prov, :url, :dsc, :up)'
+    )->execute([
+        'ttl'   => substr($title, 0, 180),
+        'tp'    => $type,
+        'dept'  => $deptId,
+        'sem'   => $sem,
+        'subid' => $subId,
+        'prov'  => $prov,
+        'url'   => substr($url, 0, 500),
+        'dsc'   => !empty($mat['description']) ? substr((string)$mat['description'], 0, 400) : null,
+        'up'    => $upBy,
+    ]);
+}
+
+function dbDeleteStudyMaterialRow(PDO $pdo, string $title, string $url): void
+{
+    if ($title === '' && $url === '') {
+        return;
+    }
+    $pdo->prepare('DELETE FROM study_materials WHERE title = :ttl AND share_url = :url')
+        ->execute(['ttl' => substr($title, 0, 180), 'url' => substr($url, 0, 500)]);
+}
+
+function dbSyncExaminationFull(PDO $pdo, array $exam): void
+{
+    $uid = trim((string)($exam['exam_uid'] ?? ''));
+    $name = trim((string)($exam['exam_name'] ?? ''));
+    if ($uid === '' || $name === '') {
+        return;
+    }
+    $deptRaw = strtoupper(trim((string)($exam['department'] ?? 'ALL')));
+    $deptId = ($deptRaw !== '' && $deptRaw !== 'ALL') ? dbResolveDepartmentId($pdo, $deptRaw) : null;
+    $semNum = dbParseSemesterNumber((string)($exam['semester'] ?? '5'), 5);
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($exam['exam_date'] ?? '')) ? $exam['exam_date'] : date('Y-m-d');
+    $sess = strtoupper((string)($exam['session'] ?? 'FN')) === 'AN' ? 'AN' : 'FN';
+    $yr = trim((string)($exam['academic_year'] ?? '2026-2027')) ?: '2026-2027';
+    $status = !empty($exam['published_version_id']) ? 'published' : 'draft';
+
+    $pdo->prepare(
+        'INSERT INTO examinations (exam_uid, exam_name, exam_type, academic_year, department_id, semester, exam_date, session_code, subject_code, subject_name, start_time, end_time, duration_minutes, applicable_batches, applicable_semesters, instructions, status, created_by)
+         VALUES (:uid, :nm, :tp, :yr, :dept, :sem, :dt, :sc, :subc, :subn, :st, :et, :dur, :ab, :as, :inst, :stat, :cb)
+         ON DUPLICATE KEY UPDATE exam_name = VALUES(exam_name), exam_type = VALUES(exam_type), academic_year = VALUES(academic_year), department_id = VALUES(department_id), semester = VALUES(semester), exam_date = VALUES(exam_date), session_code = VALUES(session_code), subject_code = VALUES(subject_code), subject_name = VALUES(subject_name), start_time = VALUES(start_time), end_time = VALUES(end_time), duration_minutes = VALUES(duration_minutes), applicable_batches = VALUES(applicable_batches), applicable_semesters = VALUES(applicable_semesters), instructions = VALUES(instructions), status = VALUES(status)'
+    )->execute([
+        'uid'  => substr($uid, 0, 40),
+        'nm'   => substr($name, 0, 180),
+        'tp'   => substr((string)($exam['exam_type'] ?? 'Internal'), 0, 50),
+        'yr'   => substr($yr, 0, 20),
+        'dept' => $deptId,
+        'sem'  => $semNum,
+        'dt'   => $date,
+        'sc'   => $sess,
+        'subc' => !empty($exam['subject_code']) ? substr((string)$exam['subject_code'], 0, 30) : null,
+        'subn' => !empty($exam['subject_name']) ? substr((string)$exam['subject_name'], 0, 180) : null,
+        'st'   => substr((string)($exam['start_time'] ?? '09:30'), 0, 8),
+        'et'   => substr((string)($exam['end_time'] ?? '11:30'), 0, 8),
+        'dur'  => max(1, (int)($exam['duration_minutes'] ?? 120)),
+        'ab'   => !empty($exam['applicable_batches']) ? substr((string)$exam['applicable_batches'], 0, 100) : null,
+        'as'   => !empty($exam['applicable_semesters']) ? substr((string)$exam['applicable_semesters'], 0, 100) : null,
+        'inst' => !empty($exam['instructions']) ? (string)$exam['instructions'] : null,
+        'stat' => $status,
+        'cb'   => !empty($exam['created_by']) ? substr((string)$exam['created_by'], 0, 60) : null,
+    ]);
+
+    $exIdStmt = $pdo->prepare('SELECT id FROM examinations WHERE exam_uid = :uid LIMIT 1');
+    $exIdStmt->execute(['uid' => substr($uid, 0, 40)]);
+    $examId = (int)$exIdStmt->fetchColumn();
+    if ($examId <= 0) {
+        return;
+    }
+
+    // Sync schedule rows -> examination_subjects
+    $pdo->prepare('DELETE FROM examination_subjects WHERE examination_id = :eid')->execute(['eid' => $examId]);
+    $esStmt = $pdo->prepare(
+        'INSERT INTO examination_subjects (examination_id, department_code, semester, subject_code, subject_name, exam_date, session_code, start_time, end_time)
+         VALUES (:eid, :dc, :sem, :sc, :sn, :dt, :sess, :st, :et)'
+    );
+    foreach ($exam['schedule_rows'] ?? [] as $sr) {
+        if (empty($sr['subject_code'])) {
+            continue;
+        }
+        $esStmt->execute([
+            'eid'  => $examId,
+            'dc'   => substr((string)($sr['department'] ?? 'ALL'), 0, 15),
+            'sem'  => dbParseSemesterNumber((string)($sr['semester'] ?? '5'), 5),
+            'sc'   => substr((string)$sr['subject_code'], 0, 30),
+            'sn'   => substr((string)($sr['subject_name'] ?? $sr['subject_code']), 0, 180),
+            'dt'   => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($sr['exam_date'] ?? '')) ? $sr['exam_date'] : $date,
+            'sess' => strtoupper((string)($sr['session'] ?? $sess)) === 'AN' ? 'AN' : 'FN',
+            'st'   => substr((string)($sr['start_time'] ?? '09:30'), 0, 8),
+            'et'   => substr((string)($sr['end_time'] ?? '11:30'), 0, 8),
+        ]);
+    }
+
+    // Sync candidates -> examination_students
+    $pdo->prepare('DELETE FROM examination_students WHERE examination_id = :eid')->execute(['eid' => $examId]);
+    $findStuId = $pdo->prepare('SELECT id FROM students WHERE register_number = :reg LIMIT 1');
+    $candIns = $pdo->prepare(
+        'INSERT IGNORE INTO examination_students (examination_id, student_id, register_number, student_name, department_code, semester, division, batch_code, academic_year)
+         VALUES (:eid, :sid, :reg, :sn, :dc, :sem, :div, :bat, :yr)'
+    );
+    foreach ($exam['students'] ?? [] as $cand) {
+        $reg = strtoupper(trim((string)($cand['reg_no'] ?? '')));
+        if ($reg === '') {
+            continue;
+        }
+        $findStuId->execute(['reg' => $reg]);
+        $sid = $findStuId->fetchColumn();
+        $candIns->execute([
+            'eid' => $examId,
+            'sid' => $sid ? (int)$sid : null,
+            'reg' => substr($reg, 0, 30),
+            'sn'  => substr((string)($cand['name'] ?? $reg), 0, 150),
+            'dc'  => substr((string)($cand['department'] ?? 'CT'), 0, 15),
+            'sem' => dbParseSemesterNumber((string)($cand['semester'] ?? '5'), 5),
+            'div' => substr((string)($cand['division'] ?? 'A'), 0, 15),
+            'bat' => substr((string)($cand['batch'] ?? 'B1'), 0, 15),
+            'yr'  => substr((string)($cand['academic_year'] ?? $yr), 0, 20),
+        ]);
+    }
+
+    // Sync seating versions & seat grids
+    $verUpsert = $pdo->prepare(
+        'INSERT INTO examination_seating_versions (version_uid, examination_id, version_no, version_label, strategy, total_students, total_capacity, is_published, created_by)
+         VALUES (:vuid, :eid, :vno, :vlbl, :strat, :ts, :tc, :pub, :cb)
+         ON DUPLICATE KEY UPDATE version_label = VALUES(version_label), strategy = VALUES(strategy), total_students = VALUES(total_students), total_capacity = VALUES(total_capacity), is_published = VALUES(is_published)'
+    );
+    $verIdStmt = $pdo->prepare('SELECT id FROM examination_seating_versions WHERE version_uid = :vuid LIMIT 1');
+    $findRoomId = $pdo->prepare('SELECT id FROM classrooms WHERE room_code = :rc LIMIT 1');
+    $seatDel = $pdo->prepare('DELETE FROM examination_seating_arrangements WHERE version_id = :vid');
+    $seatIns = $pdo->prepare(
+        'INSERT IGNORE INTO examination_seating_arrangements (version_id, examination_id, register_number, student_name, department_code, semester, classroom_id, room_code, row_no, col_no, seat_no)
+         VALUES (:vid, :eid, :reg, :sn, :dc, :sem, :cid, :rc, :rw, :cl, :seat)'
+    );
+    foreach ($exam['versions'] ?? [] as $ver) {
+        $vuid = trim((string)($ver['version_id'] ?? ''));
+        if ($vuid === '') {
+            continue;
+        }
+        $verUpsert->execute([
+            'vuid'  => substr($vuid, 0, 40),
+            'eid'   => $examId,
+            'vno'   => max(1, (int)($ver['version_no'] ?? 1)),
+            'vlbl'  => substr((string)($ver['version_label'] ?? 'Plan'), 0, 100),
+            'strat' => substr((string)($ver['strategy'] ?? 'sequential'), 0, 40),
+            'ts'    => max(0, (int)($ver['total_students'] ?? 0)),
+            'tc'    => max(0, (int)($ver['total_capacity'] ?? 0)),
+            'pub'   => !empty($ver['is_published']) ? 1 : 0,
+            'cb'    => !empty($ver['created_by']) ? substr((string)$ver['created_by'], 0, 60) : null,
+        ]);
+        $verIdStmt->execute(['vuid' => substr($vuid, 0, 40)]);
+        $verId = (int)$verIdStmt->fetchColumn();
+        if ($verId > 0) {
+            $seatDel->execute(['vid' => $verId]);
+            foreach ($ver['assignments'] ?? [] as $seat) {
+                $rc = strtoupper(trim((string)($seat['room_code'] ?? '')));
+                $reg = strtoupper(trim((string)($seat['reg_no'] ?? '')));
+                if ($rc === '' || $reg === '') {
+                    continue;
+                }
+                $findRoomId->execute(['rc' => $rc]);
+                $cid = $findRoomId->fetchColumn();
+                $seatIns->execute([
+                    'vid'  => $verId,
+                    'eid'  => $examId,
+                    'reg'  => substr($reg, 0, 30),
+                    'sn'   => substr((string)($seat['name'] ?? $reg), 0, 150),
+                    'dc'   => substr((string)($seat['department'] ?? 'CT'), 0, 15),
+                    'sem'  => dbParseSemesterNumber((string)($seat['semester'] ?? '5'), 5),
+                    'cid'  => $cid ? (int)$cid : null,
+                    'rc'   => substr($rc, 0, 30),
+                    'rw'   => max(1, (int)($seat['row'] ?? 1)),
+                    'cl'   => max(1, (int)($seat['col'] ?? 1)),
+                    'seat' => max(1, (int)($seat['seat_no'] ?? 1)),
+                ]);
+            }
+        }
+    }
+}
+
+function dbDeleteExaminationByUid(PDO $pdo, string $examUid): void
+{
+    if ($examUid === '') {
+        return;
+    }
+    $pdo->prepare('DELETE FROM examinations WHERE exam_uid = :uid')->execute(['uid' => substr($examUid, 0, 40)]);
+}
+
+function dbSyncPublicEnquiry(PDO $pdo, array $enq): void
+{
+    $uid = trim((string)($enq['id'] ?? ''));
+    $fullName = trim((string)($enq['full_name'] ?? ''));
+    $email = trim((string)($enq['email'] ?? ''));
+    $message = trim((string)($enq['message'] ?? ''));
+    if ($uid === '' || $fullName === '' || $email === '' || $message === '') {
+        return;
+    }
+    $pdo->prepare(
+        'INSERT IGNORE INTO public_enquiries (enquiry_uid, full_name, email, phone, topic, message)
+         VALUES (:uid, :fn, :em, :ph, :tp, :msg)'
+    )->execute([
+        'uid' => substr($uid, 0, 40),
+        'fn'  => substr($fullName, 0, 120),
+        'em'  => substr($email, 0, 150),
+        'ph'  => !empty($enq['phone']) ? substr((string)$enq['phone'], 0, 30) : null,
+        'tp'  => substr((string)($enq['topic'] ?? 'General Enquiry'), 0, 120),
+        'msg' => $message,
+    ]);
+}
+
+function dbGetDatabaseStatusSummary(?PDO $pdo = null): array
+{
+    $err = null;
+    $pdo = $pdo ?? dbSyncGetPdo($err);
+    if (!$pdo) {
+        return [
+            'connected' => false,
+            'host' => defined('DB_HOST') ? DB_HOST : '127.0.0.1',
+            'port' => defined('DB_PORT') ? DB_PORT : '3306',
+            'database' => defined('DB_NAME') ? DB_NAME : 'mptc_vadakara',
+            'error' => (string) ($err ?? 'MySQL server unavailable'),
+            'tables' => [],
+        ];
+    }
+    $counts = [];
+    $targetTables = [
+        'departments', 'users', 'students', 'teachers', 'subjects', 'labs', 'batches',
+        'teacher_subjects', 'classrooms', 'timetables', 'timetable_periods',
+        'attendance', 'marks', 'lesson_plans', 'study_materials',
+        'examinations', 'examination_seating_arrangements', 'public_enquiries',
+    ];
+    foreach ($targetTables as $tbl) {
+        try {
+            $counts[$tbl] = (int) $pdo->query("SELECT COUNT(*) FROM `{$tbl}`")->fetchColumn();
+        } catch (Throwable $ignored) {
+            // Optional table not present yet
+        }
+    }
+    return [
+        'connected' => true,
+        'host' => defined('DB_HOST') ? DB_HOST : '127.0.0.1',
+        'port' => defined('DB_PORT') ? DB_PORT : '3306',
+        'database' => defined('DB_NAME') ? DB_NAME : 'mptc_vadakara',
+        'error' => '',
+        'tables' => $counts,
+    ];
+}
+
 function dbSyncLeaveRequest(PDO $pdo, array $req): void
 {
     $regNo = strtoupper(trim((string)($req['reg_no'] ?? '')));
@@ -1178,7 +1766,7 @@ function dbRecordLoginTimestamp(PDO $pdo, string $role, string $identifier): voi
 }
 
 /**
- * Full idempotent sync from JSON stores into `mptc_vadakara`.
+ * Full idempotent sync from JSON stores into MySQL (`mptc_vadakara`).
  * Returns counts of synced records.
  */
 function dbSyncAllFromStores(?PDO $pdo = null): array
@@ -1189,22 +1777,39 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
     }
 
     $counts = [
-        'admins'     => 0,
-        'subjects'   => 0,
-        'teachers'   => 0,
-        'students'   => 0,
-        'parents'    => 0,
-        'timetables' => 0,
-        'attendance' => 0,
-        'marks'      => 0,
-        'requests'   => 0,
-        'notices'    => 0,
+        'departments' => 0,
+        'admins'      => 0,
+        'subjects'    => 0,
+        'labs'        => 0,
+        'batches'     => 0,
+        'teachers'    => 0,
+        'students'    => 0,
+        'parents'     => 0,
+        'classrooms'  => 0,
+        'timetables'  => 0,
+        'attendance'  => 0,
+        'marks'       => 0,
+        'lessons'     => 0,
+        'materials'   => 0,
+        'exams'       => 0,
+        'enquiries'   => 0,
     ];
 
     $users = storeRead('users', ['admins' => [], 'students' => [], 'teachers' => [], 'parents' => []]);
     $academics = storeRead('academics', []);
-    $comms = storeRead('communications', ['notes' => [], 'requests' => []]);
-    $timetables = storeRead('teacher_timetables', []);
+    $comms = storeRead('communications', ['notes' => [], 'requests' => [], 'enquiries' => []]);
+    $timetablesV2 = storeRead('timetables_v2', []);
+    $legacyTimetables = storeRead('teacher_timetables', []);
+    $rooms = storeRead('rooms', []);
+    $lessonPlans = storeRead('lesson_plans', ['plans' => []]);
+    $materials = storeRead('materials', ['items' => []]);
+    $examsStore = storeRead('examinations', ['exams' => []]);
+
+    foreach ($academics['departments'] ?? [] as $dCode => $dInfo) {
+        if (is_array($dInfo) && dbSyncDepartment($pdo, $dInfo) !== null) {
+            $counts['departments']++;
+        }
+    }
 
     foreach ($academics['subjects'] ?? [] as $deptCode => $subList) {
         if (!is_array($subList)) {
@@ -1228,18 +1833,111 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
         }
     }
 
+    foreach ($academics['labs'] ?? [] as $lab) {
+        if (is_array($lab) && dbSyncLab($pdo, $lab) !== null) {
+            $counts['labs']++;
+        }
+    }
+
+    foreach ($academics['batches'] ?? [] as $bat) {
+        if (is_array($bat) && dbSyncBatch($pdo, $bat) !== null) {
+            $counts['batches']++;
+        }
+    }
+
+    foreach ($academics['classes'] ?? [] as $cls) {
+        if (!empty($cls['tutor_staff_id']) && !empty($cls['department']) && !empty($cls['semester'])) {
+            dbSyncClassTutor($pdo, (string)$cls['department'], (int)$cls['semester'], (string)$cls['tutor_staff_id']);
+        }
+    }
+
+    foreach ($academics['teacher_assignments'] ?? [] as $asg) {
+        if (is_array($asg)) {
+            dbSyncTeacherSubjectAssignment($pdo, $asg);
+        }
+    }
+
     foreach ($users['students'] ?? [] as $stu) {
         if (dbSyncStudent($pdo, $stu) !== null) {
             $counts['students']++;
+            if (!empty($stu['batch'])) {
+                $sSem = dbParseSemesterNumber((string)($stu['semester'] ?? '1'));
+                dbSyncStudentBatch($pdo, (string)$stu['reg_no'], (string)($stu['department'] ?? 'CT'), $sSem, (string)$stu['batch']);
+            }
         }
     }
 
     foreach ($users['parents'] ?? [] as $par) {
-        dbSyncParent($pdo, $par);
-        $counts['parents']++;
+        try {
+            dbSyncParent($pdo, $par);
+            $counts['parents']++;
+        } catch (Throwable $ignored) {
+            // Optional legacy parent link table
+        }
     }
 
-    foreach ($timetables as $staffId => $slots) {
+    foreach ($rooms as $rm) {
+        if (is_array($rm)) {
+            dbSyncClassroomRecord($pdo, $rm);
+            $counts['classrooms']++;
+        }
+    }
+
+    if (!empty($timetablesV2['periods'])) {
+        dbSyncTimetableConfig(
+            $pdo,
+            (string)($timetablesV2['active_year'] ?? '2026-2027'),
+            (array)($timetablesV2['working_days'] ?? [1, 2, 3, 4, 5]),
+            (array)$timetablesV2['periods'],
+            (array)($timetablesV2['breaks'] ?? []),
+            'sync',
+            (array)($timetablesV2['year_schedules'] ?? [])
+        );
+    }
+
+    foreach ($timetablesV2['timetables'] ?? [] as $ttObj) {
+        if (!is_array($ttObj)) {
+            continue;
+        }
+        $yr = (string)($ttObj['academic_year'] ?? '2026-2027');
+        $dCode = (string)($ttObj['department'] ?? 'CT');
+        $sem = (int)($ttObj['semester'] ?? 2);
+        $div = (string)($ttObj['division'] ?? 'A');
+        $isPub = (($ttObj['status'] ?? 'draft') === 'published');
+        foreach ($ttObj['slots'] ?? [] as $dayKey => $perMap) {
+            if (!is_array($perMap)) {
+                continue;
+            }
+            foreach ($perMap as $pKey => $cell) {
+                $entries = (is_array($cell) && isset($cell[0])) ? $cell : (is_array($cell) ? [$cell] : []);
+                foreach ($entries as $entry) {
+                    if (!is_array($entry) || empty($entry['staff_id'])) {
+                        continue;
+                    }
+                    dbSyncTimetableSlot(
+                        $pdo,
+                        (string)$entry['staff_id'],
+                        $dCode,
+                        $sem,
+                        (string)$dayKey,
+                        (int)$pKey,
+                        (string)($entry['subject_code'] ?? ''),
+                        (string)($entry['subject_name'] ?? ''),
+                        (string)($entry['room_code'] ?? ''),
+                        $yr,
+                        $div,
+                        (string)($entry['batch'] ?? 'ALL'),
+                        (string)($entry['start_time'] ?? ''),
+                        (string)($entry['end_time'] ?? '')
+                    );
+                    $counts['timetables']++;
+                }
+            }
+        }
+        dbSyncTimetablePublishState($pdo, $yr, $dCode, $sem, $div, $isPub, (string)($ttObj['published_by'] ?? 'admin'));
+    }
+
+    foreach ($legacyTimetables as $staffId => $slots) {
         if (!is_array($slots)) {
             continue;
         }
@@ -1293,9 +1991,15 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
                 $pdo,
                 (string)$regNo,
                 (string)$subCode,
-                (int)($m['series1'] ?? 0),
-                (int)($m['series2'] ?? 0),
-                (int)($m['assignment'] ?? 0)
+                (float)($m['series1'] ?? ($m['test'] ?? 0)),
+                (float)($m['series2'] ?? ($m['test'] ?? 0)),
+                (float)($m['assignment'] ?? 0),
+                isset($m['updated_by']) ? (string)$m['updated_by'] : null,
+                isset($m['schematic']) ? (float)$m['schematic'] : null,
+                isset($m['internal']) ? (float)$m['internal'] : null,
+                (string)($m['attendance_mode'] ?? 'auto'),
+                (float)($m['attendance_pct'] ?? 0.0),
+                (string)($m['remarks'] ?? 'Series & Internal Marks')
             );
             $counts['marks']++;
         }
@@ -1313,17 +2017,51 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
         }
     }
 
+    foreach ($lessonPlans['plans'] ?? [] as $plan) {
+        if (is_array($plan)) {
+            dbSyncLessonPlan($pdo, $plan);
+            $counts['lessons']++;
+        }
+    }
+
+    foreach ($materials['items'] ?? [] as $mat) {
+        if (is_array($mat)) {
+            dbSyncStudyMaterial($pdo, $mat);
+            $counts['materials']++;
+        }
+    }
+
+    foreach ($examsStore['exams'] ?? [] as $examObj) {
+        if (is_array($examObj)) {
+            dbSyncExaminationFull($pdo, $examObj);
+            $counts['exams']++;
+        }
+    }
+
+    foreach ($comms['enquiries'] ?? [] as $enq) {
+        if (is_array($enq)) {
+            dbSyncPublicEnquiry($pdo, $enq);
+            $counts['enquiries']++;
+        }
+    }
+
     foreach ($comms['requests'] ?? [] as $req) {
         if (is_array($req)) {
-            dbSyncLeaveRequest($pdo, $req);
-            $counts['requests']++;
+            try {
+                dbSyncLeaveRequest($pdo, $req);
+            } catch (Throwable $ignored) {
+                // Optional legacy table
+            }
         }
     }
 
     foreach ($comms['notes'] ?? [] as $note) {
         if (is_array($note)) {
-            dbSyncNotice($pdo, $note);
-            $counts['notices']++;
+            try {
+                dbSyncNotice($pdo, $note);
+            } catch (Throwable $ignored) {
+                // Optional legacy table
+            }
         }
     }
 

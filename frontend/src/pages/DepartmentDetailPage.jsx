@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BookOpen, CheckCircle2, ChevronRight, Cpu, ExternalLink, FlaskConical } from 'lucide-react';
+import { BookOpen, CheckCircle2, ChevronRight, Cpu, ExternalLink, FlaskConical, UserCheck } from 'lucide-react';
 import { FALLBACK_DEPARTMENTS } from '../data/collegeData';
 import { appUrl, fetchApi } from '../lib/api';
 import { PageTransition, RevealSection } from '../components/MotionPrimitives';
@@ -236,6 +236,13 @@ export default function DepartmentDetailPage() {
                     </span>
                     <h3 className="mt-3 font-sans text-base font-bold text-[#0f3d2e]">{mat.title}</h3>
                     <p className="mt-1 text-xs text-slate-600">{mat.description}</p>
+                    <p className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-[#f2f7f4] px-2.5 py-1.5 text-xs font-medium text-[#0f3d2e]">
+                      <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#1a5c45]" aria-hidden="true" />
+                      <span>
+                        {mat.uploader_remark ||
+                          `Uploaded by ${mat.uploaded_by_name || 'Faculty'}${mat.uploaded_by_role ? ` (${mat.uploaded_by_role})` : ''}`}
+                      </span>
+                    </p>
                   </div>
                   <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#1a5c45]">
                     Open / Download <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

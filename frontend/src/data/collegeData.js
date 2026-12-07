@@ -12,7 +12,7 @@ export const COLLEGE_INFO = {
   principal: {
     name: 'Deepa M Kuruvilla',
     designation: 'Principal',
-    photoUrl: 'https://mptcvadakara.ac.in/staff/principal.jpg',
+    photoUrl: 'assets/principal.jpg',
     fallbackPhoto: 'assets/college-building.webp',
     quote:
       'When we dream together with discipline, curiosity, and practical skill, it is the beginning of real engineering success.',

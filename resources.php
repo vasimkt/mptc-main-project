@@ -122,11 +122,14 @@ require __DIR__ . '/includes/header.php';
                                 <?= htmlspecialchars(($mat['department'] ?? '') . ' · Semester ' . ($mat['semester'] ?? '') . (!empty($mat['subject_code']) ? ' · ' . $mat['subject_code'] : ''), ENT_QUOTES, 'UTF-8') ?>
                             </p>
                             <?php if (!empty($mat['description'])): ?>
-                                <p style="font-size:13.5px; color:var(--muted);"><?= htmlspecialchars((string) $mat['description'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <p style="font-size:13.5px; color:var(--muted); margin-bottom:10px;"><?= htmlspecialchars((string) $mat['description'], ENT_QUOTES, 'UTF-8') ?></p>
                             <?php endif; ?>
+                            <div style="font-size:12px; font-weight:600; color:var(--accent-dark); background:var(--accent-soft); padding:6px 10px; border-radius:8px; border:1px solid #cce0d5;">
+                                👩‍🏫 <?= htmlspecialchars(formatStudyMaterialUploaderRemark($mat), ENT_QUOTES, 'UTF-8') ?>
+                            </div>
                         </div>
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:12px;">
-                            <small style="color:var(--muted);">By <?= htmlspecialchars((string) ($mat['uploaded_by_name'] ?? 'Faculty'), ENT_QUOTES, 'UTF-8') ?></small>
+                            <small style="color:var(--muted);"><?= htmlspecialchars(substr((string) ($mat['created_at'] ?? ''), 0, 10) ?: 'Shared Resource', ENT_QUOTES, 'UTF-8') ?></small>
                             <a class="btn btn-primary" href="<?= htmlspecialchars((string) ($mat['url'] ?? '#'), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="padding:8px 14px; font-size:13px;">
                                 View / Download ↗
                             </a>

@@ -1,15 +1,30 @@
+const SPA_ROUTE_PATTERN =
+  /\/(?:index\.html|departments-info|department\/[^/]+|question-banks|resources|administration-info(?:\/[^/]+)?|about-us|contact-us|portals)\/?$/i;
+
 export function detectAppBase() {
   if (typeof window === 'undefined') return '/';
-  const path = window.location.pathname;
-  if (path.startsWith('/mptc-project')) return '/mptc-project/';
-  return '/';
+
+  try {
+    const assetUrl = new URL(import.meta.url);
+    const spaIdx = assetUrl.pathname.indexOf('/assets/spa/');
+    if (spaIdx !== -1) {
+      return assetUrl.pathname.slice(0, spaIdx + 1) || '/';
+    }
+  } catch {
+    // Ignore URL parsing fallback in non-browser/SSR environments
+  }
+
+  let path = (window.location.pathname || '/').replace(/\/{2,}/g, '/');
+  path = path.replace(SPA_ROUTE_PATTERN, '/');
+  if (!path.endsWith('/')) {
+    path = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+  }
+  return path;
 }
 
 export function detectRouterBasename() {
-  if (typeof window === 'undefined') return '/';
-  const path = window.location.pathname;
-  if (path.startsWith('/mptc-project')) return '/mptc-project';
-  return '/';
+  const base = detectAppBase();
+  return base === '/' ? '/' : base.replace(/\/+$/, '');
 }
 
 export function appUrl(relativePath = '') {

@@ -312,10 +312,10 @@ $pageTitle = "Electrical and Electronics Engineering | Model Polytechnic College
             <h2 class="section-title">Laboratories</h2>
 
             <div class="gallery">
-                <img src="https://mptcvadakara.ac.in/images/che3.jpg" alt="EEE Laboratory 1">
-                <img src="https://mptcvadakara.ac.in/images/che4.jpg" alt="EEE Laboratory 2">
-                <img src="https://mptcvadakara.ac.in/images/che2.jpg" alt="EEE Laboratory 3">
-                <img src="https://mptcvadakara.ac.in/images/che5.jpg" alt="EEE Laboratory 4">
+                <img src="https://mptcvadakara.ac.in/images/che3.jpg" onerror="this.onerror=null;this.src='eee-image.webp';" alt="EEE Laboratory 1">
+                <img src="https://mptcvadakara.ac.in/images/che4.jpg" onerror="this.onerror=null;this.src='workshop-lab-image.webp';" alt="EEE Laboratory 2">
+                <img src="https://mptcvadakara.ac.in/images/che2.jpg" onerror="this.onerror=null;this.src='../assets/college-courtyard.png';" alt="EEE Laboratory 3">
+                <img src="https://mptcvadakara.ac.in/images/che5.jpg" onerror="this.onerror=null;this.src='../assets/college-building.webp';" alt="EEE Laboratory 4">
             </div>
         </section>
 

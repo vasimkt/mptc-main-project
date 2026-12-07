@@ -319,10 +319,10 @@ $pageTitle = "Electronics Engineering | Model Polytechnic College, Vadakara";
             <h2 class="section-title">Laboratories</h2>
 
             <div class="gallery">
-                <img src="https://mptcvadakara.ac.in/images/che3.jpg" alt="Electronics Laboratory 1">
-                <img src="https://mptcvadakara.ac.in/images/che4.jpg" alt="Electronics Laboratory 2">
-                <img src="https://mptcvadakara.ac.in/images/che2.jpg" alt="Electronics Laboratory 3">
-                <img src="https://mptcvadakara.ac.in/images/che5.jpg" alt="Electronics Laboratory 4">
+                <img src="https://mptcvadakara.ac.in/images/che3.jpg" onerror="this.onerror=null;this.src='ele-image.webp';" alt="Electronics Laboratory 1">
+                <img src="https://mptcvadakara.ac.in/images/che4.jpg" onerror="this.onerror=null;this.src='workshop-lab-image.webp';" alt="Electronics Laboratory 2">
+                <img src="https://mptcvadakara.ac.in/images/che2.jpg" onerror="this.onerror=null;this.src='../assets/college-courtyard.png';" alt="Electronics Laboratory 3">
+                <img src="https://mptcvadakara.ac.in/images/che5.jpg" onerror="this.onerror=null;this.src='../assets/college-building.webp';" alt="Electronics Laboratory 4">
             </div>
         </section>
 

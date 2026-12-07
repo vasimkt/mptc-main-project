@@ -7,6 +7,19 @@
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/academics.php';
 require_once __DIR__ . '/timetable_service.php';
+require_once __DIR__ . '/db_sync.php';
+
+function syncExaminationStoreRecordToDb(string $examUid): void
+{
+    $store = loadExaminationsStore();
+    if (!isset($store['exams'][$examUid]) || !is_array($store['exams'][$examUid])) {
+        return;
+    }
+    $examObj = $store['exams'][$examUid];
+    dbRunSync(static function (PDO $pdo) use ($examObj): void {
+        dbSyncExaminationFull($pdo, $examObj);
+    });
+}
 
 function loadExaminationsStore(): array
 {
@@ -116,6 +129,7 @@ function saveExaminationRecord(array $input, string $actorId): array
         return $store;
     }, loadExaminationsStore());
 
+    syncExaminationStoreRecordToDb($examUid);
     return ['ok' => true, 'error' => '', 'exam_uid' => $examUid];
 }
 
@@ -156,6 +170,7 @@ function addExaminationScheduleRow(string $examUid, array $row, string $actorId)
         return $store;
     }, loadExaminationsStore());
 
+    syncExaminationStoreRecordToDb($examUid);
     return ['ok' => true, 'error' => ''];
 }
 
@@ -165,6 +180,9 @@ function deleteExaminationRecord(string $examUid): void
         unset($store['exams'][$examUid]);
         return $store;
     }, loadExaminationsStore());
+    dbRunSync(static function (PDO $pdo) use ($examUid): void {
+        dbDeleteExaminationByUid($pdo, $examUid);
+    });
 }
 
 function normalizeCandidateRow(array $raw, string $defaultYear = '2026-2027'): ?array
@@ -229,6 +247,7 @@ function mergeCandidatesIntoExam(string $examUid, array $candidates, string $act
         return $store;
     }, loadExaminationsStore());
 
+    syncExaminationStoreRecordToDb($examUid);
     return ['added' => $added, 'duplicates' => $skippedDup, 'invalid' => $invalid];
 }
 
@@ -464,6 +483,7 @@ function removeExamCandidate(string $examUid, string $regNo, string $actorId): v
         appendExamAuditLog($exam, $actorId, 'CANDIDATE_REMOVED', "Removed candidate {$regNo}.");
         return $store;
     }, loadExaminationsStore());
+    syncExaminationStoreRecordToDb($examUid);
 }
 
 function parseExcludedRegList($raw): array
@@ -1057,6 +1077,7 @@ function generateExamSeatingArrangement(string $examUid, array $roomIds, string 
         return $store;
     }, $store);
 
+    syncExaminationStoreRecordToDb($examUid);
     return [
         'ok' => true,
         'error' => '',
@@ -1085,6 +1106,7 @@ function setExamVersionPublishState(string $examUid, string $versionId, bool $pu
         appendExamAuditLog($exam, $actorId, $publish ? 'SEATING_PUBLISHED' : 'SEATING_UNPUBLISHED', ($publish ? 'Published' : 'Unpublished') . " seating arrangement {$versionId}.");
         return $store;
     }, loadExaminationsStore());
+    syncExaminationStoreRecordToDb($examUid);
 }
 
 function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, string $targetRoomCode, int $targetRow, int $targetCol, string $actorId, int $targetBench = 1): array
@@ -1189,6 +1211,9 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
         return $store;
     }, loadExaminationsStore());
 
+    if ($error === '') {
+        syncExaminationStoreRecordToDb($examUid);
+    }
     return ['ok' => ($error === ''), 'error' => $error];
 }
 

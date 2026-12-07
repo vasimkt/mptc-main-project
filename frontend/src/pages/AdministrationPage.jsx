@@ -58,7 +58,7 @@ export default function AdministrationPage() {
           <div className="grid gap-8 rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-xs sm:p-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <img
-                src={COLLEGE_INFO.principal.photoUrl}
+                src={appUrl(COLLEGE_INFO.principal.photoUrl)}
                 alt={COLLEGE_INFO.principal.name}
                 onError={(e) => {
                   e.currentTarget.src = appUrl(COLLEGE_INFO.principal.fallbackPhoto);

@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Search,
   UploadCloud,
+  UserCheck,
 } from 'lucide-react';
 import { appUrl, fetchApi } from '../lib/api';
 import { PageTransition } from '../components/MotionPrimitives';
@@ -231,9 +232,18 @@ export default function ResourcesPage() {
                     {mat.description && (
                       <p className="mt-2 text-sm text-slate-600">{mat.description}</p>
                     )}
+                    <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-950/10 bg-[#f2f7f4] px-3 py-1.5 text-xs font-medium text-[#0f3d2e]">
+                      <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#1a5c45]" aria-hidden="true" />
+                      <span>
+                        {mat.uploader_remark ||
+                          `Uploaded by ${mat.uploaded_by_name || 'Faculty'}${mat.uploaded_by_role ? ` (${mat.uploaded_by_role})` : ''}`}
+                      </span>
+                    </div>
                   </div>
-                  <div className="mt-5 flex items-center justify-between border-t border-emerald-950/8 pt-3">
-                    <span className="text-xs text-slate-500">By {mat.uploaded_by_name}</span>
+                  <div className="mt-4 flex items-center justify-between border-t border-emerald-950/8 pt-3">
+                    <span className="text-[11px] font-medium text-slate-500">
+                      {mat.created_at ? mat.created_at.slice(0, 10) : 'Verified Resource'}
+                    </span>
                     <a
                       href={mat.url}
                       target="_blank"

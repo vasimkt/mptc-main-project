@@ -6,9 +6,11 @@
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
+require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 startSecureSession();
+$dbPdo = dbSyncGetPdo();
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -159,6 +161,20 @@ if ($action === 'overview') {
     }
 
     $user = currentAuthUser();
+    $dbStats = [];
+    if ($dbPdo instanceof PDO) {
+        try {
+            $dbStats = [
+                'students' => (int) $dbPdo->query('SELECT COUNT(*) FROM students')->fetchColumn(),
+                'faculty'  => (int) $dbPdo->query('SELECT COUNT(*) FROM teachers')->fetchColumn(),
+                'subjects' => (int) $dbPdo->query('SELECT COUNT(*) FROM subjects')->fetchColumn(),
+                'labs'     => (int) $dbPdo->query('SELECT COUNT(*) FROM labs')->fetchColumn(),
+                'materials'=> (int) $dbPdo->query('SELECT COUNT(*) FROM study_materials')->fetchColumn(),
+            ];
+        } catch (Throwable $ignored) {
+            $dbStats = [];
+        }
+    }
 
     jsonOut([
         'ok' => true,
@@ -173,13 +189,18 @@ if ($action === 'overview') {
             'mobile' => '8547005079',
             'email' => 'mptvadakara.ihrd@gmail.com',
         ],
+        'database' => [
+            'connected' => $dbPdo instanceof PDO,
+            'driver' => 'mysql',
+            'name' => defined('DB_NAME') ? DB_NAME : 'mptc_vadakara',
+        ],
         'stats' => [
             'departments' => count($deptNames),
-            'students' => count($users['students'] ?? []),
-            'faculty' => count($users['teachers'] ?? []),
-            'subjects' => $totalSubjects,
-            'labs' => count($academics['labs'] ?? []),
-            'materials' => count($materials),
+            'students' => $dbStats['students'] ?? count($users['students'] ?? []),
+            'faculty' => $dbStats['faculty'] ?? count($users['teachers'] ?? []),
+            'subjects' => !empty($dbStats['subjects']) ? $dbStats['subjects'] : $totalSubjects,
+            'labs' => !empty($dbStats['labs']) ? $dbStats['labs'] : count($academics['labs'] ?? []),
+            'materials' => max((int) ($dbStats['materials'] ?? 0), count($materials)),
         ],
         'drive_links' => $driveLinks,
         'departments' => $deptCards,
@@ -323,20 +344,25 @@ if ($action === 'contact' && $method === 'POST') {
         jsonOut(['ok' => false, 'message' => 'Please review the highlighted fields.', 'errors' => $errors], 422);
     }
 
-    storeUpdate('communications', static function (array $cData) use ($fullName, $email, $phone, $topic, $message): array {
+    $savedEnquiry = [
+        'id' => 'enq-' . bin2hex(random_bytes(4)),
+        'full_name' => $fullName,
+        'email' => $email,
+        'phone' => $phone,
+        'topic' => $topic,
+        'message' => $message,
+        'created_at' => date('c'),
+    ];
+    storeUpdate('communications', static function (array $cData) use ($savedEnquiry): array {
         $enquiries = $cData['enquiries'] ?? [];
-        array_unshift($enquiries, [
-            'id' => 'enq-' . bin2hex(random_bytes(4)),
-            'full_name' => $fullName,
-            'email' => $email,
-            'phone' => $phone,
-            'topic' => $topic,
-            'message' => $message,
-            'created_at' => date('c'),
-        ]);
+        array_unshift($enquiries, $savedEnquiry);
         $cData['enquiries'] = array_slice($enquiries, 0, 200);
         return $cData;
     }, ['notes' => [], 'requests' => [], 'enquiries' => []]);
+
+    dbRunSync(static function (PDO $pdo) use ($savedEnquiry): void {
+        dbSyncPublicEnquiry($pdo, $savedEnquiry);
+    });
 
     recordSecurityEvent('PUBLIC_ENQUIRY_SUBMITTED', $email, "Public enquiry received ({$topic}).");
     jsonOut([

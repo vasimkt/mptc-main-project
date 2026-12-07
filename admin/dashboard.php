@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
 require_once __DIR__ . '/../includes/admin_timetable_exam_ui.php';
+require_once __DIR__ . '/../includes/portal_components.php';
 require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
@@ -437,21 +438,37 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
         } elseif ($action === 'reset_student_password') {
             $tab = 'students';
-            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
+            $regRaw = (string) (($_POST['reg_no'] ?? '') !== '' ? $_POST['reg_no'] : ($_POST['reg_no_select'] ?? ''));
+            $regNo = strtoupper(trim($regRaw));
             $newPw = (string) ($_POST['new_password'] ?? '');
             if ($regNo === '' || strlen($newPw) < 8) {
-                $flashError = 'Select a student and provide a new password (min 8 characters).';
+                $flashError = 'Enter or select a valid Student Register Number and a new password (min 8 characters).';
             } else {
-                storeUpdate('users', static function (array $users) use ($regNo, $newPw): array {
+                $matchedStu = null;
+                $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+                storeUpdate('users', static function (array $users) use ($regNo, $newHash, &$matchedStu): array {
                     foreach ($users['students'] as &$stu) {
                         if (strcasecmp((string) ($stu['reg_no'] ?? ''), $regNo) === 0) {
-                            $stu['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
+                            $stu['password_hash'] = $newHash;
+                            $matchedStu = $stu;
+                            break;
                         }
                     }
+                    unset($stu);
                     return $users;
                 });
-                recordSecurityEvent('STUDENT_PASSWORD_RESET', $auth['identifier'], "Reset password for {$regNo}.");
-                $flashSuccess = "Password reset for {$regNo}.";
+                if (!$matchedStu) {
+                    $flashError = "Student {$regNo} not found. Choose from the autofill suggestions.";
+                } else {
+                    dbRunSync(static function (PDO $pdo) use ($matchedStu, $newHash): void {
+                        dbSyncStudent($pdo, $matchedStu);
+                        dbUpdateStudentPassword($pdo, (string) ($matchedStu['reg_no'] ?? ''), $newHash);
+                    });
+                    $stuDept = (string) ($matchedStu['department'] ?? '');
+                    $stuName = (string) ($matchedStu['name'] ?? $regNo);
+                    recordSecurityEvent('STUDENT_PASSWORD_RESET', $auth['identifier'], "Admin reset password for student {$regNo} ({$stuName}, {$stuDept}).");
+                    $flashSuccess = "Password reset & synced to database for {$stuName} ({$regNo} · {$stuDept}).";
+                }
             }
         } elseif ($action === 'toggle_student') {
             $tab = 'students';
@@ -611,28 +628,38 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
         } elseif ($action === 'reset_teacher_password') {
             $tab = 'teachers';
-            $staffId = strtoupper(trim((string) ($_POST['staff_id'] ?? '')));
+            $staffRaw = (string) (($_POST['staff_id'] ?? '') !== '' ? $_POST['staff_id'] : ($_POST['staff_id_select'] ?? ''));
+            $staffId = strtoupper(trim($staffRaw));
             $newPw = (string) ($_POST['new_password'] ?? '');
             if ($staffId === '' || strlen($newPw) < 8) {
-                $flashError = 'Select a teacher and enter a new password (min 8 characters).';
+                $flashError = 'Enter or select a valid Staff ID and enter a new password (min 8 characters).';
             } else {
                 $syncedTch = null;
-                storeUpdate('users', static function (array $users) use ($staffId, $newPw, &$syncedTch): array {
+                $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+                storeUpdate('users', static function (array $users) use ($staffId, $newHash, &$syncedTch): array {
                     foreach ($users['teachers'] as &$t) {
                         if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
-                            $t['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
+                            $t['password_hash'] = $newHash;
                             $syncedTch = $t;
+                            break;
                         }
                     }
+                    unset($t);
                     return $users;
                 });
-                if ($syncedTch) {
-                    dbRunSync(static function (PDO $pdo) use ($syncedTch): void {
+                if (!$syncedTch) {
+                    $flashError = "Faculty account {$staffId} not found. Choose from the autofill suggestions.";
+                } else {
+                    dbRunSync(static function (PDO $pdo) use ($syncedTch, $newHash): void {
                         dbSyncTeacher($pdo, $syncedTch);
+                        dbUpdateTeacherPassword($pdo, (string) ($syncedTch['staff_id'] ?? ''), $newHash);
                     });
+                    $tPerms = getFacultyRolePermissions($syncedTch, storeRead('academics', []));
+                    $tName = (string) ($syncedTch['full_name'] ?? $syncedTch['name'] ?? $staffId);
+                    $tDept = (string) ($syncedTch['department'] ?? '');
+                    recordSecurityEvent('TEACHER_PASSWORD_RESET', $auth['identifier'], "Admin reset password for teacher {$staffId} ({$tName}, {$tDept}, {$tPerms['role']} P{$tPerms['priority']}).");
+                    $flashSuccess = "Password updated & synced to database for {$tName} ({$staffId} · {$tPerms['role']} Priority {$tPerms['priority']}).";
                 }
-                recordSecurityEvent('TEACHER_PASSWORD_RESET', $auth['identifier'], "Reset password for teacher {$staffId}.");
-                $flashSuccess = "Password updated for teacher {$staffId}.";
             }
         } elseif ($action === 'edit_teacher') {
             $tab = 'teachers';
@@ -795,8 +822,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $users;
                 });
                 if ($syncedTch) {
-                    dbRunSync(static function (PDO $pdo) use ($syncedTch): void {
+                    dbRunSync(static function (PDO $pdo) use ($syncedTch, $dept, $sem, $tutorId): void {
                         dbSyncTeacher($pdo, $syncedTch);
+                        dbSyncClassTutor($pdo, $dept, $sem, $tutorId);
+                    });
+                } else {
+                    dbRunSync(static function (PDO $pdo) use ($dept, $sem, $tutorId): void {
+                        dbSyncClassTutor($pdo, $dept, $sem, $tutorId);
                     });
                 }
                 recordSecurityEvent('ADMIN_TUTOR_ASSIGNED', $auth['identifier'], "Assigned {$tutorId} as Class Tutor for {$classId}.");
@@ -839,6 +871,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $acad['labs'] = $labs;
                     return $acad;
                 });
+                dbRunSync(static function (PDO $pdo) use ($dept, $sem, $code, $name, $room, $cap, $incharge): void {
+                    dbSyncLab($pdo, [
+                        'code' => $code,
+                        'name' => $name,
+                        'department' => $dept,
+                        'semester' => $sem,
+                        'room_no' => $room,
+                        'capacity' => $cap,
+                        'incharge_staff_id' => $incharge,
+                        'active' => true,
+                    ]);
+                });
                 recordSecurityEvent('ADMIN_LAB_SAVED', $auth['identifier'], "Saved lab {$code} ({$name}) in {$dept} with incharge {$incharge}.");
                 $flashSuccess = "Saved Lab {$code} — {$name} ({$dept}).";
             }
@@ -846,10 +890,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $tab = 'subjects';
             $labId = trim((string) ($_POST['lab_id'] ?? ''));
             if ($labId !== '') {
-                storeUpdate('academics', static function (array $acad) use ($labId): array {
-                    $acad['labs'] = array_values(array_filter($acad['labs'] ?? [], static fn($l) => ($l['id'] ?? '') !== $labId));
+                $removedLab = null;
+                storeUpdate('academics', static function (array $acad) use ($labId, &$removedLab): array {
+                    $acad['labs'] = array_values(array_filter($acad['labs'] ?? [], static function ($l) use ($labId, &$removedLab): bool {
+                        if (($l['id'] ?? '') === $labId) {
+                            $removedLab = $l;
+                            return false;
+                        }
+                        return true;
+                    }));
                     return $acad;
                 });
+                if ($removedLab) {
+                    dbRunSync(static function (PDO $pdo) use ($removedLab): void {
+                        dbDeleteLabByCode($pdo, (string) ($removedLab['department'] ?? 'CT'), (string) ($removedLab['code'] ?? ''));
+                    });
+                }
                 $flashSuccess = 'Laboratory record removed.';
             }
         } elseif ($action === 'admin_assign_subject_teacher') {
@@ -896,8 +952,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $u;
                 });
                 if ($syncedTch) {
-                    dbRunSync(static function (PDO $pdo) use ($syncedTch): void {
+                    dbRunSync(static function (PDO $pdo) use ($syncedTch, $targetStaffId, $dept, $sem, $subCode, $batch): void {
                         dbSyncTeacher($pdo, $syncedTch);
+                        dbSyncTeacherSubjectAssignment($pdo, [
+                            'staff_id' => $targetStaffId,
+                            'department' => $dept,
+                            'semester' => $sem,
+                            'subject_code' => $subCode,
+                            'batch' => $batch,
+                        ]);
+                    });
+                } else {
+                    dbRunSync(static function (PDO $pdo) use ($targetStaffId, $dept, $sem, $subCode, $batch): void {
+                        dbSyncTeacherSubjectAssignment($pdo, [
+                            'staff_id' => $targetStaffId,
+                            'department' => $dept,
+                            'semester' => $sem,
+                            'subject_code' => $subCode,
+                            'batch' => $batch,
+                        ]);
                     });
                 }
                 recordSecurityEvent('ADMIN_SUB_ASSIGNED', $auth['identifier'], "Assigned {$subCode} ({$dept} S{$sem} {$batch}) to {$targetStaffId}.");
@@ -920,6 +993,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 ));
                 return $acad;
             });
+            if ($removedTarget) {
+                dbRunSync(static function (PDO $pdo) use ($removedTarget): void {
+                    dbDeleteTeacherSubjectAssignment($pdo, $removedTarget);
+                });
+            }
             $flashSuccess = $removedTarget ? 'Removed subject assignment.' : 'Assignment not found.';
         } elseif ($action === 'create_survey') {
             $tab = 'surveys';
@@ -995,15 +1073,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } elseif ($newPw !== $confirmPw) {
                 $flashError = 'New password and confirmation do not match.';
             } else {
-                storeUpdate('users', static function (array $users) use ($auth, $newPw): array {
+                $updatedAdmin = null;
+                storeUpdate('users', static function (array $users) use ($auth, $newPw, &$updatedAdmin): array {
                     foreach ($users['admins'] as &$adm) {
                         if ($adm['username'] === $auth['identifier']) {
                             $adm['password_hash'] = password_hash($newPw, PASSWORD_DEFAULT);
                             $adm['must_change_password'] = false;
+                            $updatedAdmin = $adm;
                         }
                     }
                     return $users;
                 });
+                if ($updatedAdmin) {
+                    dbRunSync(static function (PDO $pdo) use ($updatedAdmin): void {
+                        dbSyncAdmin($pdo, $updatedAdmin);
+                    });
+                }
                 session_regenerate_id(true);
                 rotateCsrfToken();
                 recordSecurityEvent('ADMIN_PASSWORD_CHANGED', $auth['identifier'], 'Admin password updated securely.');
@@ -1014,6 +1099,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             storeWrite('rate_limits', ['buckets' => []]);
             recordSecurityEvent('LOCKOUTS_CLEARED', $auth['identifier'], 'Cleared all login rate-limit lockouts.');
             $flashSuccess = 'All temporary login lockouts have been cleared.';
+        } elseif ($action === 'sync_database_now') {
+            $tab = 'security';
+            $syncRes = dbSyncAllFromStores();
+            if (!empty($syncRes['ok'])) {
+                $c = $syncRes['counts'] ?? [];
+                $summary = sprintf(
+                    'Synced MySQL database cleanly: %d students, %d teachers, %d subjects, %d labs, %d timetables, %d exams, %d attendance days, %d marks, %d lesson plans, %d study materials.',
+                    (int) ($c['students'] ?? 0),
+                    (int) ($c['teachers'] ?? 0),
+                    (int) ($c['subjects'] ?? 0),
+                    (int) ($c['labs'] ?? 0),
+                    (int) ($c['timetables'] ?? 0),
+                    (int) ($c['exams'] ?? 0),
+                    (int) ($c['attendance'] ?? 0),
+                    (int) ($c['marks'] ?? 0),
+                    (int) ($c['lessons'] ?? 0),
+                    (int) ($c['materials'] ?? 0)
+                );
+                recordSecurityEvent('DB_FULL_SYNC', $auth['identifier'], $summary);
+                $flashSuccess = $summary;
+            } else {
+                $flashError = 'Could not connect to MySQL server. Ensure MySQL is running and configured in admin/includes/db.php.';
+            }
         } else {
             $ttUsers = storeRead('users', ['students' => [], 'teachers' => []]);
             $ttAcad = storeRead('academics', []);
@@ -1776,24 +1884,25 @@ foreach ($users['admins'] ?? [] as $adm) {
                     <?php endif; ?>
 
                     <hr style="border:0; border-top:1px solid var(--line); margin:22px 0;">
-                    <h2 class="panel-title">Reset Student Password</h2>
-                    <form method="POST" action="?tab=students">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="action" value="reset_student_password">
-                        <div class="field">
-                            <label for="rst-stu">Student</label>
-                            <select id="rst-stu" name="reg_no">
-                                <?php foreach ($students as $stu): ?>
-                                    <option value="<?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $stu['reg_no'] . ' — ' . $stu['name'], ENT_QUOTES, 'UTF-8') ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="rst-pw">New Password (min 8 chars)</label>
-                            <input type="password" id="rst-pw" name="new_password" minlength="8" required>
-                        </div>
-                        <button type="submit" class="btn btn-secondary">Reset Password</button>
-                    </form>
+                    <?php
+                    $admStuCaps = getActorPasswordResetCapabilities('admin', null, $academics);
+                    renderPasswordResetAutofillPanel([
+                        'id_prefix' => 'adm-rst-stu',
+                        'heading' => 'Reset Student Password',
+                        'form_action_url' => '?tab=students',
+                        'action_name' => 'reset_student_password',
+                        'target_type' => 'student',
+                        'field_name' => 'reg_no',
+                        'csrf' => $csrf,
+                        'submit_label' => 'Reset Student Password',
+                        'actor_priority' => (int) $admStuCaps['actor_priority'],
+                        'scope_summary' => $admStuCaps['summary'],
+                        'departments' => $depts,
+                        'allow_all_depts' => true,
+                        'candidates' => getResettableStudentsForActor('admin', null, $students, $academics),
+                        'embedded' => true,
+                    ]);
+                    ?>
 
                     <hr style="border:0; border-top:1px solid var(--line); margin:22px 0;">
                     <h2 class="panel-title">Promote Semester Cohort (Odd → Even Ongoing)</h2>
@@ -2032,28 +2141,26 @@ foreach ($users['admins'] ?? [] as $adm) {
                     <?php endif; ?>
 
                     <hr style="border:0; border-top:1px solid var(--line); margin:22px 0;">
-                    <h2 class="panel-title">Reset Teacher Password</h2>
-                    <form method="POST" action="?tab=teachers">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="action" value="reset_teacher_password">
-                        <div class="field">
-                            <label for="rst-tch">Teacher</label>
-                            <select id="rst-tch" name="staff_id">
-                                <?php foreach ($teachers as $t):
-                                    $tName = (string) ($t['full_name'] ?? $t['name'] ?? 'Teacher');
-                                ?>
-                                    <option value="<?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                                        <?= htmlspecialchars((string) ($t['staff_id'] ?? '') . ' — ' . $tName . ' (' . ($t['role'] ?? $t['designation'] ?? 'Faculty') . ')', ENT_QUOTES, 'UTF-8') ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="field">
-                            <label for="rst-tch-pw">New Password (min 8 chars)</label>
-                            <input type="password" id="rst-tch-pw" name="new_password" minlength="8" autocomplete="new-password" required>
-                        </div>
-                        <button type="submit" class="btn btn-secondary">Update Teacher Password</button>
-                    </form>
+                    <?php
+                    $admTchCaps = getActorPasswordResetCapabilities('admin', null, $academics);
+                    renderPasswordResetAutofillPanel([
+                        'id_prefix' => 'adm-rst-tch',
+                        'heading' => 'Reset Teacher Password',
+                        'form_action_url' => '?tab=teachers',
+                        'action_name' => 'reset_teacher_password',
+                        'target_type' => 'teacher',
+                        'field_name' => 'staff_id',
+                        'csrf' => $csrf,
+                        'submit_label' => 'Update Teacher Password',
+                        'actor_priority' => (int) $admTchCaps['actor_priority'],
+                        'max_priority' => 4,
+                        'scope_summary' => 'College Admin (Priority 5) — Filter by department & User Priority (P4 HOD → P1 Teacher / Lab Assistant), or type Staff ID with autofill.',
+                        'departments' => $depts,
+                        'allow_all_depts' => true,
+                        'candidates' => getResettableTeachersForActor('admin', null, $teachers, $academics),
+                        'embedded' => true,
+                    ]);
+                    ?>
                 </div>
 
                 <div class="panel filterable-table-panel">
@@ -2255,6 +2362,43 @@ foreach ($users['admins'] ?? [] as $adm) {
                         <button type="submit" class="btn btn-danger btn-sm">Clear All Lockout Buckets</button>
                     </form>
                 </div>
+            </div>
+
+            <?php $dbHealth = dbGetDatabaseStatusSummary($pdo); ?>
+            <div class="panel">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;">
+                    <div>
+                        <h2 class="panel-title" style="margin-bottom:4px;">MySQL Database Connection &amp; Live Sync Status</h2>
+                        <p style="font-size:13px; color:var(--muted); margin:0;">
+                            Host: <code><?= htmlspecialchars((string) $dbHealth['host'] . ':' . $dbHealth['port'], ENT_QUOTES, 'UTF-8') ?></code> ·
+                            Database: <code><?= htmlspecialchars((string) $dbHealth['database'], ENT_QUOTES, 'UTF-8') ?></code> ·
+                            Status:
+                            <span class="badge <?= !empty($dbHealth['connected']) ? 'badge-p' : 'badge-a' ?>">
+                                <?= !empty($dbHealth['connected']) ? 'Connected' : 'Unavailable' ?>
+                            </span>
+                        </p>
+                    </div>
+                    <form method="POST" action="?tab=security">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action" value="sync_database_now">
+                        <button type="submit" class="btn btn-primary btn-sm">Sync All Website Data → MySQL Now</button>
+                    </form>
+                </div>
+                <?php if (!empty($dbHealth['error'])): ?>
+                    <div class="alert alert-warning" style="margin-bottom:12px;">
+                        <?= htmlspecialchars((string) $dbHealth['error'], ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                <?php endif; ?>
+                <?php if (!empty($dbHealth['tables'])): ?>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(155px, 1fr)); gap:10px;">
+                        <?php foreach ($dbHealth['tables'] as $tblName => $tblCount): ?>
+                            <div style="border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg);">
+                                <div style="font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase;"><?= htmlspecialchars((string) $tblName, ENT_QUOTES, 'UTF-8') ?></div>
+                                <div style="font-size:20px; font-weight:700; color:var(--accent-dark);"><?= (int) $tblCount ?></div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <div class="panel">

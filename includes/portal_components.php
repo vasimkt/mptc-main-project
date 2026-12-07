@@ -206,7 +206,6 @@ function renderNowPeriodsPanel(array $nowCtx): void
     </section>
     <?php
 }
-
 function renderAttendanceDonutAndSlab(array $analytics): void
 {
     $donutRadius = 64;
@@ -356,7 +355,6 @@ function renderAttendanceGraphicalPanels(array $analytics, array $periodSlots): 
     </section>
     <?php
 }
-
 function renderAttendanceCalendarPanel(array $analytics, array $periodSlots, string $monthParam, string $latestRecordedDate, string $cspNonce, string $extraQuery = ''): void
 {
     if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
@@ -606,6 +604,262 @@ function renderInternalsAndExamsPanels(array $student, array $analytics, array $
                 </tbody>
             </table>
         </div>
+    </section>
+    <?php
+}
+
+/**
+ * Shared Department + Register No. / Staff ID Autofill + Priority-Scoped Password Reset Panel.
+ * Used across Admin Portal (Students & Teachers) and Faculty Portal (HOD, Sub HOD, Class Tutor).
+ */
+function renderPasswordResetAutofillPanel(array $cfg): void
+{
+    $idPrefix = (string) ($cfg['id_prefix'] ?? 'pw-rst');
+    $heading = (string) ($cfg['heading'] ?? 'Reset Password');
+    $formActionUrl = (string) ($cfg['form_action_url'] ?? '?tab=profile');
+    $actionName = (string) ($cfg['action_name'] ?? 'reset_student_password');
+    $targetType = (string) ($cfg['target_type'] ?? 'student'); // 'student' | 'teacher'
+    $fieldName = (string) ($cfg['field_name'] ?? ($targetType === 'teacher' ? 'staff_id' : 'reg_no'));
+    $csrf = (string) ($cfg['csrf'] ?? '');
+    $submitLabel = (string) ($cfg['submit_label'] ?? 'Reset Password');
+    $scopeSummary = (string) ($cfg['scope_summary'] ?? '');
+    $actorPriority = (int) ($cfg['actor_priority'] ?? 0);
+    $departments = $cfg['departments'] ?? []; // ['BM' => 'Biomedical Engineering', ...]
+    $allowAllDepts = !empty($cfg['allow_all_depts']);
+    $selectedDept = (string) ($cfg['selected_dept'] ?? '');
+    $candidates = $cfg['candidates'] ?? [];
+    $showPriorityFilter = ($targetType === 'teacher');
+    $maxPriority = (int) ($cfg['max_priority'] ?? 4);
+    $showSemesterFilter = ($targetType === 'student');
+    $embedded = !empty($cfg['embedded']);
+    $wrapTag = $embedded ? 'div' : 'section';
+    $wrapClass = $embedded ? 'pw-reset-widget' : 'panel pw-reset-widget';
+
+    $idLabel = $targetType === 'teacher' ? 'Staff ID (Autofill or Select)' : 'Register Number (Autofill or Select)';
+    $idPlaceholder = $targetType === 'teacher' ? 'Type e.g. CT02 or select below...' : 'Type e.g. 240113... or select below...';
+    $selectLabel = $targetType === 'teacher' ? 'Faculty Directory (Filtered by Dept & Priority)' : 'Students Directory (Filtered by Dept & Semester)';
+    $fallbackSelectName = $fieldName . '_select';
+
+    $semOptions = [];
+    $priorityTiersPresent = [];
+    foreach ($candidates as $c) {
+        if ($showSemesterFilter && (int) ($c['sem'] ?? 0) > 0) {
+            $semOptions[(int) $c['sem']] = true;
+        }
+        if ($showPriorityFilter && (int) ($c['priority'] ?? 0) > 0) {
+            $priorityTiersPresent[(int) $c['priority']] = true;
+        }
+    }
+    ksort($semOptions);
+    krsort($priorityTiersPresent);
+
+    $headingId = $idPrefix . '-heading';
+    $deptSelectId = $idPrefix . '-dept';
+    $subSelectId = $idPrefix . '-subfilter';
+    $idInputId = $idPrefix . '-id';
+    $datalistId = $idPrefix . '-datalist';
+    $syncSelectId = $idPrefix . '-select';
+    $masterSelectId = $idPrefix . '-master';
+    $pwInputId = $idPrefix . '-pw';
+    $pwErrId = $idPrefix . '-pw-err';
+    ?>
+    <<?= $wrapTag ?> class="<?= $wrapClass ?>" data-pw-reset-widget data-target-type="<?= htmlspecialchars($targetType, ENT_QUOTES, 'UTF-8') ?>" aria-labelledby="<?= htmlspecialchars($headingId, ENT_QUOTES, 'UTF-8') ?>">
+        <div class="pw-widget-head">
+            <div>
+                <h2 class="panel-title" id="<?= htmlspecialchars($headingId, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') ?></h2>
+                <?php if ($scopeSummary !== ''): ?>
+                    <p class="pw-scope-banner">
+                        <span class="badge badge-info">Priority <?= $actorPriority ?></span>
+                        <span><?= htmlspecialchars($scopeSummary, ENT_QUOTES, 'UTF-8') ?></span>
+                    </p>
+                <?php endif; ?>
+            </div>
+            <span class="badge badge-muted" data-pw-count-badge><?= count($candidates) ?> allowed</span>
+        </div>
+
+        <?php if (empty($candidates)): ?>
+            <p class="hint" style="margin-top:8px;">No target accounts fall inside your current role priority or department/class assignment.</p>
+        <?php else: ?>
+            <form method="POST" action="<?= htmlspecialchars($formActionUrl, ENT_QUOTES, 'UTF-8') ?>" aria-labelledby="<?= htmlspecialchars($headingId, ENT_QUOTES, 'UTF-8') ?>" data-pw-reset-form>
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="action" value="<?= htmlspecialchars($actionName, ENT_QUOTES, 'UTF-8') ?>">
+
+                <div class="form-grid-inline">
+                    <div class="field">
+                        <label for="<?= htmlspecialchars($deptSelectId, ENT_QUOTES, 'UTF-8') ?>">1. Department</label>
+                        <select id="<?= htmlspecialchars($deptSelectId, ENT_QUOTES, 'UTF-8') ?>" name="reset_dept" data-pw-dept-select>
+                            <?php if ($allowAllDepts): ?>
+                                <option value="">All 5 Departments (BM, CT, CG, EL, EE<?= $targetType === 'teacher' ? ' + Staff' : '' ?>)</option>
+                            <?php endif; ?>
+                            <?php foreach ($departments as $dCode => $dLabel): ?>
+                                <option value="<?= htmlspecialchars((string) $dCode, ENT_QUOTES, 'UTF-8') ?>" <?= $selectedDept === (string) $dCode ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string) $dCode . ' — ' . (string) $dLabel, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <?php if ($showPriorityFilter): ?>
+                        <div class="field">
+                            <label for="<?= htmlspecialchars($subSelectId, ENT_QUOTES, 'UTF-8') ?>">2. Filter by User Priority</label>
+                            <select id="<?= htmlspecialchars($subSelectId, ENT_QUOTES, 'UTF-8') ?>" name="reset_priority" data-pw-subfilter-select>
+                                <option value="">All Allowed Priorities (Highest First)</option>
+                                <?php if ($maxPriority >= 4 && isset($priorityTiersPresent[4])): ?>
+                                    <option value="4">Priority 4 — HOD (Dept Head)</option>
+                                <?php endif; ?>
+                                <?php if ($maxPriority >= 3 && isset($priorityTiersPresent[3])): ?>
+                                    <option value="3">Priority 3 — Sub HOD</option>
+                                <?php endif; ?>
+                                <?php if ($maxPriority >= 2 && isset($priorityTiersPresent[2])): ?>
+                                    <option value="2">Priority 2 — Class Tutor</option>
+                                <?php endif; ?>
+                                <?php if ($maxPriority >= 1 && isset($priorityTiersPresent[1])): ?>
+                                    <option value="1">Priority 1 — Teacher / Lab Assistant</option>
+                                <?php endif; ?>
+                            </select>
+                        </div>
+                    <?php elseif ($showSemesterFilter): ?>
+                        <div class="field">
+                            <label for="<?= htmlspecialchars($subSelectId, ENT_QUOTES, 'UTF-8') ?>">2. Semester Filter</label>
+                            <select id="<?= htmlspecialchars($subSelectId, ENT_QUOTES, 'UTF-8') ?>" name="reset_sem" data-pw-subfilter-select>
+                                <option value="">All Semesters</option>
+                                <?php foreach ([2, 4, 6, 1, 3, 5] as $s): if (!isset($semOptions[$s])) continue; ?>
+                                    <option value="<?= $s ?>"><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="field">
+                    <label for="<?= htmlspecialchars($idInputId, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($idLabel, ENT_QUOTES, 'UTF-8') ?> <span aria-hidden="true">*</span></label>
+                    <span class="hint" id="<?= htmlspecialchars($idInputId, ENT_QUOTES, 'UTF-8') ?>-hint">
+                        Type a <?= $targetType === 'teacher' ? 'Staff ID (e.g. CT02)' : 'Register Number (e.g. 2401130101)' ?> or name keyword for instant autofill, or pick from the filtered list below.
+                    </span>
+                    <input
+                        type="text"
+                        id="<?= htmlspecialchars($idInputId, ENT_QUOTES, 'UTF-8') ?>"
+                        name="<?= htmlspecialchars($fieldName, ENT_QUOTES, 'UTF-8') ?>"
+                        list="<?= htmlspecialchars($datalistId, ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="<?= htmlspecialchars($idPlaceholder, ENT_QUOTES, 'UTF-8') ?>"
+                        autocomplete="off"
+                        autocorrect="off"
+                        autocapitalize="characters"
+                        spellcheck="false"
+                        enterkeyhint="next"
+                        aria-describedby="<?= htmlspecialchars($idInputId, ENT_QUOTES, 'UTF-8') ?>-hint"
+                        data-pw-id-input
+                        required>
+                    <datalist id="<?= htmlspecialchars($datalistId, ENT_QUOTES, 'UTF-8') ?>" data-pw-datalist></datalist>
+                </div>
+
+                <div class="field">
+                    <label for="<?= htmlspecialchars($syncSelectId, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($selectLabel, ENT_QUOTES, 'UTF-8') ?></label>
+                    <select id="<?= htmlspecialchars($syncSelectId, ENT_QUOTES, 'UTF-8') ?>" name="<?= htmlspecialchars($fallbackSelectName, ENT_QUOTES, 'UTF-8') ?>" data-pw-sync-select>
+                        <option value="">-- Choose <?= $targetType === 'teacher' ? 'Faculty' : 'Student' ?> (or type ID above) --</option>
+                    </select>
+                </div>
+
+                <!-- Hidden master option bank used cleanly by JS to keep both <datalist> and visible <select> synchronized -->
+                <select id="<?= htmlspecialchars($masterSelectId, ENT_QUOTES, 'UTF-8') ?>" class="visually-hidden" aria-hidden="true" tabindex="-1" data-pw-master-select>
+                    <?php foreach ($candidates as $cand):
+                        $cId = (string) ($cand['id'] ?? '');
+                        $cName = (string) ($cand['name'] ?? '');
+                        $cDept = (string) ($cand['dept'] ?? '');
+                        $cSub = $showPriorityFilter ? (string) ($cand['priority'] ?? 1) : (string) ($cand['sem'] ?? '');
+                        $cMeta = (string) ($cand['meta'] ?? '');
+                    ?>
+                        <option
+                            value="<?= htmlspecialchars($cId, ENT_QUOTES, 'UTF-8') ?>"
+                            data-dept="<?= htmlspecialchars($cDept, ENT_QUOTES, 'UTF-8') ?>"
+                            data-sub="<?= htmlspecialchars($cSub, ENT_QUOTES, 'UTF-8') ?>"
+                            data-name="<?= htmlspecialchars($cName, ENT_QUOTES, 'UTF-8') ?>"
+                            data-meta="<?= htmlspecialchars($cMeta, ENT_QUOTES, 'UTF-8') ?>"
+                            data-role="<?= htmlspecialchars((string) ($cand['role'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                            data-priority="<?= (int) ($cand['priority'] ?? 0) ?>">
+                            <?= htmlspecialchars("{$cId} — {$cName} ({$cMeta})", ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <div class="pw-match-card is-empty" role="status" aria-live="polite" data-pw-preview>
+                    No account selected yet — choose a department and enter or pick an ID above.
+                </div>
+
+                <div class="field">
+                    <label for="<?= htmlspecialchars($pwInputId, ENT_QUOTES, 'UTF-8') ?>">New Password (min 8 characters) <span aria-hidden="true">*</span></label>
+                    <span class="hint" id="<?= htmlspecialchars($pwInputId, ENT_QUOTES, 'UTF-8') ?>-hint">At least 8 characters. Update syncs immediately to JSON store and MySQL database.</span>
+                    <div class="input-wrap">
+                        <input
+                            type="password"
+                            id="<?= htmlspecialchars($pwInputId, ENT_QUOTES, 'UTF-8') ?>"
+                            name="new_password"
+                            minlength="8"
+                            autocomplete="new-password"
+                            enterkeyhint="done"
+                            aria-describedby="<?= htmlspecialchars($pwInputId, ENT_QUOTES, 'UTF-8') ?>-hint"
+                            data-error="<?= htmlspecialchars($pwErrId, ENT_QUOTES, 'UTF-8') ?>"
+                            required>
+                        <button type="button" class="pw-toggle" data-pw-toggle aria-pressed="false" aria-label="Show password">Show</button>
+                    </div>
+                    <div id="<?= htmlspecialchars($pwErrId, ENT_QUOTES, 'UTF-8') ?>" class="error-msg">
+                        <span role="img" aria-label="Error">❌</span> Please enter a password with at least 8 characters.
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary"><?= htmlspecialchars($submitLabel, ENT_QUOTES, 'UTF-8') ?></button>
+            </form>
+        <?php endif; ?>
+    </<?= $wrapTag ?>>
+    <?php
+}
+
+/**
+ * Shared self-service "Change My Password" form for Students and Faculty.
+ */
+function renderSelfChangePasswordPanel(array $cfg): void
+{
+    $idPrefix = (string) ($cfg['id_prefix'] ?? 'self-pw');
+    $heading = (string) ($cfg['heading'] ?? 'Change My Password');
+    $formActionUrl = (string) ($cfg['form_action_url'] ?? '?tab=profile');
+    $actionName = (string) ($cfg['action_name'] ?? 'change_own_password');
+    $csrf = (string) ($cfg['csrf'] ?? '');
+    $minLen = max(8, (int) ($cfg['min_length'] ?? 8));
+    ?>
+    <section class="panel" aria-labelledby="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-heading">
+        <h2 class="panel-title" id="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-heading"><?= htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') ?></h2>
+        <p class="panel-sub" style="margin-bottom:14px;">Update your personal login password (requires your current password, minimum <?= $minLen ?> characters).</p>
+        <form method="POST" action="<?= htmlspecialchars($formActionUrl, ENT_QUOTES, 'UTF-8') ?>" aria-labelledby="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-heading">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="action" value="<?= htmlspecialchars($actionName, ENT_QUOTES, 'UTF-8') ?>">
+
+            <div class="field">
+                <label for="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-cur">Current Password <span aria-hidden="true">*</span></label>
+                <div class="input-wrap">
+                    <input type="password" id="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-cur" name="current_password" autocomplete="current-password" enterkeyhint="next" required>
+                    <button type="button" class="pw-toggle" data-pw-toggle aria-pressed="false" aria-label="Show password">Show</button>
+                </div>
+            </div>
+
+            <div class="form-grid-inline">
+                <div class="field">
+                    <label for="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-new">New Password (min <?= $minLen ?> chars) <span aria-hidden="true">*</span></label>
+                    <div class="input-wrap">
+                        <input type="password" id="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-new" name="new_password" minlength="<?= $minLen ?>" autocomplete="new-password" enterkeyhint="next" required>
+                        <button type="button" class="pw-toggle" data-pw-toggle aria-pressed="false" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-conf">Confirm New Password <span aria-hidden="true">*</span></label>
+                    <div class="input-wrap">
+                        <input type="password" id="<?= htmlspecialchars($idPrefix, ENT_QUOTES, 'UTF-8') ?>-conf" name="confirm_password" minlength="<?= $minLen ?>" autocomplete="new-password" enterkeyhint="done" required>
+                        <button type="button" class="pw-toggle" data-pw-toggle aria-pressed="false" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Update My Password</button>
+        </form>
     </section>
     <?php
 }

@@ -485,24 +485,28 @@ $pageTitle = "Computer Science and Technology | Model Polytechnic College, Vadak
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/che3.jpg"
+                         onerror="this.onerror=null;this.src='che-image.webp';"
                          alt="Computer Science Lab 1" loading="lazy">
                     <div class="gallery-caption">CE Lab 1</div>
                 </div>
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/che4.jpg"
+                         onerror="this.onerror=null;this.src='ce-image.webp';"
                          alt="Computer Science Lab 2" loading="lazy">
                     <div class="gallery-caption">CE Lab 2</div>
                 </div>
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/che2.jpg"
+                         onerror="this.onerror=null;this.src='../assets/college-courtyard.png';"
                          alt="Computer Science Lab 3" loading="lazy">
                     <div class="gallery-caption">CE Lab 3</div>
                 </div>
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/che5.jpg"
+                         onerror="this.onerror=null;this.src='../assets/college-building.webp';"
                          alt="Computer Science Lab 4" loading="lazy">
                     <div class="gallery-caption">CE Lab 4</div>
                 </div>

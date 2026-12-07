@@ -206,9 +206,206 @@
         window.setInterval(update, 30000);
     }
 
+    function initPasswordResetWidgets() {
+        document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
+            if (btn.dataset.pwToggleBound === '1') return;
+            btn.dataset.pwToggleBound = '1';
+            btn.addEventListener('click', () => {
+                const wrap = btn.closest('.input-wrap');
+                const input = wrap ? wrap.querySelector('input') : null;
+                if (!input) return;
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-pressed', String(show));
+                btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                btn.textContent = show ? 'Hide' : 'Show';
+            });
+        });
+
+        document.querySelectorAll('[data-pw-reset-widget]').forEach((widget) => {
+            const deptSelect = widget.querySelector('[data-pw-dept-select]');
+            const subFilter = widget.querySelector('[data-pw-subfilter-select]');
+            const idInput = widget.querySelector('[data-pw-id-input]');
+            const datalist = widget.querySelector('[data-pw-datalist]');
+            const syncSelect = widget.querySelector('[data-pw-sync-select]');
+            const masterSelect = widget.querySelector('[data-pw-master-select]');
+            const preview = widget.querySelector('[data-pw-preview]');
+            const countBadge = widget.querySelector('[data-pw-count-badge]');
+            const targetType = widget.getAttribute('data-target-type') || 'student';
+            if (!idInput || !syncSelect || !masterSelect) return;
+
+            const allRecords = Array.from(masterSelect.options).map((opt) => ({
+                id: (opt.value || '').trim().toUpperCase(),
+                dept: (opt.getAttribute('data-dept') || '').trim().toUpperCase(),
+                sub: (opt.getAttribute('data-sub') || '').trim(),
+                name: opt.getAttribute('data-name') || '',
+                meta: opt.getAttribute('data-meta') || '',
+                role: opt.getAttribute('data-role') || '',
+                priority: opt.getAttribute('data-priority') || '0',
+                label: (opt.textContent || '').trim(),
+            })).filter((r) => r.id !== '');
+
+            function getFilteredRecords() {
+                const dVal = deptSelect ? (deptSelect.value || '').trim().toUpperCase() : '';
+                const sVal = subFilter ? (subFilter.value || '').trim() : '';
+                return allRecords.filter((rec) => {
+                    if (dVal && rec.dept !== dVal) return false;
+                    if (sVal && rec.sub !== sVal) return false;
+                    return true;
+                });
+            }
+
+            function renderPreview(matchedRec, typedValue, filteredList) {
+                if (!preview) return;
+                preview.classList.remove('is-empty', 'is-mismatch');
+                if (matchedRec) {
+                    const roleTag = targetType === 'teacher'
+                        ? `${matchedRec.role} (Priority ${matchedRec.priority})`
+                        : 'Student (Priority 0)';
+                    preview.textContent = `Matched: ${matchedRec.id} — ${matchedRec.name} · ${matchedRec.meta} · ${roleTag}`;
+                    idInput.setCustomValidity('');
+                    idInput.setAttribute('aria-invalid', 'false');
+                    return;
+                }
+                const clean = typedValue.trim();
+                if (!clean) {
+                    preview.classList.add('is-empty');
+                    preview.textContent = filteredList.length > 0
+                        ? `Showing ${filteredList.length} allowed account(s) — enter an ID above or choose from the dropdown.`
+                        : 'No accounts match the selected department / priority filter.';
+                    idInput.setCustomValidity('');
+                    idInput.setAttribute('aria-invalid', 'false');
+                    return;
+                }
+                preview.classList.add('is-mismatch');
+                preview.textContent = `"${clean.toUpperCase()}" does not match an allowed account in the active department/priority filter.`;
+            }
+
+            function refreshOptions(preserveTypedValue) {
+                const filtered = getFilteredRecords();
+                if (countBadge) {
+                    countBadge.textContent = `${filtered.length} allowed`;
+                }
+
+                // Rebuild datalist options cleanly for full browser compatibility
+                if (datalist) {
+                    datalist.textContent = '';
+                    filtered.forEach((rec) => {
+                        const opt = document.createElement('option');
+                        opt.value = rec.id;
+                        opt.label = `${rec.name} (${rec.meta})`;
+                        datalist.appendChild(opt);
+                    });
+                }
+
+                const curVal = preserveTypedValue ? idInput.value.trim().toUpperCase() : '';
+                syncSelect.textContent = '';
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = filtered.length > 0
+                    ? `-- Choose ${targetType === 'teacher' ? 'Faculty' : 'Student'} (${filtered.length}) --`
+                    : '-- No matching account in filter --';
+                syncSelect.appendChild(placeholder);
+
+                let matched = null;
+                filtered.forEach((rec) => {
+                    const opt = document.createElement('option');
+                    opt.value = rec.id;
+                    opt.textContent = rec.label;
+                    if (curVal && rec.id === curVal) {
+                        opt.selected = true;
+                        matched = rec;
+                    }
+                    syncSelect.appendChild(opt);
+                });
+
+                renderPreview(matched, idInput.value, filtered);
+            }
+
+            if (deptSelect) {
+                deptSelect.addEventListener('change', () => {
+                    const filtered = getFilteredRecords();
+                    const curId = idInput.value.trim().toUpperCase();
+                    if (curId && !filtered.some((r) => r.id === curId)) {
+                        idInput.value = '';
+                    }
+                    refreshOptions(true);
+                });
+            }
+
+            if (subFilter) {
+                subFilter.addEventListener('change', () => {
+                    const filtered = getFilteredRecords();
+                    const curId = idInput.value.trim().toUpperCase();
+                    if (curId && !filtered.some((r) => r.id === curId)) {
+                        idInput.value = '';
+                    }
+                    refreshOptions(true);
+                });
+            }
+
+            syncSelect.addEventListener('change', () => {
+                if (syncSelect.value) {
+                    idInput.value = syncSelect.value;
+                }
+                const filtered = getFilteredRecords();
+                const matched = filtered.find((r) => r.id === syncSelect.value.toUpperCase()) || null;
+                renderPreview(matched, idInput.value, filtered);
+            });
+
+            idInput.addEventListener('input', () => {
+                const raw = idInput.value.trim().toUpperCase();
+                const filtered = getFilteredRecords();
+                let matched = filtered.find((r) => r.id === raw) || null;
+                if (!matched && raw.length >= 2) {
+                    const exactAll = allRecords.find((r) => r.id === raw);
+                    if (exactAll) {
+                        // Auto-sync Dept/Filter if user typed an exact ID from another filter slice inside their allowed scope
+                        if (deptSelect && exactAll.dept && Array.from(deptSelect.options).some((o) => o.value.toUpperCase() === exactAll.dept)) {
+                            deptSelect.value = exactAll.dept;
+                        }
+                        if (subFilter) {
+                            subFilter.value = '';
+                        }
+                        refreshOptions(true);
+                        return;
+                    }
+                }
+                syncSelect.value = matched ? matched.id : '';
+                renderPreview(matched, idInput.value, filtered);
+            });
+
+            idInput.addEventListener('blur', () => {
+                const raw = idInput.value.trim().toUpperCase();
+                if (!raw) {
+                    idInput.setCustomValidity('');
+                    return;
+                }
+                const filtered = getFilteredRecords();
+                const matched = filtered.find((r) => r.id === raw)
+                    || allRecords.find((r) => r.id === raw || r.name.toUpperCase() === raw);
+                if (matched) {
+                    idInput.value = matched.id;
+                    if (deptSelect && Array.from(deptSelect.options).some((o) => o.value.toUpperCase() === matched.dept)) {
+                        deptSelect.value = matched.dept;
+                    }
+                    refreshOptions(true);
+                } else {
+                    const hasScopeMatch = allRecords.find((r) => r.id === raw);
+                    if (!hasScopeMatch) {
+                        idInput.setAttribute('aria-invalid', 'true');
+                    }
+                }
+            });
+
+            refreshOptions(false);
+        });
+    }
+
     initSidebarDrawer();
     initTrainNavigation();
     initExamCapacityMeter();
     initTeacherAssignHelpers();
     initLiveCountdowns();
+    initPasswordResetWidgets();
 })();

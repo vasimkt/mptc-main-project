@@ -470,24 +470,28 @@ $pageTitle = "Biomedical Engineering | Model Polytechnic College, Vadakara";
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/bio-1.jpg"
+                         onerror="this.onerror=null;this.src='bme-image.webp';"
                          alt="Biomedical Lab 1" loading="lazy">
                     <div class="gallery-caption">Biomedical Lab 1</div>
                 </div>
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/bm2.jpg"
+                         onerror="this.onerror=null;this.src='workshop-lab-image.webp';"
                          alt="Biomedical Lab 2" loading="lazy">
                     <div class="gallery-caption">Biomedical Lab 2</div>
                 </div>
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/bm3.jpeg"
+                         onerror="this.onerror=null;this.src='../assets/college-courtyard.png';"
                          alt="Biomedical Students at Work" loading="lazy">
                     <div class="gallery-caption">Biomedical Students at Work</div>
                 </div>
 
                 <div class="gallery-card">
                     <img src="https://mptcvadakara.ac.in/images/bm4.jpg"
+                         onerror="this.onerror=null;this.src='../assets/college-building.webp';"
                          alt="Biomedical Lab 3" loading="lazy">
                     <div class="gallery-caption">Biomedical Lab 3</div>
                 </div>

@@ -269,6 +269,7 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $markedRoleLabel = (string) ($authority['role_label'] ?? $perms['role']);
         $markedPriority = (int) ($authority['priority'] ?? 1);
 
+        $dbAttBatch = [];
         storeUpdate('academics', static function (array $acad) use (
             $targetStudents,
             $presentMap,
@@ -283,7 +284,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             $teacherName,
             $markedRoleLabel,
             $markedPriority,
-            &$presentCount
+            &$presentCount,
+            &$dbAttBatch
         ): array {
             foreach ($targetStudents as $stu) {
                 $rNo = (string) ($stu['reg_no'] ?? '');
@@ -302,6 +304,7 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
 
                 $existing[(string) $period] = $status;
                 $acad['attendance'][$rNo][$attDate] = $existing;
+                $dbAttBatch[$rNo] = $existing;
             }
 
             $sessions = $acad['attendance_sessions'] ?? [];
@@ -330,6 +333,27 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return $acad;
         });
 
+        if (!empty($dbAttBatch)) {
+            dbRunSync(static function (PDO $pdo) use ($dbAttBatch, $attDate, $staffId): void {
+                $ownTx = !$pdo->inTransaction();
+                if ($ownTx) {
+                    $pdo->beginTransaction();
+                }
+                try {
+                    foreach ($dbAttBatch as $rNo => $periodsMap) {
+                        dbSyncAttendanceDay($pdo, (string) $rNo, $attDate, $periodsMap, $staffId);
+                    }
+                    if ($ownTx && $pdo->inTransaction()) {
+                        $pdo->commit();
+                    }
+                } catch (Throwable $e) {
+                    if ($ownTx && $pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                }
+            });
+        }
+
         recordSecurityEvent('PERIOD_ATTENDANCE_SAVED', $staffId, "Marked {$dept} S{$sem} ({$batch}) {$subCode} P{$period} on {$attDate} as {$markedRoleLabel} (Priority {$markedPriority}): {$presentCount}/{$totalCount} present.");
         return ['success' => "Saved Period {$period} attendance ({$markedRoleLabel}, Priority {$markedPriority}) for {$dept} Semester {$sem} ({$batch}) · {$subCode} on {$attDate}: {$presentCount}/{$totalCount} present.", 'error' => ''];
     }
@@ -355,7 +379,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         }
 
         $savedCount = 0;
-        storeUpdate('academics', static function (array $acad) use ($rows, $allowedMap, $subCode, $staffId, &$savedCount): array {
+        $dbMarksBatch = [];
+        storeUpdate('academics', static function (array $acad) use ($rows, $allowedMap, $subCode, $staffId, &$savedCount, &$dbMarksBatch): array {
             foreach ($rows as $regNo => $vals) {
                 $rKey = (string) $regNo;
                 if (!isset($allowedMap[$rKey]) || !is_array($vals)) {
@@ -374,7 +399,7 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
                     ? max(0.0, min(50.0, (float) $internalRaw))
                     : round($test + $assign + $schematic + $attMark, 1);
 
-                $acad['internals'][$rKey][$subCode] = [
+                $rowData = [
                     'series1' => $s1,
                     'series2' => $s2,
                     'test' => $test,
@@ -387,10 +412,46 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
                     'updated_by' => $staffId,
                     'updated_at' => date('c'),
                 ];
+                $acad['internals'][$rKey][$subCode] = $rowData;
+                $dbMarksBatch[$rKey] = $rowData;
                 $savedCount++;
             }
             return $acad;
         });
+
+        if (!empty($dbMarksBatch)) {
+            dbRunSync(static function (PDO $pdo) use ($dbMarksBatch, $subCode, $staffId): void {
+                $ownTx = !$pdo->inTransaction();
+                if ($ownTx) {
+                    $pdo->beginTransaction();
+                }
+                try {
+                    foreach ($dbMarksBatch as $rKey => $m) {
+                        dbSyncInternalMarks(
+                            $pdo,
+                            (string) $rKey,
+                            $subCode,
+                            (float) $m['series1'],
+                            (float) $m['series2'],
+                            (float) $m['assignment'],
+                            $staffId,
+                            (float) $m['schematic'],
+                            (float) $m['internal'],
+                            (string) $m['attendance_mode'],
+                            (float) $m['attendance_pct'],
+                            (string) $m['remarks']
+                        );
+                    }
+                    if ($ownTx && $pdo->inTransaction()) {
+                        $pdo->commit();
+                    }
+                } catch (Throwable $e) {
+                    if ($ownTx && $pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                }
+            });
+        }
 
         recordSecurityEvent('CLASS_MARKS_SAVED', $staffId, "Saved assessment marks for {$dept} S{$sem} ({$subCode}) across {$savedCount} student(s).");
         return ['success' => "Saved marks & assessments for {$savedCount} student(s) in {$subCode}.", 'error' => ''];
@@ -423,48 +484,36 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $meta = findSubjectMeta($dept, $subCode, $academics);
         $subName = (string) ($meta['name'] ?? $subCode);
 
-        storeUpdate('lesson_plans', static function (array $lp) use (
-            $staffId,
-            $teacherName,
-            $dept,
-            $sem,
-            $batch,
-            $subCode,
-            $subName,
-            $unitNo,
-            $topic,
-            $objectives,
-            $method,
-            $plannedDate,
-            $hours,
-            $status,
-            $remarks
-        ): array {
+        $savedPlan = [
+            'id' => 'lp-' . bin2hex(random_bytes(4)),
+            'staff_id' => $staffId,
+            'teacher_name' => $teacherName,
+            'department' => $dept,
+            'semester' => $sem,
+            'batch' => $batch,
+            'subject_code' => $subCode,
+            'subject_name' => $subName,
+            'unit_no' => $unitNo,
+            'topic' => $topic,
+            'objectives' => $objectives,
+            'teaching_method' => $method,
+            'planned_date' => $plannedDate,
+            'hours' => $hours,
+            'status' => $status,
+            'completed_date' => $status === 'Completed' ? date('Y-m-d') : '',
+            'remarks' => $remarks,
+            'created_at' => date('c'),
+            'updated_at' => date('c'),
+        ];
+        storeUpdate('lesson_plans', static function (array $lp) use ($savedPlan): array {
             $plans = $lp['plans'] ?? [];
-            array_unshift($plans, [
-                'id' => 'lp-' . bin2hex(random_bytes(4)),
-                'staff_id' => $staffId,
-                'teacher_name' => $teacherName,
-                'department' => $dept,
-                'semester' => $sem,
-                'batch' => $batch,
-                'subject_code' => $subCode,
-                'subject_name' => $subName,
-                'unit_no' => $unitNo,
-                'topic' => $topic,
-                'objectives' => $objectives,
-                'teaching_method' => $method,
-                'planned_date' => $plannedDate,
-                'hours' => $hours,
-                'status' => $status,
-                'completed_date' => $status === 'Completed' ? date('Y-m-d') : '',
-                'remarks' => $remarks,
-                'created_at' => date('c'),
-                'updated_at' => date('c'),
-            ]);
+            array_unshift($plans, $savedPlan);
             $lp['plans'] = array_slice($plans, 0, 500);
             return $lp;
         }, ['plans' => []]);
+        dbRunSync(static function (PDO $pdo) use ($savedPlan): void {
+            dbSyncLessonPlan($pdo, $savedPlan);
+        });
 
         recordSecurityEvent('LESSON_PLAN_CREATED', $staffId, "Created lesson plan {$subCode} ({$unitNo}: {$topic}).");
         return ['success' => "Lesson plan added for {$subCode} — {$unitNo}.", 'error' => ''];
@@ -474,7 +523,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $tab = 'lessons';
         $planId = trim((string) ($_POST['plan_id'] ?? ''));
         $newStatus = in_array($_POST['new_status'] ?? '', ['Planned', 'In Progress', 'Completed'], true) ? $_POST['new_status'] : 'Planned';
-        storeUpdate('lesson_plans', static function (array $lp) use ($planId, $newStatus, $staffId, $perms): array {
+        $updatedPlan = null;
+        storeUpdate('lesson_plans', static function (array $lp) use ($planId, $newStatus, $staffId, $perms, &$updatedPlan): array {
             $lp['plans'] = $lp['plans'] ?? [];
             foreach ($lp['plans'] as &$p) {
                 if (($p['id'] ?? '') === $planId) {
@@ -483,6 +533,7 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
                         $p['status'] = $newStatus;
                         $p['completed_date'] = $newStatus === 'Completed' ? date('Y-m-d') : '';
                         $p['updated_at'] = date('c');
+                        $updatedPlan = $p;
                     }
                     break;
                 }
@@ -490,6 +541,11 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             unset($p);
             return $lp;
         }, ['plans' => []]);
+        if ($updatedPlan) {
+            dbRunSync(static function (PDO $pdo) use ($updatedPlan): void {
+                dbSyncLessonPlan($pdo, $updatedPlan);
+            });
+        }
         return ['success' => 'Lesson plan status updated.', 'error' => ''];
     }
 
@@ -539,40 +595,32 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $meta = $subCode !== '' ? findSubjectMeta($dept, $subCode, $academics) : null;
         $subName = (string) ($meta['name'] ?? ($subCode !== '' ? $subCode : 'Department Resource'));
 
-        storeUpdate('materials', static function (array $mat) use (
-            $title,
-            $type,
-            $dept,
-            $sem,
-            $subCode,
-            $subName,
-            $provider,
-            $url,
-            $desc,
-            $staffId,
-            $teacherName,
-            $perms
-        ): array {
+        $savedMat = [
+            'id' => 'mat-' . bin2hex(random_bytes(4)),
+            'title' => $title,
+            'type' => $type,
+            'department' => $dept,
+            'semester' => $sem,
+            'subject_code' => $subCode,
+            'subject_name' => $subName,
+            'provider' => $provider,
+            'url' => $url,
+            'description' => $desc,
+            'uploaded_by_id' => $staffId,
+            'uploaded_by_name' => $teacherName,
+            'uploaded_by_role' => $perms['role'],
+            'uploader_remark' => "Uploaded by {$teacherName} ({$perms['role']} · {$staffId})",
+            'created_at' => date('c'),
+        ];
+        storeUpdate('materials', static function (array $mat) use ($savedMat): array {
             $items = $mat['items'] ?? [];
-            array_unshift($items, [
-                'id' => 'mat-' . bin2hex(random_bytes(4)),
-                'title' => $title,
-                'type' => $type,
-                'department' => $dept,
-                'semester' => $sem,
-                'subject_code' => $subCode,
-                'subject_name' => $subName,
-                'provider' => $provider,
-                'url' => $url,
-                'description' => $desc,
-                'uploaded_by_id' => $staffId,
-                'uploaded_by_name' => $teacherName,
-                'uploaded_by_role' => $perms['role'],
-                'created_at' => date('c'),
-            ]);
+            array_unshift($items, $savedMat);
             $mat['items'] = array_slice($items, 0, 500);
             return $mat;
         }, ['drive_links' => getDriveHubLinks(), 'items' => []]);
+        dbRunSync(static function (PDO $pdo) use ($savedMat): void {
+            dbSyncStudyMaterial($pdo, $savedMat);
+        });
 
         recordSecurityEvent('MATERIAL_UPLOADED', $staffId, "Uploaded {$type}: {$title} ({$dept} S{$sem}).");
         return ['success' => "Published {$type}: {$title}.", 'error' => ''];
@@ -584,13 +632,25 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete study materials. Teachers can add or update.'];
         }
         $matId = trim((string) ($_POST['material_id'] ?? ''));
-        storeUpdate('materials', static function (array $mat) use ($matId): array {
+        $removedMat = null;
+        storeUpdate('materials', static function (array $mat) use ($matId, &$removedMat): array {
             $mat['items'] = array_values(array_filter(
                 $mat['items'] ?? [],
-                static fn(array $item): bool => ($item['id'] ?? '') !== $matId
+                static function (array $item) use ($matId, &$removedMat): bool {
+                    if (($item['id'] ?? '') === $matId) {
+                        $removedMat = $item;
+                        return false;
+                    }
+                    return true;
+                }
             ));
             return $mat;
         });
+        if ($removedMat) {
+            dbRunSync(static function (PDO $pdo) use ($removedMat): void {
+                dbDeleteStudyMaterialRow($pdo, (string) ($removedMat['title'] ?? ''), (string) ($removedMat['url'] ?? ''));
+            });
+        }
         return ['success' => 'Study material removed.', 'error' => ''];
     }
 
@@ -631,6 +691,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             }
             return $acad;
         });
+        dbRunSync(static function (PDO $pdo) use ($code, $name, $short): void {
+            dbSyncDepartment($pdo, ['code' => $code, 'name' => $name, 'short_name' => $short !== '' ? $short : $name, 'active' => true]);
+        });
         recordSecurityEvent('DEPARTMENT_CREATED', $staffId, "Created/updated department {$code} ({$name}).");
         return ['success' => "Department {$code} — {$name} saved.", 'error' => ''];
     }
@@ -667,6 +730,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             ];
             $acad['subjects'][$dept] = $list;
             return $acad;
+        });
+        dbRunSync(static function (PDO $pdo) use ($dept, $code, $name, $sem, $type, $credits): void {
+            dbSyncSubject($pdo, $dept, ['code' => $code, 'name' => $name, 'semester' => $sem, 'type' => $type, 'credits' => $credits]);
         });
         recordSecurityEvent('SUBJECT_ADDED', $staffId, "Added {$type} {$code} ({$name}) to {$dept} S{$sem}.");
         return ['success' => "Saved {$type} {$code} — {$name} in {$dept} Semester {$sem}.", 'error' => ''];
@@ -725,6 +791,15 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             }
             return $u;
         });
+        dbRunSync(static function (PDO $pdo) use ($targetStaffId, $dept, $sem, $subCode, $batch): void {
+            dbSyncTeacherSubjectAssignment($pdo, [
+                'staff_id' => $targetStaffId,
+                'department' => $dept,
+                'semester' => $sem,
+                'subject_code' => $subCode,
+                'batch' => $batch,
+            ]);
+        });
 
         recordSecurityEvent('SUBJECT_ASSIGNED', $staffId, "Assigned {$subCode} ({$dept} S{$sem}, {$batch}) to {$targetStaffId}.");
         return ['success' => "Assigned {$subCode} ({$dept} Semester {$sem}, {$batch}) to {$targetStaffId}.", 'error' => ''];
@@ -756,6 +831,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
 
         // Clean legacy subjects array on the teacher so removed assignments don't ghost back
         if ($removedTarget !== null) {
+            dbRunSync(static function (PDO $pdo) use ($removedTarget): void {
+                dbDeleteTeacherSubjectAssignment($pdo, $removedTarget);
+            });
             $tStaff = strtoupper((string) ($removedTarget['staff_id'] ?? ''));
             $tSub = strtoupper((string) ($removedTarget['subject_code'] ?? ''));
             $acadNow = storeRead('academics', []);
@@ -819,6 +897,16 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             $acad['batches'] = $batches;
             return $acad;
         });
+        dbRunSync(static function (PDO $pdo) use ($dept, $sem, $batchCode, $batchName, $labCode): void {
+            dbSyncBatch($pdo, [
+                'department' => $dept,
+                'semester' => $sem,
+                'code' => $batchCode,
+                'name' => $batchName !== '' ? $batchName : "Batch {$batchCode}",
+                'lab_code' => $labCode,
+                'active' => true,
+            ]);
+        });
         recordSecurityEvent('BATCH_CREATED', $staffId, "Created internal batch {$batchCode} for {$classId}.");
         return ['success' => "Created internal batch {$batchCode} in {$classId}.", 'error' => ''];
     }
@@ -862,6 +950,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
                 }
             }
             return $u;
+        });
+        dbRunSync(static function (PDO $pdo) use ($regNo, $sDept, $sSem, $batchCode): void {
+            dbSyncStudentBatch($pdo, $regNo, $sDept, $sSem ?: 2, $batchCode);
         });
         return ['success' => "Assigned {$regNo} to batch {$batchCode}.", 'error' => ''];
     }
@@ -914,6 +1005,18 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             ];
             $acad['labs'] = $labs;
             return $acad;
+        });
+        dbRunSync(static function (PDO $pdo) use ($dept, $sem, $code, $name, $room, $cap, $incharge): void {
+            dbSyncLab($pdo, [
+                'code' => $code,
+                'name' => $name,
+                'department' => $dept,
+                'semester' => $sem,
+                'room_no' => $room,
+                'capacity' => $cap,
+                'incharge_staff_id' => $incharge,
+                'active' => true,
+            ]);
         });
         recordSecurityEvent('LAB_SAVED', $staffId, "Saved lab {$code} ({$name}) in {$dept} (Incharge: {$incharge}).");
         return ['success' => "Lab {$code} — {$name} saved.", 'error' => ''];
@@ -980,8 +1083,13 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return $u;
         });
         if ($syncedTch) {
-            dbRunSync(static function (PDO $pdo) use ($syncedTch): void {
+            dbRunSync(static function (PDO $pdo) use ($syncedTch, $dept, $sem, $tutorStaffId): void {
                 dbSyncTeacher($pdo, $syncedTch);
+                dbSyncClassTutor($pdo, $dept, $sem, $tutorStaffId);
+            });
+        } else {
+            dbRunSync(static function (PDO $pdo) use ($dept, $sem, $tutorStaffId): void {
+                dbSyncClassTutor($pdo, $dept, $sem, $tutorStaffId);
             });
         }
 
@@ -1116,21 +1224,28 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         if ($targetId === '' || strcasecmp($targetId, $staffId) === 0) {
             return ['success' => '', 'error' => 'Invalid faculty selection (cannot delete yourself).'];
         }
-        storeUpdate('users', static function (array $u) use ($targetId, $perms): array {
+        $deletedTchId = '';
+        storeUpdate('users', static function (array $u) use ($targetId, $perms, &$deletedTchId): array {
             $u['teachers'] = array_values(array_filter(
                 $u['teachers'] ?? [],
-                static function (array $t) use ($targetId, $perms): bool {
+                static function (array $t) use ($targetId, $perms, &$deletedTchId): bool {
                     if (strcasecmp((string) ($t['staff_id'] ?? ''), $targetId) !== 0) {
                         return true;
                     }
                     if (!$perms['full_college_access'] && normalizeDeptCode((string) ($t['department'] ?? '')) !== $perms['dept_scope']) {
                         return true;
                     }
+                    $deletedTchId = (string) ($t['staff_id'] ?? $targetId);
                     return false;
                 }
             ));
             return $u;
         });
+        if ($deletedTchId !== '') {
+            dbRunSync(static function (PDO $pdo) use ($deletedTchId): void {
+                dbDeleteTeacherByStaffId($pdo, $deletedTchId);
+            });
+        }
         recordSecurityEvent('FACULTY_DELETED', $staffId, "Deleted faculty {$targetId}.");
         return ['success' => "Removed faculty {$targetId}.", 'error' => ''];
     }
@@ -1243,21 +1358,28 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         if ($regNo === '') {
             return ['success' => '', 'error' => 'Invalid student selected.'];
         }
-        storeUpdate('users', static function (array $u) use ($regNo, $perms): array {
+        $deletedStuReg = '';
+        storeUpdate('users', static function (array $u) use ($regNo, $perms, &$deletedStuReg): array {
             $u['students'] = array_values(array_filter(
                 $u['students'] ?? [],
-                static function (array $s) use ($regNo, $perms): bool {
+                static function (array $s) use ($regNo, $perms, &$deletedStuReg): bool {
                     if (strcasecmp((string) ($s['reg_no'] ?? ''), $regNo) !== 0) {
                         return true;
                     }
                     if (!$perms['full_college_access'] && normalizeDeptCode((string) ($s['department'] ?? '')) !== $perms['dept_scope']) {
                         return true;
                     }
+                    $deletedStuReg = (string) ($s['reg_no'] ?? $regNo);
                     return false;
                 }
             ));
             return $u;
         });
+        if ($deletedStuReg !== '') {
+            dbRunSync(static function (PDO $pdo) use ($deletedStuReg): void {
+                dbDeleteStudentByRegNo($pdo, $deletedStuReg);
+            });
+        }
         recordSecurityEvent('STUDENT_DELETED', $staffId, "Deleted student {$regNo}.");
         return ['success' => "Removed student {$regNo}.", 'error' => ''];
     }
@@ -1280,6 +1402,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             ));
             return $acad;
         });
+        dbRunSync(static function (PDO $pdo) use ($dept, $subCode, $sem): void {
+            dbDeleteSubject($pdo, $dept, $subCode, $sem);
+        });
         return ['success' => "Deleted subject {$subCode} from {$dept}.", 'error' => ''];
     }
 
@@ -1289,21 +1414,28 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete labs.'];
         }
         $labId = trim((string) ($_POST['lab_id'] ?? ''));
-        storeUpdate('academics', static function (array $acad) use ($labId, $perms): array {
+        $removedLab = null;
+        storeUpdate('academics', static function (array $acad) use ($labId, $perms, &$removedLab): array {
             $acad['labs'] = array_values(array_filter(
                 $acad['labs'] ?? [],
-                static function (array $l) use ($labId, $perms): bool {
+                static function (array $l) use ($labId, $perms, &$removedLab): bool {
                     if (($l['id'] ?? '') !== $labId) {
                         return true;
                     }
                     if (!$perms['full_college_access'] && normalizeDeptCode((string) ($l['department'] ?? '')) !== $perms['dept_scope']) {
                         return true;
                     }
+                    $removedLab = $l;
                     return false;
                 }
             ));
             return $acad;
         });
+        if ($removedLab) {
+            dbRunSync(static function (PDO $pdo) use ($removedLab): void {
+                dbDeleteLabByCode($pdo, (string) ($removedLab['department'] ?? 'CT'), (string) ($removedLab['code'] ?? ''));
+            });
+        }
         return ['success' => 'Lab removed.', 'error' => ''];
     }
 
@@ -1448,6 +1580,15 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         });
         if ($errMsg !== '') {
             return ['success' => '', 'error' => $errMsg];
+        }
+        $acadAfterLab = storeRead('academics', []);
+        foreach ($acadAfterLab['labs'] ?? [] as $lbRow) {
+            if (($lbRow['id'] ?? '') === $labId) {
+                dbRunSync(static function (PDO $pdo) use ($lbRow): void {
+                    dbSyncLab($pdo, $lbRow);
+                });
+                break;
+            }
         }
         recordSecurityEvent('LAB_INCHARGE_ASSIGNED', $staffId, "Assigned {$inchargeId} (assistants: " . implode(',', $assistantIds) . ") to {$labId}.");
         return ['success' => "Assigned Lab In-Charge/Assistants for {$updatedName}.", 'error' => ''];
@@ -1665,6 +1806,167 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         }
         $cnt = publishTeacherTimetables($tStaffId, $aYear, $pubState, $staffId);
         return ['success' => ($pubState ? 'Published' : 'Unpublished') . " {$cnt} class timetable(s) for {$tStaffId}.", 'error' => ''];
+    }
+
+    if ($action === 'reset_student_password') {
+        $regRaw = (string) (($_POST['reg_no'] ?? '') !== '' ? $_POST['reg_no'] : ($_POST['reg_no_select'] ?? ''));
+        $regNo = strtoupper(trim($regRaw));
+        $newPw = (string) ($_POST['new_password'] ?? '');
+        if ($regNo === '' || strlen($newPw) < 8) {
+            return ['success' => '', 'error' => 'Enter or select a Student Register Number and enter a new password (min 8 characters).'];
+        }
+
+        $academics = storeRead('academics', []);
+        $errMsg = '';
+        $syncedStu = null;
+        $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+
+        storeUpdate('users', static function (array $u) use ($teacher, $academics, $regNo, $newHash, &$errMsg, &$syncedStu): array {
+            $students = $u['students'] ?? [];
+            $found = false;
+            foreach ($students as &$stu) {
+                if (strcasecmp((string) ($stu['reg_no'] ?? ''), $regNo) === 0) {
+                    $found = true;
+                    $authRes = resolvePasswordResetAuthority('teacher', $teacher, 'student', $stu, $academics);
+                    if (empty($authRes['allowed'])) {
+                        $errMsg = (string) ($authRes['reason'] ?? 'Permission denied for resetting this student password.');
+                        return $u;
+                    }
+                    $stu['password_hash'] = $newHash;
+                    $syncedStu = $stu;
+                    break;
+                }
+            }
+            unset($stu);
+            if (!$found && $errMsg === '') {
+                $errMsg = "Student {$regNo} not found.";
+                return $u;
+            }
+            $u['students'] = $students;
+            return $u;
+        });
+
+        if ($errMsg !== '') {
+            recordSecurityEvent('PASSWORD_RESET_PRIORITY_BLOCKED', $staffId, "Blocked student reset for {$regNo}: {$errMsg}");
+            return ['success' => '', 'error' => $errMsg];
+        }
+        if ($syncedStu) {
+            dbRunSync(static function (PDO $pdo) use ($syncedStu, $newHash): void {
+                dbSyncStudent($pdo, $syncedStu);
+                dbUpdateStudentPassword($pdo, (string) ($syncedStu['reg_no'] ?? ''), $newHash);
+            });
+        }
+        $stuName = (string) ($syncedStu['name'] ?? $regNo);
+        $stuDept = (string) ($syncedStu['department'] ?? '');
+        recordSecurityEvent('STUDENT_PASSWORD_RESET', $staffId, "{$perms['role']} (P{$perms['priority']}) reset password for student {$regNo} ({$stuDept}).");
+        return ['success' => "Password updated & synced for {$stuName} ({$regNo} · {$stuDept}) by {$perms['role']} (Priority {$perms['priority']}).", 'error' => ''];
+    }
+
+    if ($action === 'reset_faculty_password') {
+        $targetStaffRaw = (string) (($_POST['staff_id'] ?? '') !== '' ? $_POST['staff_id'] : ($_POST['staff_id_select'] ?? ''));
+        $targetStaffId = strtoupper(trim($targetStaffRaw));
+        $newPw = (string) ($_POST['new_password'] ?? '');
+        if ($targetStaffId === '' || strlen($newPw) < 8) {
+            return ['success' => '', 'error' => 'Enter or select a valid Staff ID and enter a new password (min 8 characters).'];
+        }
+
+        $academics = storeRead('academics', []);
+        $errMsg = '';
+        $syncedTch = null;
+        $targetAuthInfo = [];
+        $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+
+        storeUpdate('users', static function (array $u) use ($teacher, $academics, $targetStaffId, $newHash, &$errMsg, &$syncedTch, &$targetAuthInfo): array {
+            $teachers = $u['teachers'] ?? [];
+            $found = false;
+            foreach ($teachers as &$t) {
+                if (strcasecmp((string) ($t['staff_id'] ?? ''), $targetStaffId) === 0) {
+                    $found = true;
+                    $authRes = resolvePasswordResetAuthority('teacher', $teacher, 'teacher', $t, $academics);
+                    if (empty($authRes['allowed'])) {
+                        $errMsg = (string) ($authRes['reason'] ?? 'Permission denied for resetting this faculty password.');
+                        return $u;
+                    }
+                    $t['password_hash'] = $newHash;
+                    $syncedTch = $t;
+                    $targetAuthInfo = $authRes;
+                    break;
+                }
+            }
+            unset($t);
+            if (!$found && $errMsg === '') {
+                $errMsg = "Faculty account {$targetStaffId} not found.";
+                return $u;
+            }
+            $u['teachers'] = $teachers;
+            return $u;
+        });
+
+        if ($errMsg !== '') {
+            recordSecurityEvent('PASSWORD_RESET_PRIORITY_BLOCKED', $staffId, "Blocked faculty reset for {$targetStaffId}: {$errMsg}");
+            return ['success' => '', 'error' => $errMsg];
+        }
+        if ($syncedTch) {
+            dbRunSync(static function (PDO $pdo) use ($syncedTch, $newHash): void {
+                dbSyncTeacher($pdo, $syncedTch);
+                dbUpdateTeacherPassword($pdo, (string) ($syncedTch['staff_id'] ?? ''), $newHash);
+            });
+        }
+        $tName = (string) ($syncedTch['full_name'] ?? $syncedTch['name'] ?? $targetStaffId);
+        $tRole = (string) ($targetAuthInfo['target_role'] ?? 'Faculty');
+        $tPri = (int) ($targetAuthInfo['target_priority'] ?? 1);
+        recordSecurityEvent('TEACHER_PASSWORD_RESET', $staffId, "{$perms['role']} (P{$perms['priority']}) reset password for {$targetStaffId} ({$tRole} P{$tPri}).");
+        return ['success' => "Password updated & synced for {$tName} ({$targetStaffId} · {$tRole} Priority {$tPri}) by {$perms['role']} (Priority {$perms['priority']}).", 'error' => ''];
+    }
+
+    if ($action === 'change_own_password') {
+        $currentPw = (string) ($_POST['current_password'] ?? '');
+        $newPw = (string) ($_POST['new_password'] ?? '');
+        $confirmPw = (string) ($_POST['confirm_password'] ?? '');
+        if ($currentPw === '' || strlen($newPw) < 8) {
+            return ['success' => '', 'error' => 'Provide your current password and a new password (min 8 characters).'];
+        }
+        if ($newPw !== $confirmPw) {
+            return ['success' => '', 'error' => 'New password and confirmation do not match.'];
+        }
+
+        $errMsg = '';
+        $syncedOwn = null;
+        $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+        storeUpdate('users', static function (array $u) use ($staffId, $currentPw, $newHash, &$errMsg, &$syncedOwn): array {
+            foreach ($u['teachers'] as &$t) {
+                if (strcasecmp((string) ($t['staff_id'] ?? ''), $staffId) === 0) {
+                    if (!password_verify($currentPw, (string) ($t['password_hash'] ?? ''))) {
+                        $errMsg = 'Current password is incorrect.';
+                        return $u;
+                    }
+                    $t['password_hash'] = $newHash;
+                    $syncedOwn = $t;
+                    break;
+                }
+            }
+            unset($t);
+            if (!$syncedOwn && $errMsg === '') {
+                $errMsg = 'Account record could not be verified.';
+            }
+            return $u;
+        });
+
+        if ($errMsg !== '') {
+            return ['success' => '', 'error' => $errMsg];
+        }
+        if ($syncedOwn) {
+            dbRunSync(static function (PDO $pdo) use ($syncedOwn, $newHash): void {
+                dbSyncTeacher($pdo, $syncedOwn);
+                dbUpdateTeacherPassword($pdo, (string) ($syncedOwn['staff_id'] ?? ''), $newHash);
+            });
+        }
+        if (!headers_sent() && session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+            rotateCsrfToken();
+        }
+        recordSecurityEvent('FACULTY_SELF_PASSWORD_CHANGED', $staffId, "{$staffId} updated personal password.");
+        return ['success' => 'Your personal password has been updated and synced to the database.', 'error' => ''];
     }
 
     return ['success' => '', 'error' => 'Unknown action requested.'];

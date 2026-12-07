@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ExternalLink, Mail, MapPin, Phone, Smartphone } from 'lucide-react';
+import { Mail, MapPin, Phone, Smartphone } from 'lucide-react';
 import { COLLEGE_INFO } from '../data/collegeData';
 import { appUrl } from '../lib/api';
 
@@ -59,7 +59,7 @@ export default function Footer() {
 
         <div>
           <h4 className="mb-4 inline-block border-b-2 border-[#c99a45] pb-1.5 text-xs font-bold tracking-wider text-white uppercase">
-            Departments &amp; Portals
+            Departments
           </h4>
           <ul className="space-y-2.5 text-sm">
             <li><Link to="/department/ce" className="transition hover:text-white">Computer Engineering</Link></li>
@@ -67,14 +67,6 @@ export default function Footer() {
             <li><Link to="/department/che" className="transition hover:text-white">Computer Hardware</Link></li>
             <li><Link to="/department/ele" className="transition hover:text-white">Electronics Engineering</Link></li>
             <li><Link to="/department/eee" className="transition hover:text-white">Electrical &amp; Electronics</Link></li>
-            <li className="pt-1">
-              <a
-                href={appUrl('login/teacher-login.php')}
-                className="inline-flex items-center gap-1.5 font-semibold text-emerald-200 transition hover:text-white"
-              >
-                Faculty &amp; Student Login <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            </li>
           </ul>
         </div>
 

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/faculty_service.php';
 require_once __DIR__ . '/../includes/portal_timetable_exam_ui.php';
+require_once __DIR__ . '/../includes/portal_components.php';
 
 ensureSeedData();
 $auth = requireAuth('teacher', '../login/teacher-login.php');
@@ -82,6 +83,10 @@ $allStudents = $users['students'] ?? [];
 $allTeachers = $users['teachers'] ?? [];
 $accessibleClasses = getAccessibleClassesForTeacher($teacher, $perms, $academics);
 $teacherAssignments = getTeacherAssignedAssignments($teacher, $academics);
+$pwCaps = getActorPasswordResetCapabilities('teacher', $teacher, $academics);
+$pwScopeDepts = $pwCaps['full_college_access']
+    ? array_filter($depts, static fn($k) => strcasecmp((string) $k, 'WORKSHOP') !== 0, ARRAY_FILTER_USE_KEY)
+    : [$teacherDept => ($depts[$teacherDept] ?? $teacherDept)];
 
 // Resolve selected class (dept + sem)
 $selectedClassId = trim((string) ($_GET['class_id'] ?? ''));
@@ -956,9 +961,12 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                     <strong><?= htmlspecialchars((string) ($mat['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong>
                                     <span class="badge badge-info"><?= htmlspecialchars(($mat['type'] ?? '') . ' · ' . ($mat['provider'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                                 </div>
-                                <small style="color:var(--muted);">
-                                    <?= htmlspecialchars(($mat['department'] ?? '') . ' · Semester ' . ($mat['semester'] ?? '') . ' · ' . ($mat['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?> · Uploaded by <?= htmlspecialchars((string) ($mat['uploaded_by_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                                <small style="display:block; color:var(--muted); margin-bottom:6px;">
+                                    <?= htmlspecialchars(($mat['department'] ?? '') . ' · Semester ' . ($mat['semester'] ?? '') . (!empty($mat['subject_code']) ? ' · ' . $mat['subject_code'] : ''), ENT_QUOTES, 'UTF-8') ?>
                                 </small>
+                                <div style="font-size:12px; font-weight:600; color:var(--accent-dark); background:var(--accent-soft); border:1px solid #cce0d5; border-radius:7px; padding:5px 9px; margin-bottom:4px;">
+                                    👩‍🏫 <?= htmlspecialchars(formatStudyMaterialUploaderRemark($mat), ENT_QUOTES, 'UTF-8') ?>
+                                </div>
                                 <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
                                     <a class="btn btn-primary btn-sm" href="<?= htmlspecialchars((string) ($mat['url'] ?? '#'), ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">View / Download ↗</a>
                                     <?php if ($perms['full_dept_access'] || $perms['full_college_access']): ?>
@@ -1082,6 +1090,26 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     </table>
                 </div>
             </section>
+
+            <?php if ((int) $pwCaps['actor_priority'] === 2 && !empty($pwCaps['can_reset_students'])):
+                $repResetCandidates = getResettableStudentsForActor('teacher', $teacher, $allStudents, $academics);
+                renderPasswordResetAutofillPanel([
+                    'id_prefix' => 'rep-rst-stu',
+                    'heading' => 'Reset Student Password (Class Tutor Access)',
+                    'form_action_url' => '?tab=reports&rep_dept=' . urlencode($repDept) . '&rep_sem=' . $repSem,
+                    'action_name' => 'reset_student_password',
+                    'target_type' => 'student',
+                    'field_name' => 'reg_no',
+                    'csrf' => $csrf,
+                    'submit_label' => 'Reset Student Password',
+                    'actor_priority' => (int) $pwCaps['actor_priority'],
+                    'scope_summary' => $pwCaps['summary'],
+                    'departments' => $pwScopeDepts,
+                    'allow_all_depts' => false,
+                    'selected_dept' => $teacherDept,
+                    'candidates' => $repResetCandidates,
+                ]);
+            endif; ?>
 
         <?php elseif ($tab === 'structure' && in_array('structure', $allowedTabs, true)):
             $manageDept = $perms['full_college_access']
@@ -1774,6 +1802,48 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                 </div>
             </section>
 
+            <?php if (!empty($pwCaps['can_reset_students']) || !empty($pwCaps['can_reset_faculty'])): ?>
+                <div class="grid-2">
+                    <?php if (!empty($pwCaps['can_reset_students'])):
+                        renderPasswordResetAutofillPanel([
+                            'id_prefix' => 'str-rst-stu',
+                            'heading' => 'Reset Student Password (' . $roleName . ' Scope)',
+                            'form_action_url' => '?tab=structure',
+                            'action_name' => 'reset_student_password',
+                            'target_type' => 'student',
+                            'field_name' => 'reg_no',
+                            'csrf' => $csrf,
+                            'submit_label' => 'Reset Student Password',
+                            'actor_priority' => (int) $pwCaps['actor_priority'],
+                            'scope_summary' => $pwCaps['summary'],
+                            'departments' => $pwScopeDepts,
+                            'allow_all_depts' => !empty($pwCaps['full_college_access']),
+                            'selected_dept' => $pwCaps['full_college_access'] ? '' : $teacherDept,
+                            'candidates' => getResettableStudentsForActor('teacher', $teacher, $allStudents, $academics),
+                        ]);
+                    endif; ?>
+                    <?php if (!empty($pwCaps['can_reset_faculty'])):
+                        renderPasswordResetAutofillPanel([
+                            'id_prefix' => 'str-rst-tch',
+                            'heading' => 'Reset Faculty Password (Priority Scoped)',
+                            'form_action_url' => '?tab=structure',
+                            'action_name' => 'reset_faculty_password',
+                            'target_type' => 'teacher',
+                            'field_name' => 'staff_id',
+                            'csrf' => $csrf,
+                            'submit_label' => 'Reset Faculty Password',
+                            'actor_priority' => (int) $pwCaps['actor_priority'],
+                            'max_priority' => (int) $pwCaps['max_faculty_priority'],
+                            'scope_summary' => $pwCaps['summary'],
+                            'departments' => $pwScopeDepts,
+                            'allow_all_depts' => !empty($pwCaps['full_college_access']),
+                            'selected_dept' => $pwCaps['full_college_access'] ? '' : $teacherDept,
+                            'candidates' => getResettableTeachersForActor('teacher', $teacher, $allTeachers, $academics),
+                        ]);
+                    endif; ?>
+                </div>
+            <?php endif; ?>
+
         <?php elseif ($tab === 'profile'): ?>
             <h1 class="section-heading">Faculty Profile &amp; Role Access</h1>
             <p class="section-sub">Account credentials, role permissions, assigned classes, and sign-out controls.</p>
@@ -1824,6 +1894,65 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     </div>
                 </div>
             </div>
+
+            <div class="grid-2">
+                <?php renderSelfChangePasswordPanel([
+                    'id_prefix' => 'fac-self-pw',
+                    'heading' => 'Change My Password',
+                    'form_action_url' => '?tab=profile',
+                    'action_name' => 'change_own_password',
+                    'csrf' => $csrf,
+                ]); ?>
+
+                <?php if (!empty($pwCaps['can_reset_students'])):
+                    renderPasswordResetAutofillPanel([
+                        'id_prefix' => 'prof-rst-stu',
+                        'heading' => 'Reset Student Password',
+                        'form_action_url' => '?tab=profile',
+                        'action_name' => 'reset_student_password',
+                        'target_type' => 'student',
+                        'field_name' => 'reg_no',
+                        'csrf' => $csrf,
+                        'submit_label' => 'Reset Student Password',
+                        'actor_priority' => (int) $pwCaps['actor_priority'],
+                        'scope_summary' => $pwCaps['summary'],
+                        'departments' => $pwScopeDepts,
+                        'allow_all_depts' => !empty($pwCaps['full_college_access']),
+                        'selected_dept' => $pwCaps['full_college_access'] ? '' : $teacherDept,
+                        'candidates' => getResettableStudentsForActor('teacher', $teacher, $allStudents, $academics),
+                    ]);
+                else: ?>
+                    <section class="panel" aria-labelledby="pri-access-note-heading">
+                        <h2 class="panel-title" id="pri-access-note-heading">Password Reset Authority (Role Priority <?= (int) $pwCaps['actor_priority'] ?>)</h2>
+                        <p class="pw-scope-banner" style="margin-bottom:12px;">
+                            <span class="badge badge-muted"><?= htmlspecialchars($roleName, ENT_QUOTES, 'UTF-8') ?> · Priority <?= (int) $pwCaps['actor_priority'] ?></span>
+                        </p>
+                        <p style="font-size:13.5px; color:var(--muted); margin:0; line-height:1.55;">
+                            <?= htmlspecialchars((string) $pwCaps['summary'], ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+                    </section>
+                <?php endif; ?>
+            </div>
+
+            <?php if (!empty($pwCaps['can_reset_faculty'])):
+                renderPasswordResetAutofillPanel([
+                    'id_prefix' => 'prof-rst-tch',
+                    'heading' => 'Reset Lower-Priority Faculty Password',
+                    'form_action_url' => '?tab=profile',
+                    'action_name' => 'reset_faculty_password',
+                    'target_type' => 'teacher',
+                    'field_name' => 'staff_id',
+                    'csrf' => $csrf,
+                    'submit_label' => 'Reset Faculty Password',
+                    'actor_priority' => (int) $pwCaps['actor_priority'],
+                    'max_priority' => (int) $pwCaps['max_faculty_priority'],
+                    'scope_summary' => $pwCaps['summary'],
+                    'departments' => $pwScopeDepts,
+                    'allow_all_depts' => !empty($pwCaps['full_college_access']),
+                    'selected_dept' => $pwCaps['full_college_access'] ? '' : $teacherDept,
+                    'candidates' => getResettableTeachersForActor('teacher', $teacher, $allTeachers, $academics),
+                ]);
+            endif; ?>
 
         <?php elseif ($tab === 'timetable'):
             renderTeacherPersonalTimetableTab($teacher, 'timetable');

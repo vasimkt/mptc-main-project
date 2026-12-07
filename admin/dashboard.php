@@ -12,7 +12,13 @@ sendSecurityHeaders($cspNonce);
 
 function getMptcFiveDepartments(): array
 {
-    return getDepartmentNames();
+    $depts = getDepartmentNames();
+    foreach (array_keys($depts) as $code) {
+        if (strcasecmp((string) $code, 'WORKSHOP') === 0) {
+            unset($depts[$code]);
+        }
+    }
+    return $depts;
 }
 
 function getFacultyRoleCapabilities(string $role): array
@@ -149,7 +155,7 @@ storeUpdate('academics', static function (array $acad): array {
     return $acad;
 });
 
-$validTabs = ['overview', 'attendance', 'marks', 'subjects', 'timetables', 'exams', 'students', 'teachers', 'surveys', 'security'];
+$validTabs = ['overview', 'subjects', 'timetables', 'exams', 'students', 'teachers', 'surveys', 'security'];
 $tab = $_GET['tab'] ?? 'overview';
 if (!in_array($tab, $validTabs, true)) {
     $tab = 'overview';
@@ -166,123 +172,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } else {
         $action = $_POST['action'] ?? '';
 
-        if ($action === 'mark_attendance') {
-            $tab = 'attendance';
-            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            $date = trim((string) ($_POST['att_date'] ?? ''));
-            $periodsInput = $_POST['periods'] ?? [];
-
-            if ($regNo === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-                $flashError = 'Please select a valid student and date.';
-            } else {
-                $cleanPeriods = [];
-                $pMax = max(1, count(getPeriodSlots()));
-                for ($p = 1; $p <= $pMax; $p++) {
-                    $val = strtoupper((string) ($periodsInput[(string) $p] ?? $periodsInput[$p] ?? 'P'));
-                    $cleanPeriods[(string) $p] = in_array($val, ['P', 'A', 'L'], true) ? $val : 'P';
-                }
-                storeUpdate('academics', static function (array $acad) use ($regNo, $date, $cleanPeriods): array {
-                    $acad['attendance'][$regNo][$date] = $cleanPeriods;
-                    return $acad;
-                });
-                recordSecurityEvent('ATTENDANCE_UPDATED', $auth['identifier'], "Updated {$pMax}-period attendance for {$regNo} on {$date}.");
-                $flashSuccess = "Saved {$pMax}-period attendance for {$regNo} on {$date}.";
-            }
-        } elseif ($action === 'delete_attendance') {
-            $tab = 'attendance';
-            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            $date = trim((string) ($_POST['att_date'] ?? ''));
-            if ($regNo === '' || $date === '') {
-                $flashError = 'Invalid attendance record selected for deletion.';
-            } else {
-                storeUpdate('academics', static function (array $acad) use ($regNo, $date): array {
-                    unset($acad['attendance'][$regNo][$date]);
-                    if (isset($acad['attendance'][$regNo]) && empty($acad['attendance'][$regNo])) {
-                        unset($acad['attendance'][$regNo]);
-                    }
-                    return $acad;
-                });
-                recordSecurityEvent('ATTENDANCE_DELETED', $auth['identifier'], "Deleted attendance for {$regNo} on {$date}.");
-                $flashSuccess = "Deleted attendance record for {$regNo} on {$date}.";
-            }
-        } elseif ($action === 'save_internal') {
-            $tab = 'marks';
-            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            $subCode = trim((string) ($_POST['subject_code'] ?? ''));
-            $s1 = round(max(0.0, min(20.0, (float) ($_POST['series1'] ?? 0))), 2);
-            $s2 = round(max(0.0, min(20.0, (float) ($_POST['series2'] ?? 0))), 2);
-            $assign = round(max(0.0, min(10.0, (float) ($_POST['assignment'] ?? 0))), 2);
-            $testAvg = round(($s1 + $s2) / 2, 2);
-
-            if ($regNo === '' || $subCode === '') {
-                $flashError = 'Student and subject code are required.';
-            } else {
-                storeUpdate('academics', static function (array $acad) use ($regNo, $subCode, $s1, $s2, $assign, $testAvg): array {
-                    $existing = $acad['internals'][$regNo][$subCode] ?? [];
-                    $acad['internals'][$regNo][$subCode] = array_merge($existing, [
-                        'series1' => $s1,
-                        'series2' => $s2,
-                        'test' => $testAvg,
-                        'assignment' => $assign,
-                    ]);
-                    return $acad;
-                });
-                recordSecurityEvent('INTERNALS_UPDATED', $auth['identifier'], "Updated internal marks ({$subCode}) for {$regNo}.");
-                $flashSuccess = "Updated internal marks for {$regNo} ({$subCode}).";
-            }
-        } elseif ($action === 'delete_internal') {
-            $tab = 'marks';
-            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            $subCode = trim((string) ($_POST['subject_code'] ?? ''));
-            if ($regNo !== '' && $subCode !== '') {
-                storeUpdate('academics', static function (array $acad) use ($regNo, $subCode): array {
-                    unset($acad['internals'][$regNo][$subCode]);
-                    return $acad;
-                });
-                recordSecurityEvent('INTERNALS_DELETED', $auth['identifier'], "Deleted internal marks ({$subCode}) for {$regNo}.");
-                $flashSuccess = "Deleted internal marks for {$regNo} ({$subCode}).";
-            }
-        } elseif ($action === 'add_exam') {
-            $tab = 'marks';
-            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            $code = strtoupper(trim((string) ($_POST['code'] ?? '')));
-            $subject = trim((string) ($_POST['subject'] ?? ''));
-            $examDate = trim((string) ($_POST['exam_date'] ?? ''));
-            $session = trim((string) ($_POST['session'] ?? 'FN (09:30 AM)'));
-            $grade = trim((string) ($_POST['grade'] ?? 'Pending'));
-            $status = trim((string) ($_POST['status'] ?? 'Scheduled'));
-
-            if ($regNo === '' || $code === '' || $subject === '' || $examDate === '') {
-                $flashError = 'Please complete all exam fields.';
-            } else {
-                storeUpdate('academics', static function (array $acad) use ($regNo, $code, $subject, $examDate, $session, $grade, $status): array {
-                    $acad['exams'][$regNo][] = [
-                        'id' => 'ex-' . bin2hex(random_bytes(3)),
-                        'code' => $code,
-                        'subject' => $subject,
-                        'exam_date' => $examDate,
-                        'session' => $session,
-                        'previous_sem_grade' => $grade,
-                        'status' => in_array($status, ['Scheduled', 'Passed', 'Published'], true) ? $status : 'Scheduled',
-                    ];
-                    return $acad;
-                });
-                recordSecurityEvent('EXAM_ADDED', $auth['identifier'], "Added exam/result {$code} for {$regNo}.");
-                $flashSuccess = "Added exam record {$code} for {$regNo}.";
-            }
-        } elseif ($action === 'delete_exam') {
-            $tab = 'marks';
-            $regNo = trim((string) ($_POST['reg_no'] ?? ''));
-            $examIdx = (int) ($_POST['exam_index'] ?? -1);
-            storeUpdate('academics', static function (array $acad) use ($regNo, $examIdx): array {
-                if (isset($acad['exams'][$regNo][$examIdx])) {
-                    array_splice($acad['exams'][$regNo], $examIdx, 1);
-                }
-                return $acad;
-            });
-            recordSecurityEvent('EXAM_DELETED', $auth['identifier'], "Deleted exam record #{$examIdx} for {$regNo}.");
-            $flashSuccess = "Deleted exam record for {$regNo}.";
-        } elseif ($action === 'add_subject') {
+        if ($action === 'add_subject') {
             $tab = 'subjects';
             $deptCode = strtoupper(trim((string) ($_POST['department'] ?? '')));
             $semNum = max(1, min(6, (int) ($_POST['semester'] ?? 2)));
@@ -640,7 +530,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
             if ($uploadErr !== '') {
                 $flashError = $uploadErr;
-            } elseif ($staffId === '' || strlen($fullName) < 2 || (!array_key_exists($dept, $depts) && $dept !== 'WORKSHOP')) {
+            } elseif ($staffId === '' || strlen($fullName) < 2 || !array_key_exists($dept, $depts)) {
                 deleteLocalPhoto($photoPath);
                 $flashError = 'Please enter a valid Staff ID, Name, and Department.';
             } elseif (strlen($password) < 8) {
@@ -765,7 +655,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 )))
                 : [];
 
-            if ($origStaffId === '' || strlen($fullName) < 2 || (!array_key_exists($dept, $depts) && $dept !== 'WORKSHOP')) {
+            if ($origStaffId === '' || strlen($fullName) < 2 || !array_key_exists($dept, $depts)) {
                 $flashError = 'Valid Staff ID, Full Name, and Department are required.';
             } elseif ($newPw !== '' && strlen($newPw) < 8) {
                 $flashError = 'New faculty password must be at least 8 characters if provided.';
@@ -1152,7 +1042,6 @@ $students = $users['students'] ?? [];
 $teachers = $users['teachers'] ?? [];
 
 $depts = getMptcFiveDepartments();
-$periodSlots = getPeriodSlots();
 $csrf = getCsrfToken();
 
 $currentAdmin = null;
@@ -1162,33 +1051,6 @@ foreach ($users['admins'] ?? [] as $adm) {
         break;
     }
 }
-
-$studentSummaries = [];
-$shortageCount = 0;
-foreach ($students as $stu) {
-    $analytics = buildStudentAttendanceAnalytics($stu, $academics);
-    if ($analytics['overall_pct'] < 75.0) {
-        $shortageCount++;
-    }
-    $studentSummaries[$stu['reg_no']] = $analytics;
-}
-
-$selectedStu = $_GET['student'] ?? ($students[0]['reg_no'] ?? '');
-$selectedDate = $_GET['date'] ?? date('Y-m-d');
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $selectedDate)) {
-    $selectedDate = date('Y-m-d');
-}
-$existingDayPeriods = $academics['attendance'][$selectedStu][$selectedDate] ?? [];
-
-$selectedStuDept = array_key_first($depts) ?? 'CT';
-foreach ($students as $stu) {
-    if ($stu['reg_no'] === $selectedStu) {
-        $selectedStuDept = $stu['department'];
-        break;
-    }
-}
-$selectedStuSubjects = $academics['subjects'][$selectedStuDept] ?? [];
-$selectedStuExams = $academics['exams'][$selectedStu] ?? [];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -1248,8 +1110,6 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
             <button type="button" class="train-rail-btn train-rail-btn--prev" id="train-rail-prev" aria-label="Scroll modules left">&lsaquo;</button>
             <nav class="train-nav" id="admin-train-nav" aria-label="Admin dashboard modules">
                 <a class="train-car" href="?tab=overview" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">📊</span><span class="train-car-label">Dashboard</span></a>
-                <a class="train-car" href="?tab=attendance" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🗓</span><span class="train-car-label">Attendance</span></a>
-                <a class="train-car" href="?tab=marks" <?= $tab === 'marks' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">📝</span><span class="train-car-label">Internals &amp; Exams</span></a>
                 <a class="train-car" href="?tab=subjects" <?= $tab === 'subjects' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">📚</span><span class="train-car-label">Subjects &amp; Labs</span></a>
                 <a class="train-car" href="?tab=timetables" <?= $tab === 'timetables' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🕒</span><span class="train-car-label">Master Timetable</span></a>
                 <a class="train-car" href="?tab=exams" <?= $tab === 'exams' ? 'aria-current="page"' : '' ?>><span class="train-car-icon" aria-hidden="true">🪑</span><span class="train-car-label">Exams &amp; Seating</span></a>
@@ -1281,7 +1141,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
 
         <?php if ($tab === 'overview'): ?>
             <h1 class="section-heading">Administration Overview</h1>
-            <p class="section-sub">Real-time academic records, 6-period attendance monitoring (9:30 AM – 4:30 PM), survey responses, and security telemetry.</p>
+            <p class="section-sub">Institution management across diploma departments, faculty roles, student records, academic timetables, exam seating, and surveys.</p>
 
             <div class="kpi-grid">
                 <div class="kpi-card">
@@ -1290,9 +1150,9 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                     <div class="kpi-note"><a href="?tab=students" style="color:var(--accent-dark); font-weight:600;">Manage Students →</a></div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Attendance Shortage (&lt;75%)</div>
-                    <div class="kpi-val"><?= $shortageCount ?></div>
-                    <div class="kpi-note"><a href="?tab=attendance" style="color:var(--accent-dark); font-weight:600;">Review Attendance →</a></div>
+                    <div class="kpi-label">Diploma Departments</div>
+                    <div class="kpi-val"><?= count($depts) ?></div>
+                    <div class="kpi-note"><a href="?tab=subjects" style="color:var(--accent-dark); font-weight:600;">Subjects &amp; Labs →</a></div>
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-label">Faculty / Teachers</div>
@@ -1306,53 +1166,47 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                 </div>
             </div>
 
-            <div class="panel">
-                <h2 class="panel-title">Student Attendance &amp; Internal Marks Snapshot</h2>
+            <div class="panel filterable-table-panel">
+                <h2 class="panel-title">Registered Students &amp; Branch Overview</h2>
                 <p class="panel-sub">Search, filter by department, or click any column header to sort.</p>
 
                 <div class="filter-toolbar">
-                    <input type="search" class="stu-search-input" placeholder="Search reg no or name..." aria-label="Search students">
-                    <select class="stu-dept-select" aria-label="Filter by department">
-                        <option value="">All Departments (5)</option>
+                    <input type="search" class="stu-search-input table-search-input" placeholder="Search reg no or name..." aria-label="Search students">
+                    <select class="stu-dept-select table-dept-select" aria-label="Filter by department">
+                        <option value="">All Departments (<?= count($depts) ?>)</option>
                         <?php foreach ($depts as $code => $label): ?>
-                            <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?></option>
+                            <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code . ' — ' . $label, ENT_QUOTES, 'UTF-8') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
 
-                <div class="table-wrapper" tabindex="0" role="region" aria-label="Student attendance summary">
+                <div class="table-wrapper" tabindex="0" role="region" aria-label="Registered students overview">
                     <table class="portal-table sortable-student-table">
                         <thead>
                             <tr>
                                 <th scope="col" data-sort="0">Reg. No ↕</th>
                                 <th scope="col" data-sort="1">Name ↕</th>
                                 <th scope="col" data-sort="2">Department ↕</th>
-                                <th scope="col" data-sort="3">Attended / Total Periods ↕</th>
-                                <th scope="col" data-sort="4">Overall % ↕</th>
-                                <th scope="col" data-sort="5">Attendance Mark ↕</th>
+                                <th scope="col" data-sort="3">Batch ↕</th>
+                                <th scope="col" data-sort="4">Status ↕</th>
                                 <th scope="col" class="col-actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($students as $stu):
-                                $sum = $studentSummaries[$stu['reg_no']];
-                                $att = $sum['present_count'] + $sum['late_count'];
-                            ?>
+                            <?php foreach ($students as $stu): ?>
                                 <tr data-dept="<?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?>">
                                     <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                                     <td><?= htmlspecialchars((string) $stu['name'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td style="white-space:nowrap;"><?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $stu['semester'], ENT_QUOTES, 'UTF-8') ?>)</td>
-                                    <td style="white-space:nowrap;"><?= $att ?> / <?= $sum['total_classes'] ?></td>
+                                    <td style="white-space:nowrap;"><?= htmlspecialchars((string) $stu['department'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars((string) ($stu['semester'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td style="white-space:nowrap;"><?= htmlspecialchars((string) ($stu['batch'] ?? 'B1'), ENT_QUOTES, 'UTF-8') ?></td>
                                     <td>
-                                        <span class="badge <?= $sum['overall_pct'] >= 75 ? 'badge-p' : 'badge-a' ?>">
-                                            <?= number_format((float) $sum['overall_pct'], 1) ?>%
+                                        <span class="badge <?= !empty($stu['active']) ? 'badge-p' : 'badge-a' ?>">
+                                            <?= !empty($stu['active']) ? 'Active' : 'Disabled' ?>
                                         </span>
                                     </td>
-                                    <td style="white-space:nowrap;"><?= $sum['attendance_marks']['marks'] ?> / <?= $sum['attendance_marks']['max'] ?></td>
                                     <td class="col-actions">
                                         <div class="action-group">
-                                            <a class="btn btn-secondary btn-sm" href="?tab=attendance&amp;student=<?= urlencode((string) $stu['reg_no']) ?>">Mark 6 Periods</a>
-                                            <a class="btn btn-secondary btn-sm" href="?tab=marks&amp;student=<?= urlencode((string) $stu['reg_no']) ?>">Marks</a>
+                                            <a class="btn btn-secondary btn-sm" href="?tab=students&amp;edit_stu=<?= urlencode((string) $stu['reg_no']) ?>">Edit Student</a>
                                         </div>
                                     </td>
                                 </tr>
@@ -1360,238 +1214,6 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                         </tbody>
                     </table>
                 </div>
-            </div>
-
-        <?php elseif ($tab === 'attendance'): $pCount = max(1, count($periodSlots)); ?>
-            <h1 class="section-heading"><?= $pCount ?>-Period Attendance Manager</h1>
-            <p class="section-sub">Mark or delete Period 1 to Period <?= $pCount ?> attendance records (9:30 AM – 4:30 PM).</p>
-
-            <div class="panel">
-                <h2 class="panel-title">Load Student &amp; Date</h2>
-                <form method="GET" action="" class="form-grid-inline" style="margin-bottom:20px;">
-                    <input type="hidden" name="tab" value="attendance">
-                    <div class="field" style="margin:0;">
-                        <label for="sel-stu">Student</label>
-                        <select id="sel-stu" name="student">
-                            <?php foreach ($students as $stu): ?>
-                                <option value="<?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>" <?= $selectedStu === $stu['reg_no'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars((string) $stu['reg_no'] . ' — ' . $stu['name'], ENT_QUOTES, 'UTF-8') ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="field" style="margin:0;">
-                        <label for="sel-date">Date</label>
-                        <input type="date" id="sel-date" name="date" value="<?= htmlspecialchars($selectedDate, ENT_QUOTES, 'UTF-8') ?>">
-                    </div>
-                    <div>
-                        <button type="submit" class="btn btn-secondary">Load Day</button>
-                    </div>
-                </form>
-
-                <form method="POST" action="?tab=attendance&amp;student=<?= urlencode($selectedStu) ?>&amp;date=<?= urlencode($selectedDate) ?>">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="action" value="mark_attendance">
-                    <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="att_date" value="<?= htmlspecialchars($selectedDate, ENT_QUOTES, 'UTF-8') ?>">
-
-                    <div class="period-mark-grid" style="margin-bottom:18px;">
-                        <?php foreach ($periodSlots as $pNum => $slot):
-                            $curVal = $existingDayPeriods[(string) $pNum] ?? 'P';
-                        ?>
-                            <div class="period-mark-box">
-                                <label for="p-<?= $pNum ?>"><?= htmlspecialchars((string) $slot['short'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) $slot['start'], ENT_QUOTES, 'UTF-8') ?>)</label>
-                                <select id="p-<?= $pNum ?>" name="periods[<?= $pNum ?>]">
-                                    <option value="P" <?= $curVal === 'P' ? 'selected' : '' ?>>Present (P)</option>
-                                    <option value="L" <?= $curVal === 'L' ? 'selected' : '' ?>>Late (L)</option>
-                                    <option value="A" <?= $curVal === 'A' ? 'selected' : '' ?>>Absent (A)</option>
-                                </select>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary">Save <?= $pCount ?>-Period Attendance</button>
-                </form>
-            </div>
-
-            <div class="panel">
-                <h2 class="panel-title">Recorded Attendance Dates (<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>)</h2>
-                <?php $stuAttDates = $academics['attendance'][$selectedStu] ?? []; ?>
-                <div class="table-wrapper">
-                    <table class="portal-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">P1–P<?= $pCount ?></th>
-                                <th scope="col">Delete</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($stuAttDates as $dKey => $pMap): ?>
-                                <tr>
-                                    <td><strong><?= htmlspecialchars((string) $dKey, ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                    <td><?= htmlspecialchars(implode(' ', array_map(static fn($k) => $pMap[(string) $k] ?? '-', range(1, $pCount))), ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td>
-                                        <form method="POST" action="?tab=attendance&amp;student=<?= urlencode($selectedStu) ?>" onsubmit="return confirm('Delete attendance for this date?');">
-                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="hidden" name="action" value="delete_attendance">
-                                            <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="hidden" name="att_date" value="<?= htmlspecialchars((string) $dKey, ENT_QUOTES, 'UTF-8') ?>">
-                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-        <?php elseif ($tab === 'marks'): ?>
-            <h1 class="section-heading">Internal Marks &amp; Exam Control</h1>
-            <p class="section-sub">Save Series 1 (20), Series 2 (20), Assignment/Lab (10), and add or delete Exam Schedules/Results.</p>
-
-            <div class="panel">
-                <form method="GET" action="" class="form-grid-inline" style="margin-bottom:20px;">
-                    <input type="hidden" name="tab" value="marks">
-                    <div class="field" style="margin:0;">
-                        <label for="marks-stu">Select Student</label>
-                        <select id="marks-stu" name="student">
-                            <?php foreach ($students as $stu): ?>
-                                <option value="<?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>" <?= $selectedStu === $stu['reg_no'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars((string) $stu['reg_no'] . ' — ' . $stu['name'] . ' (' . $stu['department'] . ')', ENT_QUOTES, 'UTF-8') ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div>
-                        <button type="submit" class="btn btn-secondary">Load Marks</button>
-                    </div>
-                </form>
-
-                <div class="table-wrapper" tabindex="0" role="region" aria-label="Internal marks editor">
-                    <table class="portal-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Code</th>
-                                <th scope="col">Subject</th>
-                                <th scope="col">Series 1 (/20)</th>
-                                <th scope="col">Series 2 (/20)</th>
-                                <th scope="col">Assignment (/10)</th>
-                                <th scope="col">Save</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($selectedStuSubjects as $sub):
-                                $m = $academics['internals'][$selectedStu][$sub['code']] ?? ['series1' => 0, 'series2' => 0, 'assignment' => 0];
-                            ?>
-                                <tr>
-                                    <td><strong><?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                    <td><?= htmlspecialchars((string) $sub['name'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td colspan="4">
-                                        <div class="action-group">
-                                            <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" class="tbl-marks-form">
-                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="action" value="save_internal">
-                                                <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="subject_code" value="<?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="number" step="0.5" name="series1" min="0" max="20" value="<?= (float) ($m['series1'] ?? 0) ?>" class="tbl-input">
-                                                <input type="number" step="0.5" name="series2" min="0" max="20" value="<?= (float) ($m['series2'] ?? 0) ?>" class="tbl-input">
-                                                <input type="number" step="0.5" name="assignment" min="0" max="10" value="<?= (float) ($m['assignment'] ?? 0) ?>" class="tbl-input">
-                                                <button type="submit" class="btn btn-primary btn-sm">Save</button>
-                                            </form>
-                                            <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" onsubmit="return confirm('Delete internal marks for <?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>?');">
-                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="action" value="delete_internal">
-                                                <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="subject_code" value="<?= htmlspecialchars((string) $sub['code'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div class="panel">
-                <h2 class="panel-title">Add Exam Schedule / Result Entry (<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>)</h2>
-                <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" class="form-grid-inline">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="action" value="add_exam">
-                    <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
-
-                    <div class="field" style="margin:0;">
-                        <label for="ex-code">Subject Code</label>
-                        <input type="text" id="ex-code" name="code" placeholder="4131" required>
-                    </div>
-                    <div class="field" style="margin:0;">
-                        <label for="ex-sub">Subject Name</label>
-                        <input type="text" id="ex-sub" name="subject" required>
-                    </div>
-                    <div class="field" style="margin:0;">
-                        <label for="ex-date">Exam Date</label>
-                        <input type="text" id="ex-date" name="exam_date" placeholder="2026-12-15 or Completed" required>
-                    </div>
-                    <div class="field" style="margin:0;">
-                        <label for="ex-sess">Session</label>
-                        <input type="text" id="ex-sess" name="session" value="FN (09:30 AM)" required>
-                    </div>
-                    <div class="field" style="margin:0;">
-                        <label for="ex-grade">Result / Grade</label>
-                        <input type="text" id="ex-grade" name="grade" value="Pending" required>
-                    </div>
-                    <div class="field" style="margin:0;">
-                        <label for="ex-stat">Status</label>
-                        <select id="ex-stat" name="status">
-                            <option value="Scheduled">Scheduled</option>
-                            <option value="Passed">Passed</option>
-                            <option value="Published">Published</option>
-                        </select>
-                    </div>
-                    <div>
-                        <button type="submit" class="btn btn-primary">Add Exam Record</button>
-                    </div>
-                </form>
-
-                <?php if (!empty($selectedStuExams)): ?>
-                    <div class="table-wrapper" style="margin-top:18px;">
-                        <table class="portal-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Code</th>
-                                    <th scope="col">Subject</th>
-                                    <th scope="col">Date</th>
-                                    <th scope="col">Grade</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Delete</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($selectedStuExams as $idx => $ex): ?>
-                                    <tr>
-                                        <td><strong><?= htmlspecialchars((string) ($ex['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                        <td><?= htmlspecialchars((string) ($ex['subject'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($ex['exam_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($ex['previous_sem_grade'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($ex['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td>
-                                            <form method="POST" action="?tab=marks&amp;student=<?= urlencode($selectedStu) ?>" onsubmit="return confirm('Delete this exam record?');">
-                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="action" value="delete_exam">
-                                                <input type="hidden" name="reg_no" value="<?= htmlspecialchars($selectedStu, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="exam_index" value="<?= (int) $idx ?>">
-                                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
             </div>
 
         <?php elseif ($tab === 'subjects'):
@@ -2206,14 +1828,14 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                     </form>
                 </div>
 
-                <div class="panel">
+                <div class="panel filterable-table-panel">
                     <h2 class="panel-title">Registered Students Directory</h2>
                     <div class="filter-toolbar">
-                        <input type="search" class="stu-search-input" placeholder="Search reg no or name..." aria-label="Search student directory">
-                        <select class="stu-dept-select" aria-label="Filter student directory by department">
-                            <option value="">All Departments (5)</option>
+                        <input type="search" class="stu-search-input table-search-input" placeholder="Search reg no or name..." aria-label="Search student directory">
+                        <select class="stu-dept-select table-dept-select" aria-label="Filter student directory by department">
+                            <option value="">All Departments (<?= count($depts) ?>)</option>
                             <?php foreach ($depts as $code => $label): ?>
-                                <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?></option>
+                                <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code . ' — ' . $label, ENT_QUOTES, 'UTF-8') ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -2309,7 +1931,6 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     <?php foreach ($depts as $code => $label): ?>
                                         <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>" <?= ($editingTeacher['department'] ?? '') === $code ? 'selected' : '' ?>><?= htmlspecialchars($code . ' — ' . $label, ENT_QUOTES, 'UTF-8') ?></option>
                                     <?php endforeach; ?>
-                                    <option value="WORKSHOP" <?= ($editingTeacher['department'] ?? '') === 'WORKSHOP' ? 'selected' : '' ?>>WORKSHOP — General Science &amp; Workshop</option>
                                 </select>
                             </div>
                             <div class="field">
@@ -2373,7 +1994,6 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                 <?php foreach ($depts as $code => $label): ?>
                                     <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code . ' — ' . $label, ENT_QUOTES, 'UTF-8') ?></option>
                                 <?php endforeach; ?>
-                                <option value="WORKSHOP">WORKSHOP — General Science &amp; Workshop</option>
                             </select>
                         </div>
                         <div class="field">
@@ -2437,17 +2057,26 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                     </form>
                 </div>
 
-                <div class="panel">
+                <div class="panel filterable-table-panel">
                     <h2 class="panel-title">Teachers &amp; Role Access Directory</h2>
+                    <div class="filter-toolbar">
+                        <input type="search" class="table-search-input" placeholder="Search staff ID, name, or role..." aria-label="Search faculty directory">
+                        <select class="table-dept-select" aria-label="Filter faculty directory by department">
+                            <option value="">All Departments (<?= count($depts) ?>)</option>
+                            <?php foreach ($depts as $code => $label): ?>
+                                <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($code . ' — ' . $label, ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                     <div class="table-wrapper">
-                        <table class="portal-table">
+                        <table class="portal-table sortable-student-table">
                             <thead>
                                 <tr>
                                     <th scope="col">Photo</th>
-                                    <th scope="col">Staff ID</th>
-                                    <th scope="col">Name &amp; Designation</th>
-                                    <th scope="col">Dept</th>
-                                    <th scope="col">Role</th>
+                                    <th scope="col" data-sort="1">Staff ID ↕</th>
+                                    <th scope="col" data-sort="2">Name &amp; Designation ↕</th>
+                                    <th scope="col" data-sort="3">Dept ↕</th>
+                                    <th scope="col" data-sort="4">Role ↕</th>
                                     <th scope="col" class="col-actions">Actions</th>
                                 </tr>
                             </thead>
@@ -2457,8 +2086,10 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                     $tDisplayName = (string) ($t['full_name'] ?? $t['name'] ?? 'Teacher');
                                     $tRole = (string) ($t['role'] ?? $t['designation'] ?? 'Subject Teacher');
                                     $tDesig = (string) ($t['designation'] ?? '');
+                                    $tDeptRaw = strtoupper(trim((string) ($t['department'] ?? '')));
+                                    $tDeptLabel = $tDeptRaw === 'WORKSHOP' ? 'General / Workshop' : $tDeptRaw;
                                 ?>
-                                    <tr>
+                                    <tr data-dept="<?= htmlspecialchars($tDeptRaw, ENT_QUOTES, 'UTF-8') ?>">
                                         <td>
                                             <?php if ($tPhoto !== ''): ?>
                                                 <img class="avatar-thumb" src="<?= htmlspecialchars($tPhoto, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($tDisplayName, ENT_QUOTES, 'UTF-8') ?>">
@@ -2473,7 +2104,7 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
                                                 <div style="font-size:12px; color:var(--muted);"><?= htmlspecialchars($tDesig, ENT_QUOTES, 'UTF-8') ?></div>
                                             <?php endif; ?>
                                         </td>
-                                        <td style="white-space:nowrap;"><?= htmlspecialchars((string) ($t['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td style="white-space:nowrap;"><?= htmlspecialchars($tDeptLabel, ENT_QUOTES, 'UTF-8') ?></td>
                                         <td>
                                             <span class="badge badge-info"><?= htmlspecialchars(normalizeFacultyRole((string) $tRole), ENT_QUOTES, 'UTF-8') ?></span>
                                             <span class="badge <?= ($t['active'] ?? true) ? 'badge-p' : 'badge-a' ?>"><?= ($t['active'] ?? true) ? 'Active' : 'Disabled' ?></span>
@@ -2661,56 +2292,58 @@ $selectedStuExams = $academics['exams'][$selectedStu] ?? [];
     <script src="../assets/portal-ui.js?v=<?= @filemtime(__DIR__ . '/../assets/portal-ui.js') ?: '2' ?>" defer></script>
     <script nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
     (() => {
-        const table = document.querySelector('.sortable-student-table');
-        if (!table) return;
-        const tbody = table.querySelector('tbody');
-        const searchInput = document.querySelector('.stu-search-input');
-        const deptSelect = document.querySelector('.stu-dept-select');
-        const headers = table.querySelectorAll('th[data-sort]');
-        let sortCol = null;
-        let asc = true;
+        document.querySelectorAll('.filterable-table-panel').forEach((panel) => {
+            const table = panel.querySelector('.sortable-student-table');
+            if (!table) return;
+            const tbody = table.querySelector('tbody');
+            const searchInput = panel.querySelector('.table-search-input');
+            const deptSelect = panel.querySelector('.table-dept-select');
+            const headers = table.querySelectorAll('th[data-sort]');
+            let sortCol = null;
+            let asc = true;
 
-        function updateTable() {
-            const q = (searchInput?.value || '').trim().toLowerCase();
-            const dept = (deptSelect?.value || '').trim().toUpperCase();
-            const rows = Array.from(tbody.querySelectorAll('tr'));
+            function updateTable() {
+                const q = (searchInput?.value || '').trim().toLowerCase();
+                const dept = (deptSelect?.value || '').trim().toUpperCase();
+                const rows = Array.from(tbody.querySelectorAll('tr'));
 
-            rows.forEach((tr) => {
-                const text = tr.textContent.toLowerCase();
-                const rowDept = (tr.dataset.dept || '').toUpperCase();
-                const matchesQuery = !q || text.includes(q);
-                const matchesDept = !dept || rowDept === dept;
-                tr.style.display = (matchesQuery && matchesDept) ? '' : 'none';
-            });
-
-            if (sortCol !== null) {
-                rows.sort((a, b) => {
-                    const av = a.children[sortCol]?.innerText.trim() || '';
-                    const bv = b.children[sortCol]?.innerText.trim() || '';
-                    const numA = parseFloat(av.replace(/[^0-9.-]/g, ''));
-                    const numB = parseFloat(bv.replace(/[^0-9.-]/g, ''));
-                    const bothNum = !Number.isNaN(numA) && !Number.isNaN(numB) && /\d/.test(av) && /\d/.test(bv);
-                    const cmp = bothNum
-                        ? (numA - numB)
-                        : av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
-                    return asc ? cmp : -cmp;
+                rows.forEach((tr) => {
+                    const text = tr.textContent.toLowerCase();
+                    const rowDept = (tr.dataset.dept || '').toUpperCase();
+                    const matchesQuery = !q || text.includes(q);
+                    const matchesDept = !dept || rowDept === dept;
+                    tr.style.display = (matchesQuery && matchesDept) ? '' : 'none';
                 });
-                rows.forEach((r) => tbody.appendChild(r));
+
+                if (sortCol !== null) {
+                    rows.sort((a, b) => {
+                        const av = a.children[sortCol]?.innerText.trim() || '';
+                        const bv = b.children[sortCol]?.innerText.trim() || '';
+                        const numA = parseFloat(av.replace(/[^0-9.-]/g, ''));
+                        const numB = parseFloat(bv.replace(/[^0-9.-]/g, ''));
+                        const bothNum = !Number.isNaN(numA) && !Number.isNaN(numB) && /\d/.test(av) && /\d/.test(bv);
+                        const cmp = bothNum
+                            ? (numA - numB)
+                            : av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
+                        return asc ? cmp : -cmp;
+                    });
+                    rows.forEach((r) => tbody.appendChild(r));
+                }
             }
-        }
 
-        headers.forEach((th) => {
-            th.style.cursor = 'pointer';
-            th.addEventListener('click', () => {
-                const idx = Number(th.dataset.sort);
-                asc = (sortCol === idx) ? !asc : true;
-                sortCol = idx;
-                updateTable();
+            headers.forEach((th) => {
+                th.style.cursor = 'pointer';
+                th.addEventListener('click', () => {
+                    const idx = Number(th.dataset.sort);
+                    asc = (sortCol === idx) ? !asc : true;
+                    sortCol = idx;
+                    updateTable();
+                });
             });
-        });
 
-        searchInput?.addEventListener('input', updateTable);
-        deptSelect?.addEventListener('change', updateTable);
+            searchInput?.addEventListener('input', updateTable);
+            deptSelect?.addEventListener('change', updateTable);
+        });
     })();
     document.querySelectorAll('.btn-print-trigger').forEach((btn) => {
         btn.addEventListener('click', () => window.print());

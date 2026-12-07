@@ -391,7 +391,7 @@
             },
             {
                 "code": "5138",
-                "name": "Full Stack / Application Development Lab",
+                "name": "Full Stack \/ Application Development Lab",
                 "semester": 5,
                 "type": "Lab",
                 "credits": 1.5
@@ -1610,7 +1610,7 @@
             },
             {
                 "code": "5138",
-                "name": "Full Stack / Application Development Lab",
+                "name": "Full Stack \/ Application Development Lab",
                 "semester": 5,
                 "type": "Lab",
                 "credits": 1.5
@@ -2889,7 +2889,7 @@
             "semester": 2,
             "semester_label": "Semester 2",
             "year_label": "2nd Semester (1st Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "BM02",
             "academic_year": "2026-2027"
         },
         "BM-S3": {
@@ -2907,7 +2907,7 @@
             "semester": 4,
             "semester_label": "Semester 4",
             "year_label": "4th Semester (2nd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "BM03",
             "academic_year": "2026-2027"
         },
         "BM-S5": {
@@ -2925,7 +2925,7 @@
             "semester": 6,
             "semester_label": "Semester 6",
             "year_label": "6th Semester (3rd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "BM04",
             "academic_year": "2026-2027"
         },
         "CT-S1": {
@@ -2943,7 +2943,7 @@
             "semester": 2,
             "semester_label": "Semester 2",
             "year_label": "2nd Semester (1st Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "CT04",
             "academic_year": "2026-2027"
         },
         "CT-S3": {
@@ -2961,7 +2961,7 @@
             "semester": 4,
             "semester_label": "Semester 4",
             "year_label": "4th Semester (2nd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "CT03",
             "academic_year": "2026-2027"
         },
         "CT-S5": {
@@ -2997,7 +2997,7 @@
             "semester": 2,
             "semester_label": "Semester 2",
             "year_label": "2nd Semester (1st Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "CG02",
             "academic_year": "2026-2027"
         },
         "CG-S3": {
@@ -3015,7 +3015,7 @@
             "semester": 4,
             "semester_label": "Semester 4",
             "year_label": "4th Semester (2nd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "CG03",
             "academic_year": "2026-2027"
         },
         "CG-S5": {
@@ -3033,7 +3033,7 @@
             "semester": 6,
             "semester_label": "Semester 6",
             "year_label": "6th Semester (3rd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "CG04",
             "academic_year": "2026-2027"
         },
         "EL-S1": {
@@ -3051,7 +3051,7 @@
             "semester": 2,
             "semester_label": "Semester 2",
             "year_label": "2nd Semester (1st Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "EL02",
             "academic_year": "2026-2027"
         },
         "EL-S3": {
@@ -3069,7 +3069,7 @@
             "semester": 4,
             "semester_label": "Semester 4",
             "year_label": "4th Semester (2nd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "EL03",
             "academic_year": "2026-2027"
         },
         "EL-S5": {
@@ -3087,7 +3087,7 @@
             "semester": 6,
             "semester_label": "Semester 6",
             "year_label": "6th Semester (3rd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "EL04",
             "academic_year": "2026-2027"
         },
         "EE-S1": {
@@ -3105,7 +3105,7 @@
             "semester": 2,
             "semester_label": "Semester 2",
             "year_label": "2nd Semester (1st Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "EE02",
             "academic_year": "2026-2027"
         },
         "EE-S3": {
@@ -3123,7 +3123,7 @@
             "semester": 4,
             "semester_label": "Semester 4",
             "year_label": "4th Semester (2nd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "EE03",
             "academic_year": "2026-2027"
         },
         "EE-S5": {
@@ -3141,7 +3141,7 @@
             "semester": 6,
             "semester_label": "Semester 6",
             "year_label": "6th Semester (3rd Year)",
-            "tutor_staff_id": "",
+            "tutor_staff_id": "EE04",
             "academic_year": "2026-2027"
         }
     },
@@ -3432,68 +3432,175 @@
     "labs": [
         {
             "id": "lab-ct-1",
-            "code": "CT-LAB1",
+            "code": "CT-LAB6",
             "name": "Software & Web Programming Lab",
             "department": "CT",
             "semester": 6,
-            "room_no": "CT Block 201",
-            "capacity": 32,
-            "incharge_staff_id": "0001",
+            "room_no": "CT Lab 1",
+            "capacity": 36,
+            "incharge_staff_id": "CT06",
+            "assistant_staff_ids": [
+                "CT07",
+                "CT08"
+            ],
+            "batch_codes": "B1,B2,B3",
             "active": true
         },
         {
             "id": "lab-ct-2",
-            "code": "CT-LAB2",
+            "code": "CT-LAB4",
             "name": "Linux & Computer Networks Lab",
             "department": "CT",
             "semester": 4,
-            "room_no": "CT Block 202",
-            "capacity": 30,
-            "incharge_staff_id": "",
+            "room_no": "CT Lab 2",
+            "capacity": 36,
+            "incharge_staff_id": "CT07",
+            "assistant_staff_ids": [
+                "CT06",
+                "CT08"
+            ],
+            "batch_codes": "B1,B2,B3",
+            "active": true
+        },
+        {
+            "id": "lab-ct-3",
+            "code": "CT-LAB2",
+            "name": "Problem Solving & FEEE Lab",
+            "department": "CT",
+            "semester": 2,
+            "room_no": "CT Lab 3",
+            "capacity": 36,
+            "incharge_staff_id": "CT08",
+            "assistant_staff_ids": [
+                "CT06"
+            ],
+            "batch_codes": "B1,B2,B3",
             "active": true
         },
         {
             "id": "lab-bm-1",
-            "code": "BM-LAB1",
+            "code": "BM-LAB4",
             "name": "Biomedical Sensors & Instrumentation Lab",
             "department": "BM",
-            "semester": 3,
-            "room_no": "BM Block 104",
-            "capacity": 28,
-            "incharge_staff_id": "",
+            "semester": 4,
+            "room_no": "BM Lab 1",
+            "capacity": 30,
+            "incharge_staff_id": "BM06",
+            "assistant_staff_ids": [
+                "BM07"
+            ],
+            "batch_codes": "B1,B2,B3",
+            "active": true
+        },
+        {
+            "id": "lab-bm-2",
+            "code": "BM-LAB6",
+            "name": "Medical Imaging & Rehab Engineering Lab",
+            "department": "BM",
+            "semester": 6,
+            "room_no": "BM Lab 2",
+            "capacity": 30,
+            "incharge_staff_id": "BM07",
+            "assistant_staff_ids": [
+                "BM06"
+            ],
+            "batch_codes": "B1,B2,B3",
             "active": true
         },
         {
             "id": "lab-cg-1",
-            "code": "CG-LAB1",
+            "code": "CG-LAB6",
             "name": "Cloud & Cybersecurity Lab",
             "department": "CG",
             "semester": 6,
-            "room_no": "CG Block 301",
-            "capacity": 30,
-            "incharge_staff_id": "",
+            "room_no": "CG Lab 1",
+            "capacity": 34,
+            "incharge_staff_id": "CG07",
+            "assistant_staff_ids": [
+                "CG08",
+                "CG09",
+                "CG10"
+            ],
+            "batch_codes": "B1,B2,B3",
+            "active": true
+        },
+        {
+            "id": "lab-cg-2",
+            "code": "CG-LAB4",
+            "name": "Hardware & System Admin Lab",
+            "department": "CG",
+            "semester": 4,
+            "room_no": "CG Lab 2",
+            "capacity": 34,
+            "incharge_staff_id": "CG08",
+            "assistant_staff_ids": [
+                "CG09",
+                "CG10"
+            ],
+            "batch_codes": "B1,B2,B3",
             "active": true
         },
         {
             "id": "lab-el-1",
-            "code": "EL-LAB1",
+            "code": "EL-LAB4",
             "name": "Embedded Systems & PCB Lab",
             "department": "EL",
-            "semester": 5,
-            "room_no": "EL Block 102",
-            "capacity": 30,
-            "incharge_staff_id": "",
+            "semester": 4,
+            "room_no": "EL Lab 1",
+            "capacity": 34,
+            "incharge_staff_id": "EL07",
+            "assistant_staff_ids": [
+                "EL08",
+                "EL09"
+            ],
+            "batch_codes": "B1,B2,B3",
+            "active": true
+        },
+        {
+            "id": "lab-el-2",
+            "code": "EL-LAB6",
+            "name": "VLSI & Automation Lab",
+            "department": "EL",
+            "semester": 6,
+            "room_no": "EL Lab 2",
+            "capacity": 34,
+            "incharge_staff_id": "EL10",
+            "assistant_staff_ids": [
+                "EL11",
+                "EL12"
+            ],
+            "batch_codes": "B1,B2,B3",
             "active": true
         },
         {
             "id": "lab-ee-1",
-            "code": "EE-LAB1",
+            "code": "EE-LAB6",
             "name": "Electrical Machines & CAD Lab",
             "department": "EE",
             "semester": 6,
-            "room_no": "EE Workshop 01",
-            "capacity": 30,
-            "incharge_staff_id": "",
+            "room_no": "EE Lab 1",
+            "capacity": 32,
+            "incharge_staff_id": "EE06",
+            "assistant_staff_ids": [
+                "EE07",
+                "EE08"
+            ],
+            "batch_codes": "B1,B2,B3",
+            "active": true
+        },
+        {
+            "id": "lab-ee-2",
+            "code": "EE-LAB4",
+            "name": "Power Electronics & Drives Lab",
+            "department": "EE",
+            "semester": 4,
+            "room_no": "EE Lab 2",
+            "capacity": 32,
+            "incharge_staff_id": "EE07",
+            "assistant_staff_ids": [
+                "EE08"
+            ],
+            "batch_codes": "B1,B2,B3",
             "active": true
         }
     ],
@@ -3530,6 +3637,1216 @@
             "batch": "ALL",
             "assigned_by": "System",
             "created_at": "2026-12-05T23:34:00+05:30"
+        },
+        {
+            "id": "ta-5cca5a43",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-cb42db66",
+            "staff_id": "CT03",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2003",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-af44a90d",
+            "staff_id": "CT04",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-07d2f9bd",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2008",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-3d54e406",
+            "staff_id": "CT05",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2031",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-6a56c704",
+            "staff_id": "CT06",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2131",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-1c540ef1",
+            "staff_id": "CT03",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2039",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-67e43423",
+            "staff_id": "CT04",
+            "department": "CT",
+            "semester": 2,
+            "class_id": "CT-S2",
+            "subject_code": "2139",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-8bad1308",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4131",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-530236ab",
+            "staff_id": "CT03",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4132",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-59641eff",
+            "staff_id": "CT04",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4133",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-77c749f5",
+            "staff_id": "CT05",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-9a6a9e0c",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4136",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-6c66bcf3",
+            "staff_id": "CT03",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4137",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-3c7d3e6f",
+            "staff_id": "CT04",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4138",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-58839796",
+            "staff_id": "CT06",
+            "department": "CT",
+            "semester": 4,
+            "class_id": "CT-S4",
+            "subject_code": "4009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-e3ab7791",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-417ca9b1",
+            "staff_id": "CT03",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-a3fbe98a",
+            "staff_id": "CT04",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6131C",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-26d37c6d",
+            "staff_id": "CT05",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6132A",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-8b8bd0b8",
+            "staff_id": "0001",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6139C",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-3f2396b4",
+            "staff_id": "CT06",
+            "department": "CT",
+            "semester": 6,
+            "class_id": "CT-S6",
+            "subject_code": "6009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-4a700f4a",
+            "staff_id": "BM02",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-a38325ef",
+            "staff_id": "BM03",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2003",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-5b3d84d1",
+            "staff_id": "BM04",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-e52bd79f",
+            "staff_id": "BM02",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2008",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-71346999",
+            "staff_id": "BM05",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2061",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d3ad6c64",
+            "staff_id": "BM06",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2062",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-c2f3bbd0",
+            "staff_id": "BM03",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2067",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d0fe8163",
+            "staff_id": "BM04",
+            "department": "BM",
+            "semester": 2,
+            "class_id": "BM-S2",
+            "subject_code": "2068",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-b0c2bad6",
+            "staff_id": "BM02",
+            "department": "BM",
+            "semester": 4,
+            "class_id": "BM-S4",
+            "subject_code": "4061",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-a8eca59d",
+            "staff_id": "BM03",
+            "department": "BM",
+            "semester": 4,
+            "class_id": "BM-S4",
+            "subject_code": "4062",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-f188801c",
+            "staff_id": "BM04",
+            "department": "BM",
+            "semester": 4,
+            "class_id": "BM-S4",
+            "subject_code": "4063",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d03d617d",
+            "staff_id": "BM05",
+            "department": "BM",
+            "semester": 4,
+            "class_id": "BM-S4",
+            "subject_code": "4001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d086240d",
+            "staff_id": "BM02",
+            "department": "BM",
+            "semester": 4,
+            "class_id": "BM-S4",
+            "subject_code": "4067",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-342c3961",
+            "staff_id": "BM03",
+            "department": "BM",
+            "semester": 4,
+            "class_id": "BM-S4",
+            "subject_code": "4068",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-60e5af44",
+            "staff_id": "BM06",
+            "department": "BM",
+            "semester": 4,
+            "class_id": "BM-S4",
+            "subject_code": "4009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-ac3c6c9d",
+            "staff_id": "BM02",
+            "department": "BM",
+            "semester": 6,
+            "class_id": "BM-S6",
+            "subject_code": "6001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-24eb7d4c",
+            "staff_id": "BM03",
+            "department": "BM",
+            "semester": 6,
+            "class_id": "BM-S6",
+            "subject_code": "6002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-10140dfd",
+            "staff_id": "BM04",
+            "department": "BM",
+            "semester": 6,
+            "class_id": "BM-S6",
+            "subject_code": "6061A",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-0109adec",
+            "staff_id": "BM02",
+            "department": "BM",
+            "semester": 6,
+            "class_id": "BM-S6",
+            "subject_code": "6067",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-a784a309",
+            "staff_id": "BM05",
+            "department": "BM",
+            "semester": 6,
+            "class_id": "BM-S6",
+            "subject_code": "6009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-f06050e7",
+            "staff_id": "CG02",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-63c135fe",
+            "staff_id": "CG03",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2003",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-7b3d1b26",
+            "staff_id": "CG04",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-99ce28cd",
+            "staff_id": "CG02",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2008",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-29840918",
+            "staff_id": "CG05",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2031",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-e72cf1db",
+            "staff_id": "CG06",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2131",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-6aba2e27",
+            "staff_id": "CG03",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2039",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-4a1ac901",
+            "staff_id": "CG04",
+            "department": "CG",
+            "semester": 2,
+            "class_id": "CG-S2",
+            "subject_code": "2139",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-cc2ab7a8",
+            "staff_id": "CG02",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4131",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-7fc35993",
+            "staff_id": "CG03",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4132",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-78f14d93",
+            "staff_id": "CG04",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4133",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-1eed7c47",
+            "staff_id": "CG05",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-ca6b3ca2",
+            "staff_id": "CG02",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4136",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-fcc7b21c",
+            "staff_id": "CG03",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4137",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d0add11e",
+            "staff_id": "CG04",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4138",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-9b669096",
+            "staff_id": "CG06",
+            "department": "CG",
+            "semester": 4,
+            "class_id": "CG-S4",
+            "subject_code": "4009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-dfc956ad",
+            "staff_id": "CG02",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-73214351",
+            "staff_id": "CG03",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d1bff66e",
+            "staff_id": "CG04",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6131C",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-aea756b7",
+            "staff_id": "CG05",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6132A",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-386576d1",
+            "staff_id": "CG02",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6139C",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-299c921c",
+            "staff_id": "CG06",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-994bdb43",
+            "staff_id": "CG07",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6141A",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-a864601b",
+            "staff_id": "CG03",
+            "department": "CG",
+            "semester": 6,
+            "class_id": "CG-S6",
+            "subject_code": "6147",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-0753a6cf",
+            "staff_id": "EL02",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-4fa22956",
+            "staff_id": "EL03",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2003",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-fd6ffa57",
+            "staff_id": "EL04",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-2e2c0f4d",
+            "staff_id": "EL02",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2008",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-1163a6ea",
+            "staff_id": "EL05",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2041",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-3605aa50",
+            "staff_id": "EL06",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2042",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-b84dd0cd",
+            "staff_id": "EL03",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2047",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-6a111049",
+            "staff_id": "EL04",
+            "department": "EL",
+            "semester": 2,
+            "class_id": "EL-S2",
+            "subject_code": "2048",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-8b848edb",
+            "staff_id": "EL02",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4041",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-629a6193",
+            "staff_id": "EL03",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4042",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-b57a9a1b",
+            "staff_id": "EL04",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4043",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-6f5f2ed4",
+            "staff_id": "EL05",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-59c0cd85",
+            "staff_id": "EL02",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4046",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-2cd3a9e5",
+            "staff_id": "EL03",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4047",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d0a71f5e",
+            "staff_id": "EL04",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4048",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-3da17f3e",
+            "staff_id": "EL05",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4049",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-20f1c845",
+            "staff_id": "EL06",
+            "department": "EL",
+            "semester": 4,
+            "class_id": "EL-S4",
+            "subject_code": "4009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-b92c3c0a",
+            "staff_id": "EL02",
+            "department": "EL",
+            "semester": 6,
+            "class_id": "EL-S6",
+            "subject_code": "6001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-f713942a",
+            "staff_id": "EL03",
+            "department": "EL",
+            "semester": 6,
+            "class_id": "EL-S6",
+            "subject_code": "6002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-d1bc5f3d",
+            "staff_id": "EL04",
+            "department": "EL",
+            "semester": 6,
+            "class_id": "EL-S6",
+            "subject_code": "6041A",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-10d154d2",
+            "staff_id": "EL05",
+            "department": "EL",
+            "semester": 6,
+            "class_id": "EL-S6",
+            "subject_code": "6042A",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-c0559755",
+            "staff_id": "EL02",
+            "department": "EL",
+            "semester": 6,
+            "class_id": "EL-S6",
+            "subject_code": "6047",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-9b015c9e",
+            "staff_id": "EL03",
+            "department": "EL",
+            "semester": 6,
+            "class_id": "EL-S6",
+            "subject_code": "6048",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-cfaf2616",
+            "staff_id": "EL06",
+            "department": "EL",
+            "semester": 6,
+            "class_id": "EL-S6",
+            "subject_code": "6009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-e699fcf5",
+            "staff_id": "EE02",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-914e18a4",
+            "staff_id": "EE03",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2003",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-242bb8a8",
+            "staff_id": "EE04",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-19503cd2",
+            "staff_id": "EE02",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2008",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-9f94d20a",
+            "staff_id": "EE05",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2031",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-b79ea5df",
+            "staff_id": "EE06",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2051",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-75b0eb3f",
+            "staff_id": "EE03",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2057",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-6bea2887",
+            "staff_id": "EE04",
+            "department": "EE",
+            "semester": 2,
+            "class_id": "EE-S2",
+            "subject_code": "2058",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-16759f9a",
+            "staff_id": "EE02",
+            "department": "EE",
+            "semester": 4,
+            "class_id": "EE-S4",
+            "subject_code": "4051",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-05ed1cf8",
+            "staff_id": "EE03",
+            "department": "EE",
+            "semester": 4,
+            "class_id": "EE-S4",
+            "subject_code": "4052",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-8e96851c",
+            "staff_id": "EE04",
+            "department": "EE",
+            "semester": 4,
+            "class_id": "EE-S4",
+            "subject_code": "4053",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-1a129304",
+            "staff_id": "EE05",
+            "department": "EE",
+            "semester": 4,
+            "class_id": "EE-S4",
+            "subject_code": "4001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-0c836f45",
+            "staff_id": "EE02",
+            "department": "EE",
+            "semester": 4,
+            "class_id": "EE-S4",
+            "subject_code": "4057",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-4f6ae8e3",
+            "staff_id": "EE03",
+            "department": "EE",
+            "semester": 4,
+            "class_id": "EE-S4",
+            "subject_code": "4058",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-abb89bb5",
+            "staff_id": "EE06",
+            "department": "EE",
+            "semester": 4,
+            "class_id": "EE-S4",
+            "subject_code": "4009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-56a2e510",
+            "staff_id": "EE02",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6001",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-24a2df91",
+            "staff_id": "EE03",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6002",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-f4c54846",
+            "staff_id": "EE04",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6051A",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-0379bfbe",
+            "staff_id": "EE02",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6057",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
+        },
+        {
+            "id": "ta-54413944",
+            "staff_id": "EE05",
+            "department": "EE",
+            "semester": 6,
+            "class_id": "EE-S6",
+            "subject_code": "6009",
+            "batch": "ALL",
+            "assigned_by": "System Ongoing Sem Setup",
+            "created_at": "2026-12-07T14:38:38+05:30"
         }
     ],
     "attendance_sessions": []

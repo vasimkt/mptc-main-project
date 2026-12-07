@@ -29,8 +29,8 @@ $deptCode = normalizeDeptCode((string) ($student['department'] ?? 'CT'));
 $academics = storeRead('academics', []);
 $depts = getDepartmentNames($academics);
 $deptName = $depts[$deptCode] ?? $deptCode;
-$semLabel = trim((string) ($student['semester'] ?? 'Semester 4'));
-$semNum = parseSemesterNumber($semLabel) ?: 4;
+$semLabel = trim((string) ($student['semester'] ?? 'Semester 6'));
+$semNum = parseSemesterNumber($semLabel) ?: 6;
 $batchCode = strtoupper(trim((string) ($student['batch'] ?? 'B1'))) ?: 'B1';
 $classId = makeClassId($deptCode, $semNum);
 
@@ -45,6 +45,7 @@ foreach ($allTeachers as $t) {
 }
 
 $periodSlots = getPeriodSlots();
+$periodCount = max(1, count($periodSlots));
 $commsData = storeRead('communications', ['notes' => [], 'requests' => []]);
 $classSubjects = getSubjectsForClass($deptCode, $semNum, $academics);
 if (empty($classSubjects)) {
@@ -55,11 +56,12 @@ function buildStudentClassTimetable(string $deptCode, int $semNum, array $subjec
 {
     $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
     $pool = !empty($subjects) ? array_values($subjects) : [['code' => 'GEN101', 'name' => 'Core Lecture', 'type' => 'Theory']];
+    $pCnt = max(1, count($periodSlots));
     $schedule = [];
     $idx = 0;
     foreach ($days as $dIdx => $dayName) {
         $schedule[$dayName] = [];
-        for ($p = 1; $p <= 7; $p++) {
+        for ($p = 1; $p <= $pCnt; $p++) {
             $sub = $pool[($idx + $dIdx) % count($pool)];
             $idx++;
             $type = (string) ($sub['type'] ?? 'Theory');
@@ -86,19 +88,14 @@ function getStudentOngoingPeriod(array $periodSlots): ?int
         return null;
     }
     $nowMin = ((int) date('H') * 60) + (int) date('i');
-    $starts = [];
-    for ($p = 1; $p <= 7; $p++) {
-        if (preg_match('/^(\d{1,2}):(\d{2})/', (string) ($periodSlots[$p]['start'] ?? ''), $m)) {
-            $starts[$p] = ((int) $m[1] * 60) + (int) $m[2];
-        }
-    }
-    $keys = array_keys($starts);
-    foreach ($keys as $i => $pNum) {
-        $s = $starts[$pNum];
-        $nextS = isset($keys[$i + 1]) ? $starts[$keys[$i + 1]] : ($s + 50);
-        $e = min($s + 55, $nextS);
-        if ($nowMin >= $s && $nowMin < $e) {
-            return $pNum;
+    foreach ($periodSlots as $pNum => $slot) {
+        if (preg_match('/^(\d{1,2}):(\d{2})/', (string) ($slot['start'] ?? ''), $sm)
+            && preg_match('/^(\d{1,2}):(\d{2})/', (string) ($slot['end'] ?? ''), $em)) {
+            $s = ((int) $sm[1] * 60) + (int) $sm[2];
+            $e = ((int) $em[1] * 60) + (int) $em[2];
+            if ($nowMin >= $s && $nowMin < $e) {
+                return (int) $pNum;
+            }
         }
     }
     return null;
@@ -243,7 +240,7 @@ foreach ($attDaysMap as $dKey => $pMap) {
     $pCnt = 0;
     $lCnt = 0;
     $aCnt = 0;
-    for ($p = 1; $p <= 7; $p++) {
+    for ($p = 1; $p <= $periodCount; $p++) {
         $v = strtoupper((string) ($pMap[(string) $p] ?? $pMap[$p] ?? ''));
         if ($v === 'P') {
             $pCnt++;
@@ -282,7 +279,7 @@ foreach (array_slice($monthlyBuckets, -6) as $b) {
 }
 
 $periodBreakdown = [];
-for ($p = 1; $p <= 7; $p++) {
+for ($p = 1; $p <= $periodCount; $p++) {
     $pAtt = 0;
     $pTot = 0;
     foreach ($attDaysMap as $pMap) {
@@ -508,7 +505,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php for ($p = 1; $p <= 7; $p++):
+                                <?php for ($p = 1; $p <= $periodCount; $p++):
                                     $row = $todaySchedule[$p] ?? ['time' => '', 'code' => '', 'subject' => '', 'room' => ''];
                                     $isNow = ($ongoingPeriod === $p);
                                 ?>
@@ -546,7 +543,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
 
         <?php elseif ($tab === 'attendance'): ?>
             <h1 class="section-heading">My Attendance Summary</h1>
-            <p class="section-sub">Monthly, period-wise (P1–P7), and daily attendance log for <?= htmlspecialchars($regNo, ENT_QUOTES, 'UTF-8') ?>.</p>
+            <p class="section-sub">Monthly, period-wise (P1–P<?= $periodCount ?>), and daily attendance log for <?= htmlspecialchars($regNo, ENT_QUOTES, 'UTF-8') ?>.</p>
 
             <div class="chart-grid">
                 <section class="panel">
@@ -571,9 +568,9 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                 </section>
 
                 <section class="panel">
-                    <h2 class="panel-title">Period-Wise Attendance (P1–P7)</h2>
+                    <h2 class="panel-title">Period-Wise Attendance (P1–P<?= $periodCount ?>)</h2>
                     <div class="bar-list">
-                        <?php for ($p = 1; $p <= 7; $p++):
+                        <?php for ($p = 1; $p <= $periodCount; $p++):
                             $pInfo = $periodBreakdown[$p];
                             $pct = (float) $pInfo['pct'];
                         ?>
@@ -590,25 +587,25 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
             </div>
 
             <section class="panel">
-                <h2 class="panel-title">Daily Period Log (P1–P7)</h2>
+                <h2 class="panel-title">Daily Period Log (P1–P<?= $periodCount ?>)</h2>
                 <div class="table-wrapper" tabindex="0" role="region" aria-label="Daily attendance log">
                     <table class="portal-table">
                         <thead>
                             <tr>
                                 <th scope="col">Date</th>
-                                <?php for ($p = 1; $p <= 7; $p++): ?><th scope="col">P<?= $p ?></th><?php endfor; ?>
+                                <?php for ($p = 1; $p <= $periodCount; $p++): ?><th scope="col">P<?= $p ?></th><?php endfor; ?>
                                 <th scope="col">Day %</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($attDaysMap)): ?>
-                                <tr><td colspan="9" style="color:var(--muted);">No daily attendance records marked yet.</td></tr>
+                                <tr><td colspan="<?= $periodCount + 2 ?>" style="color:var(--muted);">No daily attendance records marked yet.</td></tr>
                             <?php else: foreach (array_reverse($attDaysMap, true) as $dKey => $pMap):
                                 $attP = 0; $totP = 0;
                             ?>
                                 <tr>
                                     <td><strong><?= htmlspecialchars((string) $dKey, ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                    <?php for ($p = 1; $p <= 7; $p++):
+                                    <?php for ($p = 1; $p <= $periodCount; $p++):
                                         $v = strtoupper((string) ($pMap[(string) $p] ?? $pMap[$p] ?? '-'));
                                         if (in_array($v, ['P', 'L', 'A'], true)) {
                                             $totP++;
@@ -909,7 +906,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                             <thead>
                                 <tr>
                                     <th scope="col">Day</th>
-                                    <?php for ($p = 1; $p <= 7; $p++): ?>
+                                    <?php for ($p = 1; $p <= $periodCount; $p++): ?>
                                         <th scope="col">P<?= $p ?><br><small><?= htmlspecialchars((string) ($periodSlots[$p]['start'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small></th>
                                     <?php endfor; ?>
                                 </tr>
@@ -918,7 +915,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                                 <?php foreach ($timetable as $dName => $pRow): ?>
                                     <tr>
                                         <td><strong><?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                        <?php for ($p = 1; $p <= 7; $p++):
+                                        <?php for ($p = 1; $p <= $periodCount; $p++):
                                             $cell = $pRow[$p];
                                         ?>
                                             <td>

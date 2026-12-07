@@ -932,10 +932,10 @@ textarea:focus-visible {
     border: 1px solid var(--line);
 }
 
-/* NOW PERIODS STRIP (7 PERIODS) */
+/* NOW PERIODS STRIP (6 PERIODS) */
 .periods-strip {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px;
 }
 
@@ -1051,7 +1051,7 @@ textarea:focus-visible {
 
 .period-vchart {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 12px;
     align-items: end;
     min-height: 200px;
@@ -1287,8 +1287,8 @@ table.portal-table tbody tr:hover td {
 
 .period-mark-grid {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
 }
 
 .period-mark-box {
@@ -1320,7 +1320,7 @@ table.portal-table tbody tr:hover td {
 
     .periods-strip,
     .period-mark-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .calendar-wrap,

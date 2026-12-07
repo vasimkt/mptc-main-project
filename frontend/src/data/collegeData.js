@@ -217,7 +217,7 @@ export const ANNOUNCEMENTS = [
     date: 'Academic Year 2026–27',
     title: 'Period-Wise Attendance & Internal Assessment Portal Active',
     summary:
-      'HODs, Sub HODs, Class Tutors, Teachers, and Students can access live 7-period attendance, internal/test/schematic marks, and batch schedules.',
+      'HODs, Sub HODs, Class Tutors, Teachers, and Students can access live 6-period attendance (9:30 AM – 4:30 PM), internal/test/schematic marks, and batch schedules.',
     badge: 'Live System',
   },
   {

@@ -174,11 +174,12 @@ function buildStudentNowPeriods(array $student, array $analytics, array $academi
 
 function renderNowPeriodsPanel(array $nowCtx): void
 {
+    $pCount = count($nowCtx['nowPeriods'] ?? []);
     ?>
     <section class="panel" aria-labelledby="now-periods-heading">
-        <h2 class="panel-title" id="now-periods-heading">Now Periods — 7-Period Daily Schedule &amp; Status</h2>
+        <h2 class="panel-title" id="now-periods-heading">Now Periods — <?= $pCount ?>-Period Daily Schedule &amp; Status</h2>
         <p class="panel-sub">
-            Showing all 7 periods for <strong><?= htmlspecialchars($nowCtx['nowDisplayDate'], ENT_QUOTES, 'UTF-8') ?></strong>
+            Showing all <?= $pCount ?> periods (9:30 AM – 4:30 PM closing) for <strong><?= htmlspecialchars($nowCtx['nowDisplayDate'], ENT_QUOTES, 'UTF-8') ?></strong>
             <?= $nowCtx['isWeekend'] ? '(Weekend — showing Friday timetable)' : '' ?>.
         </p>
 
@@ -245,9 +246,9 @@ function renderAttendanceDonutAndSlab(array $analytics): void
             </div>
         </section>
 
-        <section class="panel" aria-label="7-Period Attendance Mark Slab">
-            <h2 class="panel-title">7-Period Attendance Mark Slab</h2>
-            <p class="panel-sub">Internal attendance marks awarded out of 5 based on cumulative 7-period attendance.</p>
+        <section class="panel" aria-label="6-Period Attendance Mark Slab">
+            <h2 class="panel-title">6-Period Attendance Mark Slab</h2>
+            <p class="panel-sub">Internal attendance marks awarded out of 5 based on cumulative 6-period attendance.</p>
             <div class="table-wrapper" tabindex="0" role="region" aria-label="Attendance mark slab">
                 <table class="portal-table">
                     <thead>
@@ -273,6 +274,7 @@ function renderAttendanceDonutAndSlab(array $analytics): void
 
 function renderAttendanceGraphicalPanels(array $analytics, array $periodSlots): void
 {
+    $pCount = max(1, count($periodSlots));
     ?>
     <div class="grid-2">
         <section class="panel" aria-labelledby="subj-chart-heading">
@@ -297,10 +299,10 @@ function renderAttendanceGraphicalPanels(array $analytics, array $periodSlots): 
         </section>
 
         <section class="panel" aria-labelledby="period-chart-heading">
-            <h2 class="panel-title" id="period-chart-heading">7-Period Attendance Chart (P1 – P7)</h2>
-            <p class="panel-sub">Compare attendance consistency across all 7 daily periods.</p>
-            <div class="period-vchart" role="img" aria-label="Period 1 to Period 7 attendance chart">
-                <?php for ($p = 1; $p <= 7; $p++):
+            <h2 class="panel-title" id="period-chart-heading"><?= $pCount ?>-Period Attendance Chart (P1 – P<?= $pCount ?>)</h2>
+            <p class="panel-sub">Compare attendance consistency across all <?= $pCount ?> daily periods.</p>
+            <div class="period-vchart" role="img" aria-label="Period 1 to Period <?= $pCount ?> attendance chart">
+                <?php for ($p = 1; $p <= $pCount; $p++):
                     $ps = $analytics['period_stats'][$p];
                 ?>
                     <div class="vbar-col">
@@ -332,7 +334,7 @@ function renderAttendanceGraphicalPanels(array $analytics, array $periodSlots): 
                     </tr>
                 </thead>
                 <tbody>
-                    <?php for ($p = 1; $p <= 7; $p++):
+                    <?php for ($p = 1; $p <= $pCount; $p++):
                         $ps = $analytics['period_stats'][$p];
                         $slot = $periodSlots[$p];
                         $pm = calculateAttendanceMarks($ps['pct']);
@@ -408,7 +410,7 @@ function renderAttendanceCalendarPanel(array $analytics, array $periodSlots, str
                         <span class="cal-day-num"><?= $day ?></span>
                         <?php if ($dayData): ?>
                             <div class="cal-dots" aria-label="<?= $dayData['present_count'] ?> of <?= $dayData['total_count'] ?> periods attended">
-                                <?php for ($p = 1; $p <= 7; $p++):
+                                <?php $pCalCount = max(1, count($periodSlots)); for ($p = 1; $p <= $pCalCount; $p++):
                                     $st = $dayData['periods'][$p]['status'] ?? '-';
                                 ?>
                                     <span class="dot dot-<?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>" title="P<?= $p ?>: <?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>"></span>
@@ -428,12 +430,13 @@ function renderAttendanceCalendarPanel(array $analytics, array $periodSlots, str
         </section>
 
         <aside class="panel" aria-live="polite">
-            <h2 class="panel-title">Day 7-Period Breakdown</h2>
+            <h2 class="panel-title">Day <?= count($periodSlots) ?>-Period Breakdown</h2>
             <p class="panel-sub" id="cal-detail-date">Date: <?= htmlspecialchars($latestRecordedDate, ENT_QUOTES, 'UTF-8') ?></p>
             <div id="cal-detail-list" style="display:flex; flex-direction:column; gap:8px;">
                 <?php
                 $initPeriods = $analytics['calendar_days'][$latestRecordedDate]['periods'] ?? [];
-                for ($p = 1; $p <= 7; $p++):
+                $pBreakCount = max(1, count($periodSlots));
+                for ($p = 1; $p <= $pBreakCount; $p++):
                     $item = $initPeriods[$p] ?? ['subject_name' => 'No record', 'status' => '-'];
                     $st = $item['status'];
                     $bCls = $st === 'P' ? 'badge-p' : ($st === 'L' ? 'badge-l' : ($st === 'A' ? 'badge-a' : 'badge-muted'));
@@ -455,6 +458,7 @@ function renderAttendanceCalendarPanel(array $analytics, array $periodSlots, str
         (function () {
             const calendarData = <?= json_encode((object) $analytics['calendar_days'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
             const slotStarts = <?= json_encode(array_map(static fn($s) => $s['start'], $periodSlots), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+            const periodCount = <?= max(1, count($periodSlots)) ?>;
             const dateLabel = document.getElementById('cal-detail-date');
             const listEl = document.getElementById('cal-detail-list');
             const buttons = document.querySelectorAll('[data-cal-date]');
@@ -477,7 +481,7 @@ function renderAttendanceCalendarPanel(array $analytics, array $periodSlots, str
                     dateLabel.textContent = 'Date: ' + d + ' (' + dayObj.present_count + '/' + dayObj.total_count + ' periods)';
 
                     listEl.replaceChildren();
-                    for (let p = 1; p <= 7; p++) {
+                    for (let p = 1; p <= periodCount; p++) {
                         const info = dayObj.periods[p] || { subject_name: 'General Period', status: '-' };
                         const [cls, lbl] = badgeMap[info.status] || ['badge-muted', 'N/A'];
 

@@ -163,15 +163,15 @@
         if (yearSel && semSel) {
             yearSel.addEventListener('change', () => {
                 const yr = yearSel.value;
-                const defaultSem = yr === '1' ? '1' : (yr === '2' ? '3' : '5');
-                const curSem = Number.parseInt(semSel.value || '1', 10);
+                const defaultSem = yr === '1' ? '2' : (yr === '2' ? '4' : '6');
+                const curSem = Number.parseInt(semSel.value || '2', 10);
                 const curYr = curSem <= 2 ? '1' : (curSem <= 4 ? '2' : '3');
                 if (yr !== 'all' && yr !== curYr) {
                     semSel.value = defaultSem;
                 }
             });
             semSel.addEventListener('change', () => {
-                const curSem = Number.parseInt(semSel.value || '1', 10);
+                const curSem = Number.parseInt(semSel.value || '2', 10);
                 yearSel.value = curSem <= 2 ? '1' : (curSem <= 4 ? '2' : '3');
             });
         }

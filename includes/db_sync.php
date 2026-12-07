@@ -303,7 +303,10 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
     $staffId = strtoupper(trim((string)($teacher['staff_id'] ?? '')));
     $fullName = trim((string)($teacher['full_name'] ?? $teacher['name'] ?? ''));
     $deptCode = (string)($teacher['department'] ?? 'CT');
-    $designation = trim((string)($teacher['role'] ?? $teacher['designation'] ?? 'Subject Teacher'));
+    $facRole = function_exists('normalizeFacultyRole')
+        ? normalizeFacultyRole((string)($teacher['role'] ?? 'Teacher'))
+        : 'Teacher';
+    $designation = trim((string)($teacher['designation'] ?? '')) ?: $facRole;
     $assignedClass = trim((string)($teacher['assigned_class'] ?? '')) ?: null;
     $mobile = trim((string)($teacher['mobile'] ?? '')) ?: '0000000000';
     $email = trim((string)($teacher['email'] ?? (strtolower($staffId) . '@mptc.local')));
@@ -327,12 +330,13 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
         $pdo->prepare('UPDATE users SET password_hash = :ph, is_active = :act WHERE id = :uid')
             ->execute(['ph' => $hash, 'act' => $active, 'uid' => $userId]);
         $pdo->prepare(
-            'UPDATE teachers SET full_name = :name, email = :email, mobile = :mob, department_id = :dept, designation = :desig, assigned_class = :aclass, photo_path = COALESCE(:photo, photo_path), is_active = :act WHERE id = :id'
+            'UPDATE teachers SET full_name = :name, email = :email, mobile = :mob, department_id = :dept, faculty_role = :frole, designation = :desig, assigned_class = :aclass, photo_path = COALESCE(:photo, photo_path), is_active = :act WHERE id = :id'
         )->execute([
             'name'   => $fullName,
             'email'  => $email,
             'mob'    => substr($mobile, 0, 15),
             'dept'   => $deptId,
+            'frole'  => $facRole,
             'desig'  => substr($designation, 0, 80),
             'aclass' => $assignedClass ? substr($assignedClass, 0, 40) : null,
             'photo'  => $photo,
@@ -349,10 +353,10 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
             $ins = $pdo->prepare(
                 'INSERT INTO teachers (
                     user_id, staff_id, full_name, email, mobile, department_id,
-                    designation, assigned_class, photo_path, is_active, joined_date
+                    faculty_role, designation, assigned_class, photo_path, is_active, joined_date
                 ) VALUES (
                     :uid, :sid, :name, :email, :mob, :dept,
-                    :desig, :aclass, :photo, :act, :jdate
+                    :frole, :desig, :aclass, :photo, :act, :jdate
                 )'
             );
             $ins->execute([
@@ -362,6 +366,7 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
                 'email'  => $email,
                 'mob'    => substr($mobile, 0, 15),
                 'dept'   => $deptId,
+                'frole'  => $facRole,
                 'desig'  => substr($designation, 0, 80),
                 'aclass' => $assignedClass ? substr($assignedClass, 0, 40) : null,
                 'photo'  => $photo,

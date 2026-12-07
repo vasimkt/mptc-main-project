@@ -330,12 +330,19 @@ function renderTeacherPersonalTimetableTab(array $teacher, string $baseTab = 'ti
     <?php endif;
 }
 
-function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $academics): void
+function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $academics, string $csrf = ''): void
 {
+    if ($csrf === '' && function_exists('getCsrfToken')) {
+        $csrf = getCsrfToken();
+    }
     $bundle = getHODDepartmentTimetableBundle($deptCode, $users, $_GET);
     $clk = $bundle['clock'];
     $ttStore = loadTimetableStore();
     $dayNames = ttDayNames();
+    $classrooms = getClassrooms(false);
+    $effPeriods = !empty($bundle['periods']) ? $bundle['periods'] : ttDefaultPeriodSlots();
+    $deptSubs = $academics['subjects'][$bundle['department']] ?? [];
+    usort($deptSubs, static fn($a, $b) => [(int) ($a['semester'] ?? 2), (string) ($a['code'] ?? '')] <=> [(int) ($b['semester'] ?? 2), (string) ($b['code'] ?? '')]);
     $allowedTeacherIds = array_map(static fn($t) => strtoupper((string) ($t['staff_id'] ?? '')), $bundle['dept_teachers']);
     $rawReqTch = strtoupper(trim((string) ($_GET['hod_tch'] ?? '')));
     $hodScopeError = '';
@@ -466,8 +473,138 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
         </div>
     </section>
 
+    <section class="panel no-print">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+            <div>
+                <h2 class="panel-title" style="margin:0;">HOD Period &amp; Schedule Builder (<?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?>)</h2>
+                <small style="color:var(--muted);">Assign faculty (Lecturers, Class Tutors, Lab Assistants, Sub HOD) to ongoing S2, S4, S6 &amp; other semester periods (9:30 AM – 4:30 PM, 6 periods + 3 breaks) with live clash checks.</small>
+            </div>
+        </div>
+        <form method="POST" action="?tab=dept_timetable" class="form-grid-inline" style="margin-bottom:16px;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="action" value="hod_tt_save_slot">
+            <input type="hidden" name="department" value="<?= htmlspecialchars($bundle['department'], ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="academic_year" value="<?= htmlspecialchars($bundle['academic_year'], ENT_QUOTES, 'UTF-8') ?>">
+            <div class="field" style="margin:0;">
+                <label for="htt-sem">Class Semester</label>
+                <select id="htt-sem" name="semester">
+                    <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?>
+                        <option value="<?= $s ?>" <?= $s === 2 ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field" style="margin:0;">
+                <label for="htt-day">Day</label>
+                <select id="htt-day" name="day">
+                    <?php foreach ($ttStore['working_days'] ?? [1, 2, 3, 4, 5] as $wd): ?>
+                        <option value="<?= (int) $wd ?>"><?= htmlspecialchars($dayNames[(int) $wd] ?? ('Day ' . $wd), ENT_QUOTES, 'UTF-8') ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field" style="margin:0;">
+                <label for="htt-per">Period (Time)</label>
+                <select id="htt-per" name="period">
+                    <?php foreach ($effPeriods as $pNum => $pInfo): ?>
+                        <option value="<?= (int) $pNum ?>">P<?= (int) $pNum ?> (<?= htmlspecialchars((string) ($pInfo['label'] ?? (($pInfo['start'] ?? '') . '–' . ($pInfo['end'] ?? ''))), ENT_QUOTES, 'UTF-8') ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field" style="margin:0;">
+                <label for="htt-tch">Faculty / Lab Assistant</label>
+                <select id="htt-tch" name="staff_id" required>
+                    <?php foreach ($bundle['dept_teachers'] as $dt): ?>
+                        <option value="<?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp((string) ($dt['staff_id'] ?? ''), $selTeacherId) === 0 ? 'selected' : '' ?>>
+                            <?= htmlspecialchars(($dt['full_name'] ?? $dt['name'] ?? '') . ' (' . ($dt['staff_id'] ?? '') . ' · ' . normalizeFacultyRole((string) ($dt['role'] ?? 'Teacher')) . ')', ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field" style="margin:0;">
+                <label for="htt-sub">Subject / Lab</label>
+                <select id="htt-sub" name="subject_code" required>
+                    <?php foreach ($deptSubs as $sub): ?>
+                        <option value="<?= htmlspecialchars((string) ($sub['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                            S<?= (int) ($sub['semester'] ?? 0) ?> · <?= htmlspecialchars((string) ($sub['code'] ?? '') . ' — ' . ($sub['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field" style="margin:0;">
+                <label for="htt-room">Room / Lab</label>
+                <select id="htt-room" name="room_code">
+                    <option value="">TBD / Dept Room</option>
+                    <?php foreach ($classrooms as $rm): ?>
+                        <option value="<?= htmlspecialchars((string) ($rm['room_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars((string) ($rm['room_code'] ?? '') . ' (' . ($rm['room_type'] ?? 'Classroom') . ')', ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field" style="margin:0;">
+                <label for="htt-batch">Batch</label>
+                <select id="htt-batch" name="batch">
+                    <option value="ALL">Whole Class (ALL)</option>
+                    <option value="B1">Batch B1</option>
+                    <option value="B2">Batch B2</option>
+                    <option value="B3">Batch B3</option>
+                </select>
+            </div>
+            <div class="field" style="margin:0;">
+                <label for="htt-type">Type</label>
+                <select id="htt-type" name="slot_type">
+                    <option value="Lecture">Lecture</option>
+                    <option value="Lab">Lab / Practical</option>
+                    <option value="Project">Project / Seminar</option>
+                </select>
+            </div>
+            <input type="hidden" name="division" value="A">
+            <div style="display:flex; align-items:flex-end;">
+                <button type="submit" class="btn btn-primary btn-sm">Assign Period</button>
+            </div>
+        </form>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding-top:10px; border-top:1px solid var(--line);">
+            <strong style="font-size:12.5px; color:var(--muted);">Quick Publish Class Timetables:</strong>
+            <?php foreach ([2, 4, 6, 1, 3, 5] as $s):
+                $cKey = makeTimetableKey($bundle['academic_year'], $bundle['department'], $s, 'A');
+                $cObj = $ttStore['timetables'][$cKey] ?? [];
+                $isPub = ($cObj['status'] ?? 'draft') === 'published';
+                $slotCnt = 0;
+                foreach ($cObj['slots'] ?? [] as $pMap) {
+                    foreach ($pMap as $ents) {
+                        $slotCnt += count($ents);
+                    }
+                }
+            ?>
+                <form method="POST" action="?tab=dept_timetable" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="hod_tt_publish_class">
+                    <input type="hidden" name="tt_key" value="<?= htmlspecialchars($cKey, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="publish_state" value="<?= $isPub ? '0' : '1' ?>">
+                    <button type="submit" class="btn <?= $isPub ? 'btn-primary' : 'btn-secondary' ?> btn-sm" title="<?= $slotCnt ?> period(s) assigned">
+                        S<?= $s ?><?= isOngoingSemester($s) ? ' ★' : '' ?> (<?= $slotCnt ?>) · <?= $isPub ? 'Published ✓' : 'Publish' ?>
+                    </button>
+                </form>
+            <?php endforeach; ?>
+        </div>
+    </section>
+
     <section class="panel">
-        <h2 class="panel-title">Section A: Individual Department Teacher Timetable</h2>
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+            <h2 class="panel-title" style="margin:0;">Section A: Individual Department Teacher Timetable</h2>
+            <?php if ($selTeacherId !== ''): ?>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <form method="POST" action="?tab=dept_timetable&amp;hod_tch=<?= urlencode($selTeacherId) ?>" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action" value="hod_tt_publish_teacher">
+                        <input type="hidden" name="staff_id" value="<?= htmlspecialchars($selTeacherId, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="academic_year" value="<?= htmlspecialchars($bundle['academic_year'], ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="publish_state" value="1">
+                        <button type="submit" class="btn btn-primary btn-sm">✅ Publish Teacher Classes</button>
+                    </form>
+                </div>
+            <?php endif; ?>
+        </div>
         <form method="GET" action="" class="form-grid-inline no-print" style="margin-bottom:14px;">
             <input type="hidden" name="tab" value="dept_timetable">
             <input type="hidden" name="academic_year" value="<?= htmlspecialchars($bundle['academic_year'], ENT_QUOTES, 'UTF-8') ?>">
@@ -528,7 +665,7 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
             <input type="hidden" name="tab" value="dept_timetable">
             <input type="hidden" name="academic_year" value="<?= htmlspecialchars($bundle['academic_year'], ENT_QUOTES, 'UTF-8') ?>">
             <div class="field" style="margin:0;"><label>Year</label><select name="academic_year"><?php foreach ($ttStore['academic_years'] ?? ['2026-2027'] as $yr): ?><option value="<?= htmlspecialchars($yr, ENT_QUOTES, 'UTF-8') ?>" <?= ($bundle['academic_year'] === $yr) ? 'selected' : '' ?>><?= htmlspecialchars($yr, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
-            <div class="field" style="margin:0;"><label>Semester</label><select name="semester"><option value="0">All S1–S6</option><?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>" <?= ((int) ($_GET['semester'] ?? 0) === $s) ? 'selected' : '' ?>>S<?= $s ?></option><?php endfor; ?></select></div>
+            <div class="field" style="margin:0;"><label>Semester</label><select name="semester"><option value="0">All S1–S6</option><?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= ((int) ($_GET['semester'] ?? 0) === $s) ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, false), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
             <div class="field" style="margin:0;"><label>Division</label><select name="division"><option value="">All Divs</option><?php foreach ($ttStore['divisions'] ?? ['A'] as $dv): ?><option value="<?= htmlspecialchars($dv, ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp((string) ($_GET['division'] ?? ''), $dv) === 0 ? 'selected' : '' ?>><?= htmlspecialchars($dv, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
             <div class="field" style="margin:0;"><label>Teacher</label><select name="teacher"><option value="">All Teachers</option><?php foreach ($bundle['dept_teachers'] as $dt): ?><option value="<?= htmlspecialchars((string) $dt['staff_id'], ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp((string) ($_GET['teacher'] ?? ''), $dt['staff_id']) === 0 ? 'selected' : '' ?>><?= htmlspecialchars((string) ($dt['full_name'] ?? $dt['name']), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
             <div class="field" style="margin:0;"><label>Subject Code</label><input type="text" name="subject" value="<?= htmlspecialchars((string) ($_GET['subject'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. 5002"></div>
@@ -539,10 +676,10 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
 
         <div class="table-wrapper">
             <table class="portal-table">
-                <thead><tr><th>Class</th><th>Year</th><th>Day</th><th>Period &amp; Time</th><th>Subject</th><th>Teacher</th><th>Room / Batch</th><th>Status</th></tr></thead>
+                <thead><tr><th>Class</th><th>Year</th><th>Day</th><th>Period &amp; Time</th><th>Subject</th><th>Teacher</th><th>Room / Batch</th><th>Status</th><th class="col-actions no-print">Action</th></tr></thead>
                 <tbody>
                     <?php if (empty($bundle['filtered_rows'])): ?>
-                        <tr><td colspan="8" style="color:var(--muted);">No department timetable entries match the selected filters.</td></tr>
+                        <tr><td colspan="9" style="color:var(--muted);">No department timetable entries match the selected filters.</td></tr>
                     <?php else: foreach ($bundle['filtered_rows'] as $row): ?>
                         <tr>
                             <td><strong><?= htmlspecialchars($row['class_label'], ENT_QUOTES, 'UTF-8') ?></strong></td>
@@ -553,6 +690,17 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
                             <td><?= htmlspecialchars($row['teacher_name'] . ' (' . $row['staff_id'] . ')', ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars(($row['room_code'] ?: 'TBD') . ($row['batch'] !== 'ALL' ? ' · ' . $row['batch'] : ''), ENT_QUOTES, 'UTF-8') ?></td>
                             <td><span class="badge <?= $row['status'] === 'published' ? 'badge-p' : 'badge-l' ?>"><?= strtoupper($row['status']) ?></span></td>
+                            <td class="col-actions no-print">
+                                <form method="POST" action="?tab=dept_timetable&amp;<?= htmlspecialchars($fQs, ENT_QUOTES, 'UTF-8') ?>" onsubmit="return confirm('Remove this period slot?');">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="action" value="hod_tt_remove_slot">
+                                    <input type="hidden" name="tt_key" value="<?= htmlspecialchars((string) ($row['timetable_key'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="day" value="<?= (int) $row['day'] ?>">
+                                    <input type="hidden" name="period" value="<?= (int) $row['period'] ?>">
+                                    <input type="hidden" name="batch" value="<?= htmlspecialchars((string) ($row['batch'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                                </form>
+                            </td>
                         </tr>
                     <?php endforeach; endif; ?>
                 </tbody>

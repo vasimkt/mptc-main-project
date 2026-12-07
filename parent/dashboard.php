@@ -159,7 +159,7 @@ if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
         foreach ($wMonthDays as $dKey => $pArr) {
             if (is_string($dKey) && str_starts_with($dKey, $monthParam . '-') && is_array($pArr)) {
                 $wDays++;
-                for ($p = 1; $p <= 7; $p++) {
+                for ($p = 1; $p <= count($periodSlots); $p++) {
                     $v = strtoupper((string) ($pArr[(string) $p] ?? $pArr[$p] ?? ''));
                     if (!in_array($v, ['P', 'A', 'L'], true)) {
                         continue;
@@ -181,7 +181,7 @@ if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
         <nav class="portal-tabs" aria-label="Parent portal sections">
             <div class="portal-tabs-inner">
                 <a class="tab-link" href="?tab=overview&amp;<?= $wardQuery ?>" <?= $tab === 'overview' ? 'aria-current="page"' : '' ?>>🏠 Ward Overview</a>
-                <a class="tab-link" href="?tab=attendance&amp;<?= $wardQuery ?>" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>📊 Graphical &amp; 7-Period Attendance</a>
+                <a class="tab-link" href="?tab=attendance&amp;<?= $wardQuery ?>" <?= $tab === 'attendance' ? 'aria-current="page"' : '' ?>>📊 Graphical &amp; <?= count($periodSlots) ?>-Period Attendance</a>
                 <a class="tab-link" href="?tab=calendar&amp;<?= $wardQuery ?>" <?= $tab === 'calendar' ? 'aria-current="page"' : '' ?>>📅 Monthly &amp; Calendar</a>
                 <a class="tab-link" href="?tab=internals&amp;<?= $wardQuery ?>" <?= $tab === 'internals' ? 'aria-current="page"' : '' ?>>📝 Internal Results &amp; Exams</a>
                 <a class="tab-link" href="?tab=notes&amp;<?= $wardQuery ?>" <?= $tab === 'notes' ? 'aria-current="page"' : '' ?>>💬 Leave &amp; Faculty Notes (<?= count($wardNotes) ?>)</a>
@@ -237,7 +237,7 @@ if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
                         <div class="kpi-note"><?= (int) $analytics['present_count'] + (int) $analytics['late_count'] ?> of <?= (int) $analytics['total_classes'] ?> periods</div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-label">Attendance Mark (7-Period)</div>
+                        <div class="kpi-label">Attendance Mark (<?= count($periodSlots) ?>-Period)</div>
                         <div class="kpi-val"><?= htmlspecialchars((string) $attMarksInfo['marks'], ENT_QUOTES, 'UTF-8') ?> / <?= htmlspecialchars((string) $attMarksInfo['max'], ENT_QUOTES, 'UTF-8') ?></div>
                         <div class="kpi-note"><?= htmlspecialchars((string) $attMarksInfo['label'], ENT_QUOTES, 'UTF-8') ?></div>
                     </div>
@@ -257,13 +257,13 @@ if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
                 <?php renderAttendanceDonutAndSlab($analytics); ?>
 
             <?php elseif ($tab === 'attendance'): ?>
-                <h1 class="section-heading">Ward 7-Period Graphical Attendance</h1>
-                <p class="section-sub"><?= htmlspecialchars((string) $activeWard['name'] . ' (' . $wardReg . ')', ENT_QUOTES, 'UTF-8') ?> — Subject &amp; Period 1–7 consistency.</p>
+                <h1 class="section-heading">Ward <?= count($periodSlots) ?>-Period Graphical Attendance</h1>
+                <p class="section-sub"><?= htmlspecialchars((string) $activeWard['name'] . ' (' . $wardReg . ')', ENT_QUOTES, 'UTF-8') ?> — Subject &amp; Period 1–<?= count($periodSlots) ?> consistency.</p>
                 <?php renderAttendanceGraphicalPanels($analytics, $periodSlots); ?>
 
             <?php elseif ($tab === 'calendar'): ?>
                 <h1 class="section-heading">Ward Monthly Summary &amp; Attendance Calendar</h1>
-                <p class="section-sub">Check monthly attendance and click any working date to inspect P1–P7.</p>
+                <p class="section-sub">Check monthly attendance and click any working date to inspect P1–P<?= count($periodSlots) ?>.</p>
 
                 <section class="panel" style="margin-bottom:18px;">
                     <h2 class="panel-title">Monthly Attendance Summary (<?= htmlspecialchars($monthParam, ENT_QUOTES, 'UTF-8') ?>)</h2>

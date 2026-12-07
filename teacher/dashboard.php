@@ -117,10 +117,11 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $attDate)) {
     $attDate = date('Y-m-d');
 }
 $liveClockNow = getLiveClockPeriodState(loadTimetableStore());
-$defaultPer = ($liveClockNow['current_period'] !== null && (int) $liveClockNow['current_period'] <= 7)
+$periodMaxCount = max(1, count($periodSlots));
+$defaultPer = ($liveClockNow['current_period'] !== null && (int) $liveClockNow['current_period'] <= $periodMaxCount)
     ? (int) $liveClockNow['current_period']
     : 1;
-$selPeriod = isset($_GET['period']) ? max(1, min(7, (int) $_GET['period'])) : $defaultPer;
+$selPeriod = isset($_GET['period']) ? max(1, min($periodMaxCount, (int) $_GET['period'])) : $defaultPer;
 
 $classStudents = resolveTeacherStudentsForScope($allStudents, $selDept, $selSem, $selBatch);
 $allClassStudents = resolveTeacherStudentsForScope($allStudents, $selDept, $selSem, 'ALL');
@@ -485,9 +486,9 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         <input type="date" id="att-date" name="date" value="<?= htmlspecialchars($attDate, ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <div class="field" style="margin:0;">
-                        <label for="att-period">Period (P1–P7)</label>
+                        <label for="att-period">Period (P1–P<?= $periodMaxCount ?>)</label>
                         <select id="att-period" name="period">
-                            <?php for ($p = 1; $p <= 7; $p++): ?>
+                            <?php for ($p = 1; $p <= $periodMaxCount; $p++): ?>
                                 <option value="<?= $p ?>" <?= $selPeriod === $p ? 'selected' : '' ?>>
                                     P<?= $p ?> (<?= htmlspecialchars($periodSlots[$p]['start'] . '–' . $periodSlots[$p]['end'], ENT_QUOTES, 'UTF-8') ?>)
                                 </option>
@@ -767,9 +768,9 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             <div class="field">
                                 <label for="lp-sem">Semester</label>
                                 <select id="lp-sem" name="semester">
-                                    <?php for ($s = 1; $s <= 6; $s++): ?>
-                                        <option value="<?= $s ?>" <?= $s === $selSem ? 'selected' : '' ?>>Semester <?= $s ?></option>
-                                    <?php endfor; ?>
+                                    <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?>
+                                        <option value="<?= $s ?>" <?= $s === $selSem ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="field">
@@ -1015,9 +1016,9 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         <div class="field" style="margin:0;">
                             <label for="rep-sem">Semester</label>
                             <select id="rep-sem" name="rep_sem">
-                                <?php for ($s = 1; $s <= 6; $s++): ?>
-                                    <option value="<?= $s ?>" <?= $repSem === $s ? 'selected' : '' ?>>Semester <?= $s ?></option>
-                                <?php endfor; ?>
+                                <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?>
+                                    <option value="<?= $s ?>" <?= $repSem === $s ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                         <div><button type="submit" class="btn btn-secondary">Load Report</button></div>
@@ -1088,6 +1089,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                 ? normalizeDeptCode((string) ($_GET['mdept'] ?? $teacherDept))
                 : $teacherDept;
             $deptSubjectsList = $academics['subjects'][$manageDept] ?? [];
+            usort($deptSubjectsList, static fn($a, $b) => [isOngoingSemester((int) ($a['semester'] ?? 2)) ? 0 : 1, (int) ($a['semester'] ?? 2), (string) ($a['code'] ?? '')] <=> [isOngoingSemester((int) ($b['semester'] ?? 2)) ? 0 : 1, (int) ($b['semester'] ?? 2), (string) ($b['code'] ?? '')]);
             $deptLabsList = getDepartmentLabs($manageDept, $academics);
             $deptTeachersList = $perms['full_college_access']
                 ? $allTeachers
@@ -1096,6 +1098,31 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                 $academics['teacher_assignments'] ?? [],
                 static fn($a) => $perms['full_college_access'] || normalizeDeptCode((string) ($a['department'] ?? '')) === $manageDept
             ));
+            $editSubCode = strtoupper(trim((string) ($_GET['edit_sub'] ?? '')));
+            $editSubSem = (int) ($_GET['edit_sem'] ?? 0);
+            $editingSub = null;
+            if ($editSubCode !== '') {
+                foreach ($deptSubjectsList as $sRow) {
+                    if (strcasecmp((string) ($sRow['code'] ?? ''), $editSubCode) === 0 && ($editSubSem <= 0 || (int) ($sRow['semester'] ?? 0) === $editSubSem)) {
+                        $editingSub = $sRow;
+                        break;
+                    }
+                }
+            }
+            $editLabId = trim((string) ($_GET['edit_lab'] ?? ''));
+            $editingLab = null;
+            if ($editLabId !== '') {
+                foreach ($deptLabsList as $lRow) {
+                    if (($lRow['id'] ?? '') === $editLabId) {
+                        $editingLab = $lRow;
+                        break;
+                    }
+                }
+            }
+            $teacherNameMap = [];
+            foreach ($allTeachers as $tr) {
+                $teacherNameMap[strtoupper((string) ($tr['staff_id'] ?? ''))] = (string) ($tr['full_name'] ?? $tr['name'] ?? '');
+            }
         ?>
             <h1 class="section-heading">Academic Structure &amp; Assignments (<?= htmlspecialchars($roleName, ENT_QUOTES, 'UTF-8') ?>)</h1>
             <p class="section-sub">Manage Departments, Subjects, Internal Batches (B1, B2, B3...), Labs, Class Tutors, and Teacher-Subject Assignments.</p>
@@ -1125,10 +1152,14 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
 
             <div class="grid-2">
                 <section class="panel">
-                    <h2 class="panel-title">Add Subject to Class</h2>
+                    <h2 class="panel-title"><?= $editingSub ? ('Edit Subject / Lab (' . htmlspecialchars((string) ($editingSub['code'] ?? ''), ENT_QUOTES, 'UTF-8') . ')') : 'Add / Edit Subject &amp; Curriculum' ?></h2>
                     <form method="POST" action="?tab=structure">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="action" value="add_subject">
+                        <input type="hidden" name="action" value="<?= $editingSub ? 'edit_subject' : 'add_subject' ?>">
+                        <?php if ($editingSub): ?>
+                            <input type="hidden" name="orig_code" value="<?= htmlspecialchars((string) ($editingSub['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="orig_semester" value="<?= (int) ($editingSub['semester'] ?? 2) ?>">
+                        <?php endif; ?>
                         <div class="form-grid-inline">
                             <div class="field">
                                 <label for="as-dept">Department</label>
@@ -1143,36 +1174,69 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             <div class="field">
                                 <label for="as-sem">Semester</label>
                                 <select id="as-sem" name="semester">
-                                    <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>">Semester <?= $s ?></option><?php endfor; ?>
+                                    <?php $curSubSem = (int) ($editingSub['semester'] ?? 2); ?>
+                                    <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $curSubSem === $s ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="field">
                                 <label for="as-type">Type</label>
                                 <select id="as-type" name="type">
-                                    <option value="Theory">Theory</option>
-                                    <option value="Lab">Lab</option>
-                                    <option value="Practical">Practical</option>
-                                    <option value="Project">Project</option>
-                                    <option value="Seminar">Seminar</option>
+                                    <?php foreach (['Theory', 'Lab', 'Practical', 'Project', 'Seminar'] as $tp): ?>
+                                        <option value="<?= $tp ?>" <?= ($editingSub['type'] ?? 'Theory') === $tp ? 'selected' : '' ?>><?= $tp ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
                         </div>
                         <div class="form-grid-inline">
                             <div class="field">
                                 <label for="as-code">Subject Code</label>
-                                <input type="text" id="as-code" name="code" placeholder="e.g. 6135" required>
+                                <input type="text" id="as-code" name="code" value="<?= htmlspecialchars((string) ($editingSub['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. 6131C" required>
                             </div>
                             <div class="field">
                                 <label for="as-name">Subject Name</label>
-                                <input type="text" id="as-name" name="name" placeholder="e.g. Cloud Computing" required>
+                                <input type="text" id="as-name" name="name" value="<?= htmlspecialchars((string) ($editingSub['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Cloud Computing" required>
                             </div>
                             <div class="field">
                                 <label for="as-cred">Credits</label>
-                                <input type="number" step="0.5" id="as-cred" name="credits" value="3.0" required>
+                                <input type="number" step="0.5" id="as-cred" name="credits" value="<?= htmlspecialchars((string) ($editingSub['credits'] ?? '3.0'), ENT_QUOTES, 'UTF-8') ?>" required>
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary">Add Subject</button>
+                        <div style="display:flex; gap:8px;">
+                            <button type="submit" class="btn btn-primary"><?= $editingSub ? 'Update Subject' : 'Add Subject' ?></button>
+                            <?php if ($editingSub): ?><a class="btn btn-secondary" href="?tab=structure">Cancel</a><?php endif; ?>
+                        </div>
                     </form>
+
+                    <div class="table-wrapper" style="margin-top:16px; max-height:240px; overflow:auto;" tabindex="0" role="region" aria-label="Department curriculum">
+                        <table class="portal-table">
+                            <thead><tr><th>Sem</th><th>Code</th><th>Subject / Lab</th><th>Type</th><th class="col-actions">Actions</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($deptSubjectsList as $dsItem):
+                                    $dsSem = (int) ($dsItem['semester'] ?? 2);
+                                ?>
+                                    <tr>
+                                        <td style="white-space:nowrap;">S<?= $dsSem ?><?= isOngoingSemester($dsSem) ? ' ★' : '' ?></td>
+                                        <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) ($dsItem['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                        <td><?= htmlspecialchars((string) ($dsItem['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><span class="badge badge-info"><?= htmlspecialchars((string) ($dsItem['type'] ?? 'Theory'), ENT_QUOTES, 'UTF-8') ?></span></td>
+                                        <td class="col-actions">
+                                            <div class="action-group">
+                                                <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_sub=<?= urlencode((string) ($dsItem['code'] ?? '')) ?>&amp;edit_sem=<?= $dsSem ?>">Edit</a>
+                                                <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete subject <?= htmlspecialchars((string) ($dsItem['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="action" value="delete_subject">
+                                                    <input type="hidden" name="department" value="<?= htmlspecialchars($manageDept, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="semester" value="<?= $dsSem ?>">
+                                                    <input type="hidden" name="subject_code" value="<?= htmlspecialchars((string) ($dsItem['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
 
                 <section class="panel">
@@ -1181,11 +1245,11 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="action" value="assign_subject_teacher">
                         <div class="field">
-                            <label for="ast-tch">Teacher</label>
+                            <label for="ast-tch">Teacher / Lab Assistant</label>
                             <select id="ast-tch" name="target_staff_id" required>
                                 <?php foreach ($deptTeachersList as $dt): ?>
                                     <option value="<?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                                        <?= htmlspecialchars(($dt['full_name'] ?? $dt['name'] ?? '') . ' (' . ($dt['staff_id'] ?? '') . ' · ' . ($dt['department'] ?? '') . ')', ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(($dt['full_name'] ?? $dt['name'] ?? '') . ' (' . ($dt['staff_id'] ?? '') . ' · ' . normalizeFacultyRole((string) ($dt['role'] ?? 'Teacher')) . ')', ENT_QUOTES, 'UTF-8') ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -1204,7 +1268,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             <div class="field">
                                 <label for="ast-sem">Semester</label>
                                 <select id="ast-sem" name="semester">
-                                    <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>">Semester <?= $s ?></option><?php endfor; ?>
+                                    <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $s === 2 ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="field">
@@ -1252,7 +1316,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             <div class="field">
                                 <label for="bt-sem">Semester</label>
                                 <select id="bt-sem" name="semester">
-                                    <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>">Semester <?= $s ?></option><?php endfor; ?>
+                                    <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $s === 2 ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="field">
@@ -1290,7 +1354,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         <div class="field" style="margin:0;">
                             <label for="ct-sem">Semester</label>
                             <select id="ct-sem" name="semester">
-                                <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>">Semester <?= $s ?></option><?php endfor; ?>
+                                <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $s === 2 ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                             </select>
                         </div>
                         <div class="field" style="margin:0;">
@@ -1298,26 +1362,45 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             <select id="ct-tch" name="tutor_staff_id">
                                 <?php foreach ($deptTeachersList as $dt): ?>
                                     <option value="<?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                                        <?= htmlspecialchars(($dt['full_name'] ?? $dt['name'] ?? '') . ' (' . ($dt['staff_id'] ?? '') . ')', ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(($dt['full_name'] ?? $dt['name'] ?? '') . ' (' . ($dt['staff_id'] ?? '') . ' · ' . normalizeFacultyRole((string) ($dt['role'] ?? 'Teacher')) . ')', ENT_QUOTES, 'UTF-8') ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div><button type="submit" class="btn btn-secondary">Assign Tutor</button></div>
                     </form>
+                    <div class="table-wrapper" style="margin-top:12px;" tabindex="0" role="region" aria-label="Class teachers overview">
+                        <table class="portal-table">
+                            <thead><tr><th>Class</th><th>Class Teacher / Tutor</th></tr></thead>
+                            <tbody>
+                                <?php foreach ([2, 4, 6, 1, 3, 5] as $s):
+                                    $curTId = getClassTutorStaffId($manageDept, $s, $academics, $allTeachers);
+                                    $curTName = $curTId !== '' ? ($teacherNameMap[strtoupper($curTId)] ?? $curTId) : '';
+                                ?>
+                                    <tr>
+                                        <td style="white-space:nowrap;"><strong><?= htmlspecialchars($manageDept . '-S' . $s, ENT_QUOTES, 'UTF-8') ?></strong> <?= isOngoingSemester($s) ? '<span class="badge badge-p">Ongoing</span>' : '' ?></td>
+                                        <td><?= $curTId !== '' ? htmlspecialchars("{$curTName} ({$curTId})", ENT_QUOTES, 'UTF-8') : '<span style="color:var(--muted);">Unassigned</span>' ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
 
                 <section class="panel">
-                    <h2 class="panel-title">Labs &amp; Practical Facilities</h2>
+                    <h2 class="panel-title"><?= $editingLab ? ('Edit Lab &amp; Assistants (' . htmlspecialchars((string) ($editingLab['code'] ?? ''), ENT_QUOTES, 'UTF-8') . ')') : 'Labs &amp; Lab Assistants Assignment' ?></h2>
                     <form method="POST" action="?tab=structure">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="action" value="save_lab">
+                        <?php if ($editingLab): ?>
+                            <input type="hidden" name="edit_lab_id" value="<?= htmlspecialchars((string) ($editingLab['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                        <?php endif; ?>
                         <div class="form-grid-inline">
                             <div class="field">
                                 <label for="lb-dept">Department</label>
                                 <select id="lb-dept" name="department">
                                     <?php if ($perms['full_college_access']): foreach ($depts as $dCode => $dLabel): ?>
-                                        <option value="<?= htmlspecialchars($dCode, ENT_QUOTES, 'UTF-8') ?>" <?= $dCode === $manageDept ? 'selected' : '' ?>><?= htmlspecialchars($dCode, ENT_QUOTES, 'UTF-8') ?></option>
+                                        <option value="<?= htmlspecialchars($dCode, ENT_QUOTES, 'UTF-8') ?>" <?= $dCode === ($editingLab['department'] ?? $manageDept) ? 'selected' : '' ?>><?= htmlspecialchars($dCode, ENT_QUOTES, 'UTF-8') ?></option>
                                     <?php endforeach; else: ?>
                                         <option value="<?= htmlspecialchars($teacherDept, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($teacherDept, ENT_QUOTES, 'UTF-8') ?></option>
                                     <?php endif; ?>
@@ -1326,48 +1409,78 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             <div class="field">
                                 <label for="lb-sem">Semester</label>
                                 <select id="lb-sem" name="semester">
-                                    <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>">Semester <?= $s ?></option><?php endfor; ?>
+                                    <?php $elSem = (int) ($editingLab['semester'] ?? 2); ?>
+                                    <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $elSem === $s ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="field">
                                 <label for="lb-code">Lab Code</label>
-                                <input type="text" id="lb-code" name="lab_code" placeholder="e.g. CT-LAB3" required>
+                                <input type="text" id="lb-code" name="lab_code" value="<?= htmlspecialchars((string) ($editingLab['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. CT-LAB3" required>
                             </div>
                         </div>
                         <div class="form-grid-inline">
                             <div class="field">
                                 <label for="lb-name">Lab Name</label>
-                                <input type="text" id="lb-name" name="lab_name" placeholder="e.g. Embedded IoT Lab" required>
+                                <input type="text" id="lb-name" name="lab_name" value="<?= htmlspecialchars((string) ($editingLab['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Embedded IoT Lab" required>
                             </div>
                             <div class="field">
                                 <label for="lb-room">Room No</label>
-                                <input type="text" id="lb-room" name="room_no" placeholder="Block 204">
+                                <input type="text" id="lb-room" name="room_no" value="<?= htmlspecialchars((string) ($editingLab['room_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="Block 204">
                             </div>
                             <div class="field">
                                 <label for="lb-cap">Capacity</label>
-                                <input type="number" id="lb-cap" name="capacity" value="30" min="5" max="120">
+                                <input type="number" id="lb-cap" name="capacity" value="<?= (int) ($editingLab['capacity'] ?? 30) ?>" min="5" max="120">
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary">Save Lab</button>
+                        <div class="form-grid-inline">
+                            <div class="field">
+                                <label for="lb-incharge">Lab In-Charge / Primary Lab Assistant</label>
+                                <select id="lb-incharge" name="incharge_staff_id">
+                                    <option value="">-- Select Staff / Lab Assistant --</option>
+                                    <?php foreach ($deptTeachersList as $dt): ?>
+                                        <option value="<?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" <?= strcasecmp((string) ($editingLab['incharge_staff_id'] ?? ''), (string) ($dt['staff_id'] ?? '')) === 0 ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars(($dt['full_name'] ?? $dt['name'] ?? '') . ' (' . ($dt['staff_id'] ?? '') . ' · ' . normalizeFacultyRole((string) ($dt['role'] ?? 'Teacher')) . ')', ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="lb-assist">Lab Assistants (comma Staff IDs)</label>
+                                <input type="text" id="lb-assist" name="assistant_staff_ids" value="<?= htmlspecialchars(implode(', ', (array) ($editingLab['assistant_staff_ids'] ?? [])), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. CT06, CT07, CT08">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button type="submit" class="btn btn-primary"><?= $editingLab ? 'Update Lab' : 'Save Lab' ?></button>
+                            <?php if ($editingLab): ?><a class="btn btn-secondary" href="?tab=structure">Cancel</a><?php endif; ?>
+                        </div>
                     </form>
 
                     <div class="table-wrapper" style="margin-top:16px;" tabindex="0" role="region" aria-label="Department labs">
                         <table class="portal-table">
-                            <thead><tr><th scope="col">Code</th><th scope="col">Lab</th><th scope="col">Room</th><th scope="col">Cap</th><th scope="col">Delete</th></tr></thead>
+                            <thead><tr><th scope="col">Code</th><th scope="col">Lab</th><th scope="col">Lab In-Charge &amp; Assistants</th><th scope="col">Room</th><th scope="col" class="col-actions">Actions</th></tr></thead>
                             <tbody>
-                                <?php foreach ($deptLabsList as $lb): ?>
+                                <?php foreach ($deptLabsList as $lb):
+                                    $lIn = strtoupper((string) ($lb['incharge_staff_id'] ?? ''));
+                                    $lAss = array_filter((array) ($lb['assistant_staff_ids'] ?? []));
+                                ?>
                                     <tr>
                                         <td><strong><?= htmlspecialchars((string) ($lb['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                        <td><?= htmlspecialchars((string) ($lb['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> (S<?= (int) ($lb['semester'] ?? 1) ?>)</td>
-                                        <td><?= htmlspecialchars((string) ($lb['room_no'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= (int) ($lb['capacity'] ?? 30) ?></td>
+                                        <td><?= htmlspecialchars((string) ($lb['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> (S<?= (int) ($lb['semester'] ?? 2) ?>)</td>
                                         <td>
-                                            <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete lab <?= htmlspecialchars((string) ($lb['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
-                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="action" value="delete_lab">
-                                                <input type="hidden" name="lab_id" value="<?= htmlspecialchars((string) ($lb['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                            </form>
+                                            <?= $lIn !== '' ? '<strong>' . htmlspecialchars($lIn, ENT_QUOTES, 'UTF-8') . '</strong>' : '<span style="color:var(--muted);">Unassigned</span>' ?>
+                                            <?php if (!empty($lAss)): ?><div style="font-size:12px; color:var(--muted);">Asst: <?= htmlspecialchars(implode(', ', $lAss), ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+                                        </td>
+                                        <td><?= htmlspecialchars((string) ($lb['room_no'] ?? '-'), ENT_QUOTES, 'UTF-8') ?> (<?= (int) ($lb['capacity'] ?? 30) ?>)</td>
+                                        <td class="col-actions">
+                                            <div class="action-group">
+                                                <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_lab=<?= urlencode((string) ($lb['id'] ?? '')) ?>">Edit</a>
+                                                <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete lab <?= htmlspecialchars((string) ($lb['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="action" value="delete_lab">
+                                                    <input type="hidden" name="lab_id" value="<?= htmlspecialchars((string) ($lb['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -1435,8 +1548,8 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                 <label for="hf-role">Role</label>
                                 <select id="hf-role" name="role">
                                     <?php $efRole = normalizeFacultyRole((string) ($editingFac['role'] ?? 'Teacher')); ?>
-                                    <?php foreach (['HOD', 'Sub HOD', 'Class Tutor', 'Teacher'] as $rOpt): ?>
-                                        <option value="<?= $rOpt ?>" <?= $efRole === $rOpt ? 'selected' : '' ?>><?= $rOpt ?></option>
+                                    <?php foreach (getFacultyRoleChoices() as $rOpt => $rLabel): ?>
+                                        <option value="<?= htmlspecialchars($rOpt, ENT_QUOTES, 'UTF-8') ?>" <?= $efRole === $rOpt ? 'selected' : '' ?>><?= htmlspecialchars($rOpt, ENT_QUOTES, 'UTF-8') ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -1448,7 +1561,14 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         <div class="form-grid-inline">
                             <div class="field">
                                 <label for="hf-class">Assigned Class (Optional)</label>
-                                <input type="text" id="hf-class" name="assigned_class" value="<?= htmlspecialchars((string) ($editingFac['assigned_class'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="Semester 5">
+                                <input type="text" id="hf-class" name="assigned_class" value="<?= htmlspecialchars((string) ($editingFac['assigned_class'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Semester 2 or Semester 4">
+                            </div>
+                            <div class="field">
+                                <label for="hf-active">Account Status</label>
+                                <select id="hf-active" name="active">
+                                    <option value="1" <?= ($editingFac['active'] ?? true) ? 'selected' : '' ?>>Active</option>
+                                    <option value="0" <?= !($editingFac['active'] ?? true) ? 'selected' : '' ?>>Disabled</option>
+                                </select>
                             </div>
                             <div class="field">
                                 <label for="hf-pw">Password <?= $editingFac ? '(Leave blank to keep)' : '(min 8 chars)' ?></label>
@@ -1456,25 +1576,34 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             </div>
                         </div>
                         <div style="display:flex; gap:8px;">
-                            <button type="submit" class="btn btn-primary"><?= $editingFac ? 'Update Faculty' : 'Add Faculty' ?></button>
+                            <button type="submit" class="btn btn-primary"><?= $editingFac ? 'Update Faculty & Role' : 'Add Faculty' ?></button>
                             <?php if ($editingFac): ?><a class="btn btn-secondary" href="?tab=structure">Cancel</a><?php endif; ?>
                         </div>
                     </form>
 
-                    <div class="table-wrapper" style="margin-top:16px; max-height:280px; overflow:auto;" tabindex="0" role="region" aria-label="Faculty directory">
+                    <div class="table-wrapper" style="margin-top:16px; max-height:300px; overflow:auto;" tabindex="0" role="region" aria-label="Faculty directory">
                         <table class="portal-table">
-                            <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Dept</th><th scope="col">Role</th><th scope="col" class="col-actions">Actions</th></tr></thead>
+                            <thead><tr><th scope="col">ID</th><th scope="col">Name &amp; Designation</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col" class="col-actions">Actions</th></tr></thead>
                             <tbody>
                                 <?php foreach ($deptTeachersList as $dt): ?>
                                     <tr>
                                         <td style="white-space:nowrap;"><strong><?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                        <td><?= htmlspecialchars((string) ($dt['full_name'] ?? $dt['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td style="white-space:nowrap;"><?= htmlspecialchars((string) ($dt['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><span class="badge badge-info"><?= htmlspecialchars((string) ($dt['role'] ?? 'Teacher'), ENT_QUOTES, 'UTF-8') ?></span></td>
+                                        <td>
+                                            <?= htmlspecialchars((string) ($dt['full_name'] ?? $dt['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                                            <?php if (!empty($dt['designation'])): ?><div style="font-size:12px; color:var(--muted);"><?= htmlspecialchars((string) $dt['designation'], ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+                                        </td>
+                                        <td><span class="badge badge-info"><?= htmlspecialchars(normalizeFacultyRole((string) ($dt['role'] ?? 'Teacher')), ENT_QUOTES, 'UTF-8') ?></span></td>
+                                        <td><span class="badge <?= ($dt['active'] ?? true) ? 'badge-p' : 'badge-a' ?>"><?= ($dt['active'] ?? true) ? 'Active' : 'Disabled' ?></span></td>
                                         <td class="col-actions">
                                             <div class="action-group">
-                                                <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_fac=<?= urlencode((string) ($dt['staff_id'] ?? '')) ?>">Edit</a>
+                                                <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_fac=<?= urlencode((string) ($dt['staff_id'] ?? '')) ?>">Edit Role</a>
                                                 <?php if (strcasecmp((string) ($dt['staff_id'] ?? ''), $teacherStaffId) !== 0): ?>
+                                                    <form method="POST" action="?tab=structure">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                        <input type="hidden" name="action" value="toggle_faculty">
+                                                        <input type="hidden" name="staff_id" value="<?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                                        <button type="submit" class="btn btn-secondary btn-sm"><?= ($dt['active'] ?? true) ? 'Disable' : 'Enable' ?></button>
+                                                    </form>
                                                     <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete faculty <?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
                                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                         <input type="hidden" name="action" value="delete_faculty">
@@ -1521,8 +1650,8 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                             <div class="field">
                                 <label for="hs-sem">Semester</label>
                                 <select id="hs-sem" name="semester">
-                                    <?php $esSem = parseSemesterNumber((string) ($editingStu['semester'] ?? '5')) ?: 5; ?>
-                                    <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>" <?= $esSem === $s ? 'selected' : '' ?>>Semester <?= $s ?></option><?php endfor; ?>
+                                    <?php $esSem = parseSemesterNumber((string) ($editingStu['semester'] ?? '2')) ?: 2; ?>
+                                    <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $esSem === $s ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="field">
@@ -1562,6 +1691,12 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                         <td class="col-actions">
                                             <div class="action-group">
                                                 <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_stu=<?= urlencode((string) ($ds['reg_no'] ?? '')) ?>">Edit</a>
+                                                <form method="POST" action="?tab=structure">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="action" value="toggle_student">
+                                                    <input type="hidden" name="reg_no" value="<?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                                    <button type="submit" class="btn btn-secondary btn-sm"><?= ($ds['active'] ?? true) ? 'Disable' : 'Enable' ?></button>
+                                                </form>
                                                 <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete student <?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_student">
@@ -1577,6 +1712,31 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                     </div>
                 </section>
             </div>
+
+            <section class="panel">
+                <h2 class="panel-title">Semester Cohort Transition (Promote Odd → Ongoing Even Semesters)</h2>
+                <p class="panel-sub" style="margin-bottom:12px;">Promote all <?= htmlspecialchars($manageDept, ENT_QUOTES, 'UTF-8') ?> students cleanly when moving between academic semesters (e.g. 1st Yr S1 → S2, 2nd Yr S3 → S4, 3rd Yr S5 → S6).</p>
+                <form method="POST" action="?tab=structure" class="form-grid-inline">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="promote_cohort">
+                    <input type="hidden" name="department" value="<?= htmlspecialchars($manageDept, ENT_QUOTES, 'UTF-8') ?>">
+                    <div class="field" style="margin:0;">
+                        <label for="pr-from">From Semester</label>
+                        <select id="pr-from" name="from_sem">
+                            <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>" <?= $s === 5 ? 'selected' : '' ?>>Semester <?= $s ?></option><?php endfor; ?>
+                        </select>
+                    </div>
+                    <div class="field" style="margin:0;">
+                        <label for="pr-to">Promote To Semester</label>
+                        <select id="pr-to" name="to_sem">
+                            <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $s === 6 ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="submit" class="btn btn-primary" onclick="return confirm('Promote selected semester cohort in <?= htmlspecialchars($manageDept, ENT_QUOTES, 'UTF-8') ?>?');">Promote Cohort</button>
+                    </div>
+                </form>
+            </section>
 
             <section class="panel">
                 <h2 class="panel-title">Current Teacher-Subject Assignments</h2>
@@ -1671,7 +1831,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
         ?>
 
         <?php elseif ($tab === 'dept_timetable' && in_array('dept_timetable', $allowedTabs, true)):
-            renderHODDepartmentTimetableTab($teacherDept, $users, $academics);
+            renderHODDepartmentTimetableTab($teacherDept, $users, $academics, $csrf);
         ?>
 
         <?php endif; ?>

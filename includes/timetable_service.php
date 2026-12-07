@@ -126,8 +126,8 @@ function ttDefaultPeriodSlots(): array
             'period' => (int) $num,
             'label' => (string) ($slot['label'] ?? ('Period ' . $num)),
             'short' => (string) ($slot['short'] ?? ('P' . $num)),
-            'start' => (string) ($slot['start'] ?? '09:00'),
-            'end' => (string) ($slot['end'] ?? '09:50'),
+            'start' => (string) ($slot['start'] ?? '09:30'),
+            'end' => (string) ($slot['end'] ?? '10:25'),
         ];
     }
     return $out;
@@ -290,9 +290,9 @@ function loadTimetableStore(): array
         'working_days' => [1, 2, 3, 4, 5],
         'periods' => ttDefaultPeriodSlots(),
         'breaks' => [
-            ['label' => 'Morning Break', 'after_period' => 2, 'start' => '10:40', 'end' => '10:55'],
-            ['label' => 'Lunch Break', 'after_period' => 4, 'start' => '12:35', 'end' => '13:30'],
-            ['label' => 'Afternoon Break', 'after_period' => 6, 'start' => '15:10', 'end' => '15:15'],
+            ['label' => 'Short Break', 'after_period' => 2, 'start' => '11:20', 'end' => '11:30'],
+            ['label' => 'Lunch Break', 'after_period' => 3, 'start' => '12:25', 'end' => '13:30'],
+            ['label' => 'Short Break', 'after_period' => 5, 'start' => '15:20', 'end' => '15:30'],
         ],
         'divisions' => ['A'],
         'timetables' => [],
@@ -1206,6 +1206,7 @@ function getHODDepartmentTimetableBundle(string $deptCode, array $users, array $
                     if ($fPeriod > 0 && $p !== $fPeriod) continue;
 
                     $flatRows[] = [
+                        'timetable_key' => (string) $ttKey,
                         'academic_year' => $year,
                         'study_year_label' => $studyYrLbl,
                         'department' => $normDept,

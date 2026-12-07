@@ -12,13 +12,12 @@ date_default_timezone_set('Asia/Kolkata');
 function getPeriodSlots(): array
 {
     return [
-        1 => ['label' => 'Period 1', 'short' => 'P1', 'start' => '09:00', 'end' => '09:50'],
-        2 => ['label' => 'Period 2', 'short' => 'P2', 'start' => '09:50', 'end' => '10:40'],
-        3 => ['label' => 'Period 3', 'short' => 'P3', 'start' => '10:55', 'end' => '11:45'],
-        4 => ['label' => 'Period 4', 'short' => 'P4', 'start' => '11:45', 'end' => '12:35'],
-        5 => ['label' => 'Period 5', 'short' => 'P5', 'start' => '13:30', 'end' => '14:20'],
-        6 => ['label' => 'Period 6', 'short' => 'P6', 'start' => '14:20', 'end' => '15:10'],
-        7 => ['label' => 'Period 7', 'short' => 'P7', 'start' => '15:15', 'end' => '16:05'],
+        1 => ['label' => 'Period 1', 'short' => 'P1', 'start' => '09:30', 'end' => '10:25'],
+        2 => ['label' => 'Period 2', 'short' => 'P2', 'start' => '10:25', 'end' => '11:20'],
+        3 => ['label' => 'Period 3', 'short' => 'P3', 'start' => '11:30', 'end' => '12:25'],
+        4 => ['label' => 'Period 4', 'short' => 'P4', 'start' => '13:30', 'end' => '14:25'],
+        5 => ['label' => 'Period 5', 'short' => 'P5', 'start' => '14:25', 'end' => '15:20'],
+        6 => ['label' => 'Period 6', 'short' => 'P6', 'start' => '15:30', 'end' => '16:30'],
     ];
 }
 
@@ -120,6 +119,48 @@ function makeClassId(string $deptCode, int $semester): string
     return normalizeDeptCode($deptCode) . '-S' . max(1, min(6, $semester));
 }
 
+function getOngoingSemesters(): array
+{
+    // Current academic term runs even semesters: 1st Yr -> S2, 2nd Yr -> S4, 3rd Yr -> S6.
+    return [2, 4, 6];
+}
+
+function isOngoingSemester(int $semester): bool
+{
+    return in_array($semester, getOngoingSemesters(), true);
+}
+
+function getDefaultOngoingSemesterForYear(int $year): int
+{
+    return match ($year) {
+        1 => 2,
+        2 => 4,
+        default => 6,
+    };
+}
+
+function formatSemesterOptionLabel(int $semester, bool $includeYear = true): string
+{
+    $s = max(1, min(6, $semester));
+    $yrNum = $s <= 2 ? 1 : ($s <= 4 ? 2 : 3);
+    $yrOrd = $yrNum === 1 ? '1st Year' : ($yrNum === 2 ? '2nd Year' : '3rd Year');
+    $ongoing = isOngoingSemester($s) ? ' · Ongoing' : '';
+    return $includeYear
+        ? "Semester {$s} ({$yrOrd}{$ongoing})"
+        : "Semester {$s}" . (isOngoingSemester($s) ? ' (Ongoing)' : '');
+}
+
+function getFacultyRoleChoices(): array
+{
+    return [
+        'HOD'           => 'HOD (Full Dept Control: Roles, Subjects, Labs, Tutors, Timetables)',
+        'Sub HOD'       => 'Sub HOD (Department Operations, Subjects, Batches & Labs)',
+        'Class Tutor'   => 'Class Tutor / Class Teacher (Class Ownership & Full Reports)',
+        'Lab Assistant' => 'Lab Assistant / Demonstrator / Tradesman (Labs & Practicals)',
+        'Teacher'       => 'Teacher / Lecturer (Assigned Subjects & Period Attendance)',
+    ];
+}
+
 function normalizeFacultyRole(string $role): string
 {
     $r = strtolower(trim($role));
@@ -127,8 +168,34 @@ function normalizeFacultyRole(string $role): string
         'hod', 'head of department' => 'HOD',
         'sub hod', 'sub-hod', 'sub_hod', 'assistant hod' => 'Sub HOD',
         'class tutor', 'class teacher', 'tutor' => 'Class Tutor',
+        'lab assistant', 'lab-assistant', 'lab_assistant', 'lab incharge', 'lab in-charge', 'lab_incharge', 'demonstrator', 'tradesman', 'foreman', 'computer programmer' => 'Lab Assistant',
         default => 'Teacher',
     };
+}
+
+function getLabsForStaff(string $staffId, ?array $academics = null): array
+{
+    if ($academics === null) {
+        $academics = storeRead('academics', []);
+    }
+    $sid = strtoupper(trim($staffId));
+    if ($sid === '') {
+        return [];
+    }
+    $out = [];
+    foreach ($academics['labs'] ?? [] as $lab) {
+        if (strcasecmp((string) ($lab['incharge_staff_id'] ?? ''), $sid) === 0) {
+            $out[] = $lab;
+            continue;
+        }
+        foreach ((array) ($lab['assistant_staff_ids'] ?? []) as $aid) {
+            if (strcasecmp((string) $aid, $sid) === 0) {
+                $out[] = $lab;
+                break;
+            }
+        }
+    }
+    return $out;
 }
 
 function getDefaultMptcCurriculum(): array
@@ -520,11 +587,11 @@ function ensureSeedData(): void
                 continue;
             }
             $timetables[$dept] = [
-                '1' => [$subs[0]['code'], $subs[1]['code'], $subs[2]['code'], $subs[3]['code'], $subs[4]['code'], $subs[4]['code'], $subs[0]['code']],
-                '2' => [$subs[2]['code'], $subs[0]['code'], $subs[3]['code'], $subs[1]['code'], $subs[1]['code'], $subs[4]['code'], $subs[4]['code']],
-                '3' => [$subs[3]['code'], $subs[2]['code'], $subs[0]['code'], $subs[4]['code'], $subs[4]['code'], $subs[1]['code'], $subs[2]['code']],
-                '4' => [$subs[1]['code'], $subs[3]['code'], $subs[2]['code'], $subs[0]['code'], $subs[3]['code'], $subs[4]['code'], $subs[4]['code']],
-                '5' => [$subs[0]['code'], $subs[1]['code'], $subs[3]['code'], $subs[2]['code'], $subs[2]['code'], $subs[0]['code'], $subs[3]['code']],
+                '1' => [$subs[0]['code'], $subs[1]['code'], $subs[2]['code'], $subs[3]['code'], $subs[4]['code'], $subs[4]['code']],
+                '2' => [$subs[2]['code'], $subs[0]['code'], $subs[3]['code'], $subs[1]['code'], $subs[1]['code'], $subs[4]['code']],
+                '3' => [$subs[3]['code'], $subs[2]['code'], $subs[0]['code'], $subs[4]['code'], $subs[4]['code'], $subs[1]['code']],
+                '4' => [$subs[1]['code'], $subs[3]['code'], $subs[2]['code'], $subs[0]['code'], $subs[3]['code'], $subs[4]['code']],
+                '5' => [$subs[0]['code'], $subs[1]['code'], $subs[3]['code'], $subs[2]['code'], $subs[2]['code'], $subs[0]['code']],
             ];
         }
         $acad['timetables'] = $timetables;
@@ -848,6 +915,27 @@ function getFacultyRolePermissions(array $teacher, ?array $academics = null): ar
             'dept_scope' => $dept,
             'tutor_classes' => $tutorClasses,
         ],
+        'Lab Assistant' => [
+            'role' => 'Lab Assistant',
+            'priority' => 1,
+            'label' => 'Lab Assistant · Assigned Labs, Practicals & Batch Attendance',
+            'can_manage_departments' => false,
+            'can_manage_subjects' => false,
+            'can_assign_subjects' => false,
+            'can_manage_batches' => false,
+            'can_manage_labs' => false,
+            'can_assign_class_tutors' => false,
+            'can_view_all_reports' => false,
+            'can_view_class_reports' => !empty($tutorClasses),
+            'can_mark_attendance' => true,
+            'can_enter_marks' => true,
+            'can_manage_materials' => true,
+            'can_manage_lesson_plans' => true,
+            'full_dept_access' => false,
+            'full_college_access' => false,
+            'dept_scope' => $dept,
+            'tutor_classes' => $tutorClasses,
+        ],
         default => [
             'role' => 'Teacher',
             'priority' => 1,
@@ -995,10 +1083,12 @@ function calculateAttendanceMarks(float $pct): array
 }
 
 /**
- * Build complete 7-period attendance analytics for a student.
+ * Build complete period-wise attendance analytics for a student.
  */
 function buildStudentAttendanceAnalytics(array $student, array $academics): array
 {
+    $periodSlots = getPeriodSlots();
+    $periodCount = max(1, count($periodSlots));
     $regNo = (string) ($student['reg_no'] ?? '');
     $rawDept = strtoupper(trim((string) ($student['department'] ?? 'CT')));
     $dept = normalizeDeptCode($rawDept);
@@ -1024,7 +1114,7 @@ function buildStudentAttendanceAnalytics(array $student, array $academics): arra
     ksort($studentAtt);
 
     $periodStats = [];
-    for ($p = 1; $p <= 7; $p++) {
+    for ($p = 1; $p <= $periodCount; $p++) {
         $periodStats[$p] = ['present' => 0, 'late' => 0, 'absent' => 0, 'total' => 0, 'pct' => 0.0];
     }
 
@@ -1051,7 +1141,7 @@ function buildStudentAttendanceAnalytics(array $student, array $academics): arra
         $sSem = (int) ($sess['semester'] ?? 0);
         $sBatch = strtoupper(trim((string) ($sess['batch'] ?? 'ALL'))) ?: 'ALL';
         $sSub = strtoupper(trim((string) ($sess['subject_code'] ?? '')));
-        if ($sDate !== '' && $sPer >= 1 && $sPer <= 7 && $sDept === $dept && ($stuSem <= 0 || $sSem === $stuSem) && $sSub !== '') {
+        if ($sDate !== '' && $sPer >= 1 && $sPer <= $periodCount && $sDept === $dept && ($stuSem <= 0 || $sSem === $stuSem) && $sSub !== '') {
             if (!isset($sessionSubjectIndex[$sDate][$sPer][$sBatch])) {
                 $sessionSubjectIndex[$sDate][$sPer][$sBatch] = $sSub;
             }
@@ -1075,7 +1165,7 @@ function buildStudentAttendanceAnalytics(array $student, array $academics): arra
         $dayTotal = 0;
         $dayPeriods = [];
 
-        for ($p = 1; $p <= 7; $p++) {
+        for ($p = 1; $p <= $periodCount; $p++) {
             $status = strtoupper((string) ($periods[(string) $p] ?? $periods[$p] ?? '-'));
             $subCode = $sessionSubjectIndex[$dateStr][$p][$stuBatch]
                 ?? $sessionSubjectIndex[$dateStr][$p]['ALL']
@@ -1131,7 +1221,7 @@ function buildStudentAttendanceAnalytics(array $student, array $academics): arra
         ];
     }
 
-    for ($p = 1; $p <= 7; $p++) {
+    for ($p = 1; $p <= $periodCount; $p++) {
         $t = $periodStats[$p]['total'];
         $att = $periodStats[$p]['present'] + $periodStats[$p]['late'];
         $periodStats[$p]['pct'] = $t > 0 ? round(($att / $t) * 100, 1) : 0.0;

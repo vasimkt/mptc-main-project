@@ -402,7 +402,7 @@ function renderAdminTimetablesTab(array $depts, array $teachers, array $academic
     $divs = $ttStore['divisions'] ?? ['A'];
     $selYear = trim((string) ($_GET['tt_year'] ?? ($ttStore['active_year'] ?? '2026-2027')));
     $selDept = normalizeDeptCode((string) ($_GET['tt_dept'] ?? (array_key_first($depts) ?? 'CT')));
-    $selSem = max(1, min(6, (int) ($_GET['tt_sem'] ?? 5)));
+    $selSem = max(1, min(6, (int) ($_GET['tt_sem'] ?? 6)));
     $selDiv = strtoupper(trim((string) ($_GET['tt_div'] ?? 'A'))) ?: 'A';
     $selStudyYear = max(0, min(3, (int) ($_GET['cfg_yr'] ?? 0)));
 
@@ -549,9 +549,9 @@ function renderAdminTimetablesTab(array $depts, array $teachers, array $academic
                     <div class="field">
                         <label for="ind-sem">Semester</label>
                         <select id="ind-sem" name="semester">
-                            <?php for ($s = 1; $s <= 6; $s++): ?>
-                                <option value="<?= $s ?>" <?= $s === $selSem ? 'selected' : '' ?>>S<?= $s ?> (<?= htmlspecialchars(formatStudyYearLabel($s), ENT_QUOTES, 'UTF-8') ?>)</option>
-                            <?php endfor; ?>
+                            <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?>
+                                <option value="<?= $s ?>" <?= $s === $selSem ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="field">
@@ -621,11 +621,11 @@ function renderAdminTimetablesTab(array $depts, array $teachers, array $academic
                     </div>
                     <div class="field">
                         <label for="ind-start">Start Time</label>
-                        <input type="time" id="ind-start" name="start_time" value="<?= htmlspecialchars((string) ($periods['1']['start'] ?? '09:00'), ENT_QUOTES, 'UTF-8') ?>" required>
+                        <input type="time" id="ind-start" name="start_time" value="<?= htmlspecialchars((string) ($periods['1']['start'] ?? '09:30'), ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
                     <div class="field">
                         <label for="ind-end">End Time</label>
-                        <input type="time" id="ind-end" name="end_time" value="<?= htmlspecialchars((string) ($periods['1']['end'] ?? '09:50'), ENT_QUOTES, 'UTF-8') ?>" required>
+                        <input type="time" id="ind-end" name="end_time" value="<?= htmlspecialchars((string) ($periods['1']['end'] ?? '10:25'), ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
                     <div><button type="submit" class="btn btn-primary">+ Assign Teaching Slot</button></div>
                 </div>
@@ -763,9 +763,9 @@ function renderAdminTimetablesTab(array $depts, array $teachers, array $academic
                             <tbody>
                                 <?php
                                 $cfgBreaks = !empty($breaks) ? $breaks : [
-                                    ['label' => 'Morning Break', 'after_period' => 2, 'start' => '10:40', 'end' => '10:55'],
-                                    ['label' => 'Lunch Break', 'after_period' => 4, 'start' => '12:35', 'end' => '13:30'],
-                                    ['label' => 'Afternoon Break', 'after_period' => 6, 'start' => '15:10', 'end' => '15:15'],
+                                    ['label' => 'Short Break', 'after_period' => 2, 'start' => '11:20', 'end' => '11:30'],
+                                    ['label' => 'Lunch Break', 'after_period' => 3, 'start' => '12:25', 'end' => '13:30'],
+                                    ['label' => 'Short Break', 'after_period' => 5, 'start' => '15:20', 'end' => '15:30'],
                                 ];
                                 for ($bIdx = 0; $bIdx < 3; $bIdx++):
                                     $bkRow = $cfgBreaks[$bIdx] ?? ['label' => '', 'after_period' => ($bIdx + 1) * 2, 'start' => '', 'end' => ''];
@@ -886,7 +886,7 @@ function renderAdminTimetablesTab(array $depts, array $teachers, array $academic
                 <div class="field" style="margin:0;">
                     <label for="s-sm">Semester</label>
                     <select id="s-sm" name="tt_sem">
-                        <?php for ($s = 1; $s <= 6; $s++): ?><option value="<?= $s ?>" <?= $s === $selSem ? 'selected' : '' ?>>Semester <?= $s ?></option><?php endfor; ?>
+                        <?php foreach ([2, 4, 6, 1, 3, 5] as $s): ?><option value="<?= $s ?>" <?= $s === $selSem ? 'selected' : '' ?>><?= htmlspecialchars(formatSemesterOptionLabel($s, true), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
                     </select>
                 </div>
                 <div class="field" style="margin:0;">

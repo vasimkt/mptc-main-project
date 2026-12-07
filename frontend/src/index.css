@@ -116,18 +116,37 @@
   50% { transform: translate3d(0, 3px, 0); }
 }
 
+@keyframes heroKenBurns {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.07) translate3d(-1%, -0.8%, 0); }
+}
+
+@keyframes heroCollageDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  50% { transform: translate3d(4px, -6px, 0) rotate(-1.5deg); }
+}
+
+@keyframes heroCollageDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(2.5deg); }
+  50% { transform: translate3d(-4px, 5px, 0) rotate(1deg); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .hero-orb-a {
-    animation: heroAmbientDrift 18s ease-in-out infinite;
+  .hero-ken-burns {
+    animation: heroKenBurns 6s ease-out forwards;
   }
-  .hero-orb-b {
-    animation: heroAmbientDrift 22s ease-in-out reverse infinite;
+  .hero-collage-back-a {
+    animation: heroCollageDriftA 9s ease-in-out infinite;
+  }
+  .hero-collage-back-b {
+    animation: heroCollageDriftB 10.5s ease-in-out infinite;
   }
   .hero-scroll-bob {
     animation: scrollCueBob 2.6s ease-in-out infinite;
   }
-  .hero-paused .hero-orb-a,
-  .hero-paused .hero-orb-b,
+  .hero-paused .hero-ken-burns,
+  .hero-paused .hero-collage-back-a,
+  .hero-paused .hero-collage-back-b,
   .hero-paused .hero-scroll-bob {
     animation-play-state: paused;
   }

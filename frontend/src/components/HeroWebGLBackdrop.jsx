@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Restrained ambient WebGL light atmosphere for the Hero backdrop:
- * Soft drifting emerald atmospheric waves + faint calm ambient dust motes.
- * Zero harsh laser grids; compositor-lightweight with full pause & cleanup support.
+ * Interactive 3D WebGL Hero Backdrop:
+ * Renders an architectural 3D wireframe polyhedron lattice + ambient emerald depth veil + glowing motes.
+ * Uses pure compositor-friendly GPU transforms with full pause & WebGL context-loss handling.
  */
 export default function HeroWebGLBackdrop({ paused = false }) {
   const canvasRef = useRef(null);
@@ -43,21 +43,66 @@ export default function HeroWebGLBackdrop({ paused = false }) {
       void main() {
         vec2 uv = (vUv - 0.5) * vec2(uRes.x / max(uRes.y, 1.0), 1.0);
 
-        // Gentle atmospheric emerald light veil
-        float waveA = sin(uv.x * 1.45 + uTime * 0.18 + cos(uv.y * 1.9 - uTime * 0.14));
-        float waveB = cos(uv.x * 1.15 - uTime * 0.15 + sin(uv.y * 1.4 + uTime * 0.12));
-        float aurora = smoothstep(-0.3, 1.2, waveA * 0.55 + waveB * 0.45)
-                     * smoothstep(-0.55, 0.65, uv.y);
+        float waveA = sin(uv.x * 1.45 + uTime * 0.22 + cos(uv.y * 1.8 - uTime * 0.16));
+        float waveB = cos(uv.x * 1.15 - uTime * 0.18 + sin(uv.y * 1.35 + uTime * 0.14));
+        float aurora = smoothstep(-0.25, 1.15, waveA * 0.55 + waveB * 0.45)
+                     * smoothstep(-0.6, 0.7, uv.y);
 
-        vec2 pointerPos = vec2((uMouse.x - 0.5) * 0.45, (uMouse.y - 0.5) * 0.28);
-        float pointerGlow = exp(-length(uv - pointerPos) * 2.1);
+        vec2 pointerPos = vec2((uMouse.x - 0.5) * 0.55, (0.5 - uMouse.y) * 0.35);
+        float pointerGlow = exp(-length(uv - pointerPos) * 2.0);
 
-        vec3 emeraldCol = vec3(0.20, 0.68, 0.50);
+        vec3 emeraldCol = vec3(0.24, 0.74, 0.54);
         vec3 deepShade  = vec3(0.05, 0.24, 0.18);
 
-        vec3 color = mix(deepShade, emeraldCol, clamp(aurora * 0.58 + pointerGlow * 0.35, 0.0, 1.0));
-        float alpha = clamp(aurora * 0.10 + pointerGlow * 0.09, 0.0, 0.22);
+        vec3 color = mix(deepShade, emeraldCol, clamp(aurora * 0.65 + pointerGlow * 0.42, 0.0, 1.0));
+        float alpha = clamp(aurora * 0.13 + pointerGlow * 0.11, 0.0, 0.26);
         gl_FragColor = vec4(color, alpha);
+      }
+    `;
+
+    // 3D Projected Wireframe Geodesic Polyhedron + Orbit Ring
+    const meshVertSrc = `
+      attribute vec3 aVert;
+      uniform float uTime;
+      uniform vec2 uMouse;
+      uniform float uAspect;
+      varying float vDepth;
+
+      void main() {
+        float ax = uTime * 0.18 + (uMouse.y - 0.5) * 0.55;
+        float ay = uTime * 0.26 + (uMouse.x - 0.5) * 0.75;
+        float az = uTime * 0.08;
+
+        // Rotate Y
+        float cy = cos(ay), sy = sin(ay);
+        vec3 p = vec3(aVert.x * cy + aVert.z * sy, aVert.y, -aVert.x * sy + aVert.z * cy);
+
+        // Rotate X
+        float cx = cos(ax), sx = sin(ax);
+        p = vec3(p.x, p.y * cx - p.z * sx, p.y * sx + p.z * cx);
+
+        // Subtle Rotate Z
+        float cz = cos(az), sz = sin(az);
+        p = vec3(p.x * cz - p.y * sz, p.x * sz + p.y * cz, p.z);
+
+        // Position centered behind right/mid canvas in perspective space
+        float dist = 3.2 - p.z;
+        float scale = 1.65 / max(dist, 0.8);
+        vec2 offset = vec2(uAspect > 1.15 ? 0.32 : 0.0, 0.02);
+        vec2 clip = vec2(p.x * scale / max(uAspect, 0.75), p.y * scale) + offset;
+
+        vDepth = clamp((p.z + 1.2) * 0.45, 0.12, 1.0);
+        gl_Position = vec4(clip, 0.0, 1.0);
+      }
+    `;
+
+    const meshFragSrc = `
+      precision mediump float;
+      varying float vDepth;
+
+      void main() {
+        vec3 lineCol = mix(vec3(0.42, 0.85, 0.67), vec3(0.92, 0.84, 0.58), vDepth * 0.35);
+        gl_FragColor = vec4(lineCol, vDepth * 0.24);
       }
     `;
 
@@ -70,15 +115,15 @@ export default function HeroWebGLBackdrop({ paused = false }) {
 
       void main() {
         float phase = aSeed.z * 6.28318;
-        float x = aSeed.x + sin(uTime * (0.09 + aSeed.z * 0.07) + phase) * 0.07;
-        float y = aSeed.y + cos(uTime * (0.08 + aSeed.z * 0.06) + phase * 1.2) * 0.06;
+        float x = aSeed.x + sin(uTime * (0.12 + aSeed.z * 0.09) + phase) * 0.08;
+        float y = aSeed.y + cos(uTime * (0.10 + aSeed.z * 0.08) + phase * 1.2) * 0.07;
 
-        vec2 mOffset = (uMouse - 0.5) * (0.03 + aSeed.z * 0.04);
+        vec2 mOffset = (uMouse - 0.5) * (0.04 + aSeed.z * 0.06);
         vec2 pos = vec2(x, y) - mOffset;
 
         gl_Position = vec4(pos, 0.0, 1.0);
-        gl_PointSize = (1.8 + aSeed.z * 2.4) * uDpr;
-        vAlpha = 0.10 + 0.16 * (0.5 + 0.5 * sin(uTime * 0.5 + phase));
+        gl_PointSize = (2.0 + aSeed.z * 2.8) * uDpr;
+        vAlpha = 0.14 + 0.22 * (0.5 + 0.5 * sin(uTime * 0.6 + phase));
       }
     `;
 
@@ -89,8 +134,8 @@ export default function HeroWebGLBackdrop({ paused = false }) {
       void main() {
         float d = length(gl_PointCoord - vec2(0.5));
         if (d > 0.5) discard;
-        float radial = pow(1.0 - d * 2.0, 2.2);
-        vec3 col = vec3(0.70, 0.92, 0.82);
+        float radial = pow(1.0 - d * 2.0, 2.0);
+        vec3 col = vec3(0.74, 0.94, 0.84);
         gl_FragColor = vec4(col, radial * vAlpha);
       }
     `;
@@ -125,8 +170,48 @@ export default function HeroWebGLBackdrop({ paused = false }) {
     }
 
     const veilProg = createProgram(veilVertSrc, veilFragSrc);
+    const meshProg = createProgram(meshVertSrc, meshFragSrc);
     const ptProg = createProgram(ptVertSrc, ptFragSrc);
-    if (!veilProg || !ptProg) return undefined;
+    if (!veilProg || !meshProg || !ptProg) return undefined;
+
+    // Build icosahedron wireframe edges + outer orbital ring
+    const t = (1 + Math.sqrt(5)) / 2;
+    const rawVerts = [
+      [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+      [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+      [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
+    ].map(([x, y, z]) => {
+      const len = Math.hypot(x, y, z);
+      return [x / len, y / len, z / len];
+    });
+    const faces = [
+      [0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],
+      [1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],
+      [3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],
+      [4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1],
+    ];
+    const edgeSet = new Set();
+    const edgeVerts = [];
+    faces.forEach(([a, b, c]) => {
+      [[a, b], [b, c], [c, a]].forEach(([u, v]) => {
+        const key = u < v ? `${u}-${v}` : `${v}-${u}`;
+        if (!edgeSet.has(key)) {
+          edgeSet.add(key);
+          edgeVerts.push(...rawVerts[u], ...rawVerts[v]);
+        }
+      });
+    });
+    // Add subtle outer orbital ring segments
+    const ringSegs = 36;
+    const ringRadius = 1.38;
+    for (let i = 0; i < ringSegs; i += 1) {
+      const a1 = (i / ringSegs) * Math.PI * 2;
+      const a2 = ((i + 1) / ringSegs) * Math.PI * 2;
+      edgeVerts.push(
+        Math.cos(a1) * ringRadius, Math.sin(a1) * ringRadius * 0.42, Math.sin(a1) * ringRadius,
+        Math.cos(a2) * ringRadius, Math.sin(a2) * ringRadius * 0.42, Math.sin(a2) * ringRadius
+      );
+    }
 
     const quadBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
@@ -136,14 +221,19 @@ export default function HeroWebGLBackdrop({ paused = false }) {
       gl.STATIC_DRAW
     );
 
-    const PARTICLE_COUNT = 26;
+    const meshBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(edgeVerts), gl.STATIC_DRAW);
+    const meshVertCount = edgeVerts.length / 3;
+
+    const PARTICLE_COUNT = 34;
     const ptData = new Float32Array(PARTICLE_COUNT * 3);
     for (let i = 0; i < PARTICLE_COUNT; i += 1) {
       const s1 = Math.sin((i + 1) * 12.9898) * 43758.5453;
       const s2 = Math.sin((i + 1) * 78.233) * 24634.6345;
       const s3 = Math.sin((i + 1) * 39.425) * 19283.1729;
-      ptData[i * 3] = ((s1 - Math.floor(s1)) * 2 - 1) * 0.92;
-      ptData[i * 3 + 1] = ((s2 - Math.floor(s2)) * 2 - 1) * 0.85;
+      ptData[i * 3] = ((s1 - Math.floor(s1)) * 2 - 1) * 0.94;
+      ptData[i * 3 + 1] = ((s2 - Math.floor(s2)) * 2 - 1) * 0.88;
       ptData[i * 3 + 2] = s3 - Math.floor(s3);
     }
 
@@ -155,6 +245,11 @@ export default function HeroWebGLBackdrop({ paused = false }) {
     const gTime = gl.getUniformLocation(veilProg, 'uTime');
     const gMouse = gl.getUniformLocation(veilProg, 'uMouse');
     const gRes = gl.getUniformLocation(veilProg, 'uRes');
+
+    const mVert = gl.getAttribLocation(meshProg, 'aVert');
+    const mTime = gl.getUniformLocation(meshProg, 'uTime');
+    const mMouse = gl.getUniformLocation(meshProg, 'uMouse');
+    const mAspect = gl.getUniformLocation(meshProg, 'uAspect');
 
     const pSeed = gl.getAttribLocation(ptProg, 'aSeed');
     const pTime = gl.getUniformLocation(ptProg, 'uTime');
@@ -213,8 +308,8 @@ export default function HeroWebGLBackdrop({ paused = false }) {
       }
 
       resize();
-      curX += (targetX - curX) * 0.05;
-      curY += (targetY - curY) * 0.05;
+      curX += (targetX - curX) * 0.055;
+      curY += (targetY - curY) * 0.055;
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -227,6 +322,15 @@ export default function HeroWebGLBackdrop({ paused = false }) {
       gl.uniform2f(gMouse, curX, curY);
       gl.uniform2f(gRes, canvas.width, canvas.height);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      gl.useProgram(meshProg);
+      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+      gl.enableVertexAttribArray(mVert);
+      gl.vertexAttribPointer(mVert, 3, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(mTime, simTime);
+      gl.uniform2f(mMouse, curX, curY);
+      gl.uniform1f(mAspect, canvas.width / Math.max(canvas.height, 1));
+      gl.drawArrays(gl.LINES, 0, meshVertCount);
 
       gl.useProgram(ptProg);
       gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf);
@@ -247,8 +351,10 @@ export default function HeroWebGLBackdrop({ paused = false }) {
       heroParent?.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       gl.deleteBuffer(quadBuf);
+      gl.deleteBuffer(meshBuf);
       gl.deleteBuffer(ptBuf);
       gl.deleteProgram(veilProg);
+      gl.deleteProgram(meshProg);
       gl.deleteProgram(ptProg);
     };
   }, []);
@@ -257,7 +363,7 @@ export default function HeroWebGLBackdrop({ paused = false }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 -z-10 h-full w-full opacity-75"
+      className="pointer-events-none absolute inset-0 -z-10 h-full w-full opacity-90"
     />
   );
 }

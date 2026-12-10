@@ -40,7 +40,7 @@ if ($requestedWard !== '' && !isset($linkedWards[$requestedWard])) {
 }
 $activeWard = $requestedWard !== '' ? $linkedWards[$requestedWard] : (reset($linkedWards) ?: null);
 
-$validTabs = ['overview', 'attendance', 'calendar', 'internals', 'notes'];
+$validTabs = ['overview', 'attendance', 'calendar', 'internals', 'notes', 'profile'];
 $tab = $_GET['tab'] ?? 'overview';
 if (!in_array($tab, $validTabs, true)) {
     $tab = 'overview';
@@ -88,6 +88,50 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             recordSecurityEvent('PARENT_NOTE_SENT', $parent['parent_id'], "Sent {$safeCat} for {$regNo}.");
             $flashSuccess = "Your {$safeCat} has been sent to the department faculty.";
             $activeWard = $linkedWards[$regNo];
+        }
+    } elseif (($_POST['action'] ?? '') === 'change_own_password') {
+        $tab = 'profile';
+        $currentPw = (string) ($_POST['current_password'] ?? '');
+        $newPw = (string) ($_POST['new_password'] ?? '');
+        $confirmPw = (string) ($_POST['confirm_password'] ?? '');
+        if ($currentPw === '' || strlen($newPw) < 8) {
+            $flashError = 'Enter your current password and a new password (min 8 characters).';
+        } elseif ($newPw !== $confirmPw) {
+            $flashError = 'New password and confirmation do not match.';
+        } else {
+            $errMsg = '';
+            $syncedParent = null;
+            $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+            storeUpdate('users', static function (array $u) use ($parent, $currentPw, $newHash, &$errMsg, &$syncedParent): array {
+                foreach ($u['parents'] ?? [] as &$p) {
+                    if (strcasecmp((string) ($p['parent_id'] ?? ''), (string) $parent['parent_id']) === 0) {
+                        if (!password_verify($currentPw, (string) ($p['password_hash'] ?? ''))) {
+                            $errMsg = 'Current password is incorrect.';
+                            return $u;
+                        }
+                        $p['password_hash'] = $newHash;
+                        $syncedParent = $p;
+                        break;
+                    }
+                }
+                unset($p);
+                if (!$syncedParent && $errMsg === '') {
+                    $errMsg = 'Parent account record could not be verified.';
+                }
+                return $u;
+            });
+            if ($errMsg !== '') {
+                $flashError = $errMsg;
+            } else {
+                dbRunSync(static function (PDO $pdo) use ($syncedParent): void {
+                    dbSyncParent($pdo, $syncedParent);
+                });
+                if (!headers_sent() && session_status() === PHP_SESSION_ACTIVE) {
+                    session_regenerate_id(true);
+                    rotateCsrfToken();
+                }
+                $flashSuccess = 'Your password has been updated.';
+            }
         }
     }
 }
@@ -185,6 +229,7 @@ if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
                 <a class="tab-link" href="?tab=calendar&amp;<?= $wardQuery ?>" <?= $tab === 'calendar' ? 'aria-current="page"' : '' ?>>📅 Monthly &amp; Calendar</a>
                 <a class="tab-link" href="?tab=internals&amp;<?= $wardQuery ?>" <?= $tab === 'internals' ? 'aria-current="page"' : '' ?>>📝 Internal Results &amp; Exams</a>
                 <a class="tab-link" href="?tab=notes&amp;<?= $wardQuery ?>" <?= $tab === 'notes' ? 'aria-current="page"' : '' ?>>💬 Leave &amp; Faculty Notes (<?= count($wardNotes) ?>)</a>
+                <a class="tab-link" href="?tab=profile&amp;<?= $wardQuery ?>" <?= $tab === 'profile' ? 'aria-current="page"' : '' ?>>👤 My Account</a>
             </div>
         </nav>
 
@@ -345,6 +390,22 @@ if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
                         <?php endif; ?>
                     </div>
                 </div>
+            <?php elseif ($tab === 'profile'): ?>
+                <div class="panel" style="max-width:640px;">
+                    <h2 class="panel-title">My Parent Account</h2>
+                    <p class="panel-sub">
+                        Parent ID: <strong><?= htmlspecialchars((string) $parent['parent_id'], ENT_QUOTES, 'UTF-8') ?></strong>
+                        · Name: <?= htmlspecialchars((string) $parent['name'], ENT_QUOTES, 'UTF-8') ?>
+                        · Linked ward(s): <?= count($linkedWards) ?>
+                    </p>
+                </div>
+                <?php renderSelfChangePasswordPanel([
+                    'id_prefix' => 'par-self-pw',
+                    'heading' => 'Change My Password',
+                    'form_action_url' => '?tab=profile&' . $wardQuery,
+                    'action_name' => 'change_own_password',
+                    'csrf' => $csrf,
+                ]); ?>
             <?php endif; ?>
         </main>
     <?php endif; ?>

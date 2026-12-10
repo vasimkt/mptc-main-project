@@ -341,8 +341,9 @@ function parseSpreadsheetOrCsvRows(string $rawText, ?string $uploadedTmpPath = n
 {
     $rows = [];
 
+    $isXlsx = $uploadedTmpPath !== null && preg_match('/\.xlsx$/i', $fileName) === 1;
     // Try pure-PHP deflated/stored XLSX extraction when .xlsx uploaded (no ZipArchive dependency)
-    if ($uploadedTmpPath !== null && is_file($uploadedTmpPath) && preg_match('/\.xlsx$/i', $fileName)) {
+    if ($isXlsx && is_file($uploadedTmpPath)) {
         $bin = file_get_contents($uploadedTmpPath);
         if (is_string($bin)) {
             $parsed = extractBasicXlsxRows($bin);
@@ -350,6 +351,8 @@ function parseSpreadsheetOrCsvRows(string $rawText, ?string $uploadedTmpPath = n
                 return $parsed;
             }
         }
+        // Never parse the binary .xlsx payload as CSV text - that imports garbage.
+        return [];
     }
 
     if ($uploadedTmpPath !== null && is_file($uploadedTmpPath) && $rawText === '') {
@@ -441,6 +444,7 @@ function extractBasicXlsxRows(string $zipBinary): array
     $rows = [];
     foreach ($sheet->sheetData->row as $rIdx => $rowNode) {
         $cols = [];
+        $appendIdx = 0;
         foreach ($rowNode->c as $cell) {
             $tAttr = (string) ($cell['t'] ?? '');
             $val = isset($cell->v) ? (string) $cell->v : '';
@@ -449,8 +453,32 @@ function extractBasicXlsxRows(string $zipBinary): array
             } elseif ($tAttr === 'inlineStr' && isset($cell->is->t)) {
                 $val = (string) $cell->is->t;
             }
-            $cols[] = trim($val);
+            // Honour the cell reference (e.g. r="C5") so empty cells in the
+            // spreadsheet do not shift following columns to the left.
+            $colIdx = $appendIdx;
+            $ref = (string) ($cell['r'] ?? '');
+            if ($ref !== '' && preg_match('/^([A-Za-z]+)/', $ref, $cm)) {
+                $letters = strtoupper($cm[1]);
+                $computed = 0;
+                for ($li = 0; $li < strlen($letters); $li++) {
+                    $computed = $computed * 26 + (ord($letters[$li]) - 64);
+                }
+                $colIdx = max(0, $computed - 1);
+            }
+            $cols[$colIdx] = trim($val);
+            $appendIdx = $colIdx + 1;
         }
+        if (empty($cols)) {
+            continue;
+        }
+        $maxIdx = max(array_keys($cols));
+        for ($ci = 0; $ci <= $maxIdx; $ci++) {
+            if (!isset($cols[$ci])) {
+                $cols[$ci] = '';
+            }
+        }
+        ksort($cols);
+        $cols = array_values($cols);
         if (count($cols) < 2) {
             continue;
         }
@@ -1169,6 +1197,11 @@ function moveOrSwapExamSeat(string $examUid, string $versionId, string $regNo, s
 
             $srcOld = $ver['assignments'][$srcIdx];
             $newSeatNo = ((($targetRow - 1) * $maxC) + ($targetCol - 1)) * $perBench + $cleanBench;
+            $totalSeats = max(1, (int) ($roomMeta['total_seats'] ?? ($maxR * $maxC * $perBench)));
+            if ($newSeatNo > $totalSeats) {
+                $error = "Seat {$newSeatNo} is beyond {$targetRoomCode} capacity ({$totalSeats} seats).";
+                return $store;
+            }
             if ($dstIdx !== null && $dstIdx !== $srcIdx) {
                 $ver['assignments'][$srcIdx]['room_id'] = (string) $roomMeta['id'];
                 $ver['assignments'][$srcIdx]['room_code'] = (string) $roomMeta['room_code'];

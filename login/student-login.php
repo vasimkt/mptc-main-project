@@ -101,8 +101,7 @@ $csrf = getCsrfToken();
             </form>
 
             <div class="demo-box">
-                <strong>Student Access:</strong> Sign in with your 10-digit PRN / Register Number (e.g. <code>2401130167</code>).<br>
-                Initial password for newly imported batches: <code>Student@2026</code> — please change it after login.
+                <strong>Student Access:</strong> Sign in with your 10-digit PRN / Register Number (e.g. <code>2401130167</code>) and the password issued by your class tutor.
             </div>
 
             <div class="auth-links">

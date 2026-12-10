@@ -152,7 +152,7 @@ function handleAdminTimetableExamExport(string $tab): void
         header('Content-Type: text/csv; charset=UTF-8');
         header("Content-Disposition: attachment; filename=\"seating_{$safeExam}.csv\"");
         $out = fopen('php://output', 'w');
-        fputcsv($out, ['Exam', $exam['exam_name'], 'Date', $exam['exam_date'] . ' ' . $exam['session'], 'Version', $targetVer['version_label']]);
+        fputcsv($out, ['Exam', adminCsvEscape((string) $exam['exam_name']), 'Date', $exam['exam_date'] . ' ' . $exam['session'], 'Version', adminCsvEscape((string) $targetVer['version_label'])]);
         fputcsv($out, ['Reg No', 'Student Name', 'Department', 'Semester', 'Room', 'Building', 'Floor', 'Row', 'Column', 'Seat No']);
         foreach ($reports['student_list'] as $r) {
             fputcsv($out, [
@@ -831,7 +831,7 @@ function renderAdminTimetablesTab(array $depts, array $teachers, array $academic
                                                 <input type="hidden" name="room_id" value="<?= htmlspecialchars((string) $rm['id'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <button type="submit" class="btn btn-secondary btn-sm"><?= !empty($rm['available']) ? 'Disable' : 'Enable' ?></button>
                                             </form>
-                                            <form method="POST" action="?tab=timetables&amp;<?= $qs ?>" onsubmit="return confirm('Delete room <?= htmlspecialchars((string) $rm['room_code'], ENT_QUOTES, 'UTF-8') ?>?');">
+                                            <form method="POST" action="?tab=timetables&amp;<?= $qs ?>" data-confirm="Delete room <?= htmlspecialchars((string) $rm['room_code'], ENT_QUOTES, 'UTF-8') ?>?">
                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="action" value="room_delete">
                                                 <input type="hidden" name="return_tab" value="timetables">
@@ -1033,7 +1033,7 @@ function renderAdminTimetablesTab(array $depts, array $teachers, array $academic
                             <td class="col-actions">
                                 <div class="action-group">
                                     <a class="btn btn-secondary btn-sm" href="?tab=timetables&amp;tt_mode=class&amp;tt_year=<?= urlencode((string) $obj['academic_year']) ?>&amp;tt_dept=<?= urlencode((string) $obj['department']) ?>&amp;tt_sem=<?= (int) $obj['semester'] ?>&amp;tt_div=<?= urlencode((string) $obj['division']) ?>">Edit</a>
-                                    <form method="POST" action="?tab=timetables&amp;<?= $qs ?>" onsubmit="return confirm('Delete timetable <?= htmlspecialchars((string) $k, ENT_QUOTES, 'UTF-8') ?>?');">
+                                    <form method="POST" action="?tab=timetables&amp;<?= $qs ?>" data-confirm="Delete timetable <?= htmlspecialchars((string) $k, ENT_QUOTES, 'UTF-8') ?>?">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="action" value="tt_delete">
                                         <input type="hidden" name="tt_key" value="<?= htmlspecialchars((string) $k, ENT_QUOTES, 'UTF-8') ?>">
@@ -1179,7 +1179,7 @@ function renderAdminExamSeatingTab(array $depts, array $students, array $academi
                                             <input type="hidden" name="room_id" value="<?= htmlspecialchars((string) $rm['id'], ENT_QUOTES, 'UTF-8') ?>">
                                             <button type="submit" class="btn btn-secondary btn-sm"><?= !empty($rm['available']) ? 'Disable' : 'Enable' ?></button>
                                         </form>
-                                        <form method="POST" action="?tab=exams<?= $exQs ?>" onsubmit="return confirm('Remove hall <?= htmlspecialchars((string) $rm['room_code'], ENT_QUOTES, 'UTF-8') ?>?');">
+                                        <form method="POST" action="?tab=exams<?= $exQs ?>" data-confirm="Remove hall <?= htmlspecialchars((string) $rm['room_code'], ENT_QUOTES, 'UTF-8') ?>?">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="action" value="room_delete">
                                             <input type="hidden" name="return_tab" value="exams">
@@ -1214,7 +1214,7 @@ function renderAdminExamSeatingTab(array $depts, array $students, array $academi
                             <td class="col-actions">
                                 <div class="action-group">
                                     <a class="btn btn-primary btn-sm" href="?tab=exams&amp;exam=<?= urlencode($uid) ?>">Manage / Generate</a>
-                                    <form method="POST" action="?tab=exams" onsubmit="return confirm('Delete this examination?');">
+                                    <form method="POST" action="?tab=exams" data-confirm="Delete this examination?">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="action" value="exam_delete">
                                         <input type="hidden" name="exam_uid" value="<?= htmlspecialchars($uid, ENT_QUOTES, 'UTF-8') ?>">

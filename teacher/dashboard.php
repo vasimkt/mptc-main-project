@@ -870,8 +870,6 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                                 <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                                             </form>
                                         <?php endif; ?>
-                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                        </form>
                                     </div>
                                 </article>
                             <?php endforeach; ?>
@@ -1249,7 +1247,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                         <td class="col-actions">
                                             <div class="action-group">
                                                 <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_sub=<?= urlencode((string) ($dsItem['code'] ?? '')) ?>&amp;edit_sem=<?= $dsSem ?>">Edit</a>
-                                                <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete subject <?= htmlspecialchars((string) ($dsItem['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                <form method="POST" action="?tab=structure" data-confirm="Delete subject <?= htmlspecialchars((string) ($dsItem['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_subject">
                                                     <input type="hidden" name="department" value="<?= htmlspecialchars($manageDept, ENT_QUOTES, 'UTF-8') ?>">
@@ -1501,7 +1499,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                         <td class="col-actions">
                                             <div class="action-group">
                                                 <a class="btn btn-secondary btn-sm" href="?tab=structure&amp;edit_lab=<?= urlencode((string) ($lb['id'] ?? '')) ?>">Edit</a>
-                                                <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete lab <?= htmlspecialchars((string) ($lb['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                <form method="POST" action="?tab=structure" data-confirm="Delete lab <?= htmlspecialchars((string) ($lb['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_lab">
                                                     <input type="hidden" name="lab_id" value="<?= htmlspecialchars((string) ($lb['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
@@ -1631,7 +1629,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                                         <input type="hidden" name="staff_id" value="<?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                                         <button type="submit" class="btn btn-secondary btn-sm"><?= ($dt['active'] ?? true) ? 'Disable' : 'Enable' ?></button>
                                                     </form>
-                                                    <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete faculty <?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                    <form method="POST" action="?tab=structure" data-confirm="Delete faculty <?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?">
                                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                         <input type="hidden" name="action" value="delete_faculty">
                                                         <input type="hidden" name="staff_id" value="<?= htmlspecialchars((string) ($dt['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
@@ -1724,7 +1722,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                                                     <input type="hidden" name="reg_no" value="<?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                                     <button type="submit" class="btn btn-secondary btn-sm"><?= ($ds['active'] ?? true) ? 'Disable' : 'Enable' ?></button>
                                                 </form>
-                                                <form method="POST" action="?tab=structure" onsubmit="return confirm('Delete student <?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                <form method="POST" action="?tab=structure" data-confirm="Delete student <?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_student">
                                                     <input type="hidden" name="reg_no" value="<?= htmlspecialchars((string) ($ds['reg_no'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
@@ -1760,7 +1758,7 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
                         </select>
                     </div>
                     <div style="display:flex; align-items:flex-end;">
-                        <button type="submit" class="btn btn-primary" onclick="return confirm('Promote selected semester cohort in <?= htmlspecialchars($manageDept, ENT_QUOTES, 'UTF-8') ?>?');">Promote Cohort</button>
+                        <button type="submit" class="btn btn-primary" data-confirm="Promote selected semester cohort in <?= htmlspecialchars($manageDept, ENT_QUOTES, 'UTF-8') ?>?">Promote Cohort</button>
                     </div>
                 </form>
             </section>
@@ -1969,6 +1967,16 @@ $initials = strtoupper(substr($displayName, 0, 1)) ?: 'F';
     <script src="../assets/portal-ui.js?v=<?= @filemtime(__DIR__ . '/../assets/portal-ui.js') ?: '2' ?>" defer></script>
     <script nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
     (() => {
+        // Confirmation dialogs (CSP-safe replacement for inline onsubmit handlers)
+        document.addEventListener('submit', (event) => {
+            const form = event.target;
+            const btn = event.submitter;
+            const msg = (btn && btn.dataset && btn.dataset.confirm)
+                || (form instanceof HTMLFormElement ? form.dataset.confirm : '');
+            if (msg && !window.confirm(msg)) {
+                event.preventDefault();
+            }
+        }, true);
         const presentBoxes = Array.from(document.querySelectorAll('.att-present-cb'));
         const counter = document.getElementById('att-live-counter');
         const checkAll = document.getElementById('btn-check-all');

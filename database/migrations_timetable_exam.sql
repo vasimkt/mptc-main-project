@@ -1,7 +1,8 @@
 -- Migration: Advanced Timetable Management & Automated Examination Seating Arrangement
--- Compatible with MySQL 8.0+ / MariaDB 10.4+ (`mptc_vadakara`)
-
-USE mptc_vadakara;
+-- Compatible with MySQL 8.0+ / MariaDB 10.4+.
+-- Run this only if you are upgrading an OLD database. New installs get all of
+-- this automatically from database/schema.sql. Select your target database
+-- first (the app's default is `mptc_vadakara`).
 
 -- ====================== ACADEMIC YEARS ======================
 CREATE TABLE IF NOT EXISTS academic_years (
@@ -209,7 +210,27 @@ CREATE TABLE IF NOT EXISTS examination_audit_logs (
     FOREIGN KEY (examination_id) REFERENCES examinations(id) ON DELETE CASCADE
 );
 
--- Safe idempotent column additions for existing deployments
-ALTER TABLE timetable_periods
-    ADD COLUMN IF NOT EXISTS start_time VARCHAR(10) NULL AFTER period_no,
-    ADD COLUMN IF NOT EXISTS end_time VARCHAR(10) NULL AFTER start_time;
+-- Safe idempotent column additions for existing deployments.
+-- `ADD COLUMN IF NOT EXISTS` is MariaDB-only, so use information_schema checks
+-- which work on both MySQL 8+ and MariaDB 10.4+.
+SET @add_start := (
+    SELECT IF(COUNT(*) = 0,
+        'ALTER TABLE timetable_periods ADD COLUMN start_time VARCHAR(10) NULL AFTER period_no',
+        'SELECT 1')
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'timetable_periods' AND column_name = 'start_time'
+);
+PREPARE stmt_start FROM @add_start;
+EXECUTE stmt_start;
+DEALLOCATE PREPARE stmt_start;
+
+SET @add_end := (
+    SELECT IF(COUNT(*) = 0,
+        'ALTER TABLE timetable_periods ADD COLUMN end_time VARCHAR(10) NULL AFTER start_time',
+        'SELECT 1')
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'timetable_periods' AND column_name = 'end_time'
+);
+PREPARE stmt_end FROM @add_end;
+EXECUTE stmt_end;
+DEALLOCATE PREPARE stmt_end;

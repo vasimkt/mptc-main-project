@@ -100,8 +100,7 @@ $csrf = getCsrfToken();
             </form>
 
             <div class="demo-box">
-                <strong>Starter Admin Account:</strong> Username <code>admin</code> • Password <code>Admin@Mptc2026</code><br>
-                Change this default password inside the <strong>Security</strong> tab after signing in.
+                <strong>Admin Access:</strong> Sign in with the administrator username and password configured for this college installation.
             </div>
 
             <div class="auth-links">

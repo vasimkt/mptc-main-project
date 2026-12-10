@@ -518,7 +518,7 @@ function renderInternalsAndExamsPanels(array $student, array $analytics, array $
     ?>
     <section class="panel" aria-labelledby="internal-table-heading">
         <h2 class="panel-title" id="internal-table-heading">Internal Assessment Mark Sheet</h2>
-        <p class="panel-sub">Total Internal = Series 1 (/20) + Series 2 (/20) + Assignment (/10) + Attendance Mark (/5) = out of 55.</p>
+        <p class="panel-sub">Total Internal = Test (/20) + Assignment (/10) + Schematic (/10) + Attendance Mark (/5) = out of 50.</p>
         <div class="table-wrapper" tabindex="0" role="region" aria-label="Internal assessment results">
             <table class="portal-table">
                 <thead>
@@ -529,31 +529,26 @@ function renderInternalsAndExamsPanels(array $student, array $analytics, array $
                         <th scope="col">Series 2 (/20)</th>
                         <th scope="col">Assignment (/10)</th>
                         <th scope="col">Attendance (/5)</th>
-                        <th scope="col">Total (/55)</th>
+                        <th scope="col">Total (/50)</th>
                         <th scope="col">Eligibility</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($subjectsList as $sub):
                         $m = $stuInternals[$sub['code']] ?? ['series1' => 0, 'series2' => 0, 'assignment' => 0];
-                        $subPct = 0.0;
-                        foreach ($analytics['subject_stats'] as $ss) {
-                            if ($ss['code'] === $sub['code']) {
-                                $subPct = $ss['pct'];
-                                break;
-                            }
-                        }
-                        $subAttMark = calculateAttendanceMarks($subPct);
-                        $total = (int) $m['series1'] + (int) $m['series2'] + (int) $m['assignment'] + $subAttMark['marks'];
+                        // Single source of truth: same calculation the faculty marks-entry screen uses.
+                        $asmt = computeStudentSubjectAssessment($student, (string) $sub['code'], $academics, $analytics);
+                        $subPct = (float) $asmt['attendance_pct'];
+                        $total = (float) $asmt['internal'];
                     ?>
                         <tr>
                             <td><strong><?= htmlspecialchars($sub['code'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                             <td><?= htmlspecialchars($sub['name'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><?= (int) $m['series1'] ?></td>
-                            <td><?= (int) $m['series2'] ?></td>
-                            <td><?= (int) $m['assignment'] ?></td>
-                            <td><?= $subAttMark['marks'] ?> (<?= number_format($subPct, 0) ?>%)</td>
-                            <td><strong><?= $total ?> / 55</strong></td>
+                            <td><?= htmlspecialchars((string) ($m['series1'] ?? 0), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars((string) ($m['series2'] ?? 0), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars((string) ($m['assignment'] ?? 0), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars((string) $asmt['attendance_mark'], ENT_QUOTES, 'UTF-8') ?> (<?= number_format($subPct, 0) ?>%)</td>
+                            <td><strong><?= number_format($total, 1) ?> / 50</strong></td>
                             <td>
                                 <span class="badge <?= $subPct >= 75 ? 'badge-p' : 'badge-a' ?>">
                                     <?= $subPct >= 75 ? 'Eligible' : 'Att. Shortage' ?>

@@ -7,12 +7,20 @@ export default function Preloader() {
   const [visible, setVisible] = useState(() => {
     if (typeof window === 'undefined') return false;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    return !window.sessionStorage.getItem('mptc_intro_seen');
+    try {
+      return !window.sessionStorage.getItem('mptc_intro_seen');
+    } catch {
+      return true; // storage blocked (privacy mode / sandboxed iframe)
+    }
   });
 
   useEffect(() => {
     if (!visible) return undefined;
-    window.sessionStorage.setItem('mptc_intro_seen', '1');
+    try {
+      window.sessionStorage.setItem('mptc_intro_seen', '1');
+    } catch {
+      // Ignore blocked storage - the preloader just shows once per page load.
+    }
     const timer = window.setTimeout(() => setVisible(false), prefersReduced ? 100 : 550);
     return () => window.clearTimeout(timer);
   }, [visible, prefersReduced]);

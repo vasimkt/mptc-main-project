@@ -412,6 +412,141 @@ function defaultBatchesSeed(): array
 }
 
 /**
+ * Fill any missing academic structures without overwriting existing data.
+ * Pure: takes the current store value and returns the ensured value, so it can
+ * run inside storeUpdate() under an exclusive lock without lost updates.
+ */
+function ensureAcademicsStructure(array $acad): array
+{
+    if (empty($acad['departments']) || !is_array($acad['departments'])) {
+        $acad['departments'] = defaultDepartmentsCatalog();
+    }
+
+    $defaults = getDefaultMptcCurriculum();
+    if (empty($acad['subjects']) || !is_array($acad['subjects'])) {
+        $acad['subjects'] = $defaults;
+    } else {
+        foreach ($defaults as $dCode => $items) {
+            if (empty($acad['subjects'][$dCode])) {
+                $acad['subjects'][$dCode] = $items;
+            }
+        }
+    }
+
+    if (empty($acad['classes']) || !is_array($acad['classes'])) {
+        $acad['classes'] = [];
+        foreach (array_keys($acad['departments']) as $dCode) {
+            for ($s = 1; $s <= 6; $s++) {
+                $cId = makeClassId($dCode, $s);
+                $acad['classes'][$cId] = [
+                    'id' => $cId,
+                    'department' => $dCode,
+                    'semester' => $s,
+                    'semester_label' => 'Semester ' . $s,
+                    'year_label' => formatSemesterAndYear($s),
+                    'tutor_staff_id' => '',
+                    'academic_year' => '2026-2027',
+                ];
+            }
+        }
+        // Connect existing tutors from users store
+        $usersNow = storeRead('users', ['teachers' => []]);
+        foreach ($usersNow['teachers'] ?? [] as $tch) {
+            $roleNorm = normalizeFacultyRole((string) ($tch['role'] ?? $tch['designation'] ?? ''));
+            $tDept = normalizeDeptCode((string) ($tch['department'] ?? ''));
+            $tSem = parseSemesterNumber((string) ($tch['assigned_class'] ?? ''));
+            if ($roleNorm === 'Class Tutor' && $tDept !== '' && $tSem >= 1 && $tSem <= 6) {
+                $cId = makeClassId($tDept, $tSem);
+                if (isset($acad['classes'][$cId]) && empty($acad['classes'][$cId]['tutor_staff_id'])) {
+                    $acad['classes'][$cId]['tutor_staff_id'] = (string) ($tch['staff_id'] ?? '');
+                }
+            }
+        }
+    }
+
+    if (empty($acad['batches']) || !is_array($acad['batches'])) {
+        $acad['batches'] = defaultBatchesSeed();
+    }
+
+    if (empty($acad['labs']) || !is_array($acad['labs'])) {
+        $acad['labs'] = defaultLabsSeed();
+    }
+
+    if (!isset($acad['teacher_assignments']) || !is_array($acad['teacher_assignments'])) {
+        $acad['teacher_assignments'] = [];
+        $usersNow = storeRead('users', ['teachers' => []]);
+        foreach ($usersNow['teachers'] ?? [] as $tch) {
+            $sid = (string) ($tch['staff_id'] ?? '');
+            $tDept = normalizeDeptCode((string) ($tch['department'] ?? 'CT'));
+            $tSem = parseSemesterNumber((string) ($tch['assigned_class'] ?? ''));
+            if ($tSem <= 0) {
+                $tSem = 6;
+            }
+            $subs = is_array($tch['subjects'] ?? null) ? $tch['subjects'] : [];
+            if (empty($subs) && !empty($acad['subjects'][$tDept])) {
+                $semSubs = array_values(array_filter(
+                    $acad['subjects'][$tDept],
+                    static fn($x) => (int) ($x['semester'] ?? 0) === $tSem
+                ));
+                if (!empty($semSubs)) {
+                    $subs = [(string) $semSubs[0]['code']];
+                    if (isset($semSubs[1])) {
+                        $subs[] = (string) $semSubs[1]['code'];
+                    }
+                }
+            }
+            foreach ($subs as $subCode) {
+                $subMeta = findSubjectMeta($tDept, (string) $subCode, $acad);
+                $subSem = (int) ($subMeta['semester'] ?? $tSem);
+                $acad['teacher_assignments'][] = [
+                    'id' => 'ta-' . substr(md5($sid . '|' . $tDept . '|' . $subSem . '|' . $subCode), 0, 8),
+                    'staff_id' => $sid,
+                    'department' => $tDept,
+                    'semester' => $subSem > 0 ? $subSem : $tSem,
+                    'class_id' => makeClassId($tDept, $subSem > 0 ? $subSem : $tSem),
+                    'subject_code' => strtoupper(trim((string) $subCode)),
+                    'batch' => 'ALL',
+                    'assigned_by' => 'System Seed',
+                    'created_at' => date('c'),
+                ];
+            }
+        }
+    }
+
+    if (empty($acad['timetables']) || !is_array($acad['timetables'])) {
+        $timetables = [];
+        foreach ($acad['subjects'] as $dept => $subs) {
+            if (count($subs) < 5) {
+                continue;
+            }
+            $timetables[$dept] = [
+                '1' => [$subs[0]['code'], $subs[1]['code'], $subs[2]['code'], $subs[3]['code'], $subs[4]['code'], $subs[4]['code']],
+                '2' => [$subs[2]['code'], $subs[0]['code'], $subs[3]['code'], $subs[1]['code'], $subs[1]['code'], $subs[4]['code']],
+                '3' => [$subs[3]['code'], $subs[2]['code'], $subs[0]['code'], $subs[4]['code'], $subs[4]['code'], $subs[1]['code']],
+                '4' => [$subs[1]['code'], $subs[3]['code'], $subs[2]['code'], $subs[0]['code'], $subs[3]['code'], $subs[4]['code']],
+                '5' => [$subs[0]['code'], $subs[1]['code'], $subs[3]['code'], $subs[2]['code'], $subs[2]['code'], $subs[0]['code']],
+            ];
+        }
+        $acad['timetables'] = $timetables;
+    }
+
+    if (!isset($acad['attendance'])) {
+        $acad['attendance'] = [];
+    }
+    if (!isset($acad['attendance_sessions'])) {
+        $acad['attendance_sessions'] = [];
+    }
+    if (!isset($acad['internals'])) {
+        $acad['internals'] = [];
+    }
+    if (!isset($acad['exams'])) {
+        $acad['exams'] = [];
+    }
+
+    return $acad;
+}
+
+/**
  * Ensure initial academic records, relational structure, users, materials, and lesson plans exist.
  * Non-destructive: preserves all existing students, teachers, attendance, and marks.
  */
@@ -460,23 +595,30 @@ function ensureSeedData(): void
         unset($stu);
 
         if ($needsUserUpdate) {
-            storeUpdate('users', static function (array $u) use ($existingStudents): array {
-                $u['students'] = $existingStudents;
+            // Re-check on the locked value: never replace collections read earlier,
+            // otherwise a concurrent student/attendance write would be lost.
+            storeUpdate('users', static function (array $u): array {
                 if (!isset($u['teachers']) || !is_array($u['teachers'])) {
                     $u['teachers'] = [];
                 }
                 if (!isset($u['parents']) || !is_array($u['parents'])) {
                     $u['parents'] = [];
                 }
+                $u['students'] = is_array($u['students'] ?? null) ? $u['students'] : [];
+                foreach ($u['students'] as &$stu) {
+                    if (!isset($stu['batch']) || $stu['batch'] === '') {
+                        $stu['batch'] = 'B1';
+                    }
+                }
+                unset($stu);
                 return $u;
             });
         }
     }
 
-    // Ensure academics relational structures exist without erasing existing data
-    $acadExists = is_file(storePath('academics'));
-    $acad = $acadExists ? storeRead('academics', []) : [];
-    $needsAcadWrite = !$acadExists;
+    // Ensure academics relational structures exist without erasing existing data.
+    $acad = storeRead('academics', []);
+    $needsAcadWrite = !is_file(storePath('academics')) || ensureAcademicsStructure($acad) !== $acad;
 
     if (empty($acad['departments']) || !is_array($acad['departments'])) {
         $acad['departments'] = defaultDepartmentsCatalog();
@@ -616,7 +758,10 @@ function ensureSeedData(): void
     }
 
     if ($needsAcadWrite) {
-        storeWrite('academics', $acad);
+        // Apply on the locked value so concurrent attendance/marks writes survive.
+        storeUpdate('academics', static function (array $current): array {
+            return ensureAcademicsStructure($current);
+        });
     }
 
     if (!is_file(storePath('materials'))) {
@@ -812,7 +957,13 @@ function getTeacherAssignedAssignments(array $teacher, ?array $academics = null)
         ];
     }
 
-    // Fallback: include any legacy subjects array on the teacher record
+    // Fallback: include legacy subjects[] entries ONLY when no explicit
+    // assignment exists for the same department/semester/subject. Otherwise a
+    // batch-specific assignment (e.g. B1) would be widened to the whole class.
+    $explicitSubjects = [];
+    foreach ($assignments as $asg) {
+        $explicitSubjects[$asg['department'] . '|' . (int) $asg['semester'] . '|' . strtoupper((string) $asg['subject_code'])] = true;
+    }
     $fallbackSem = parseSemesterNumber((string) ($teacher['assigned_class'] ?? ''));
     foreach ((array) ($teacher['subjects'] ?? []) as $subCode) {
         $code = strtoupper(trim((string) $subCode));
@@ -821,6 +972,9 @@ function getTeacherAssignedAssignments(array $teacher, ?array $academics = null)
         }
         $meta = findSubjectMeta($tDept, $code, $academics);
         $sem = (int) ($meta['semester'] ?? ($fallbackSem > 0 ? $fallbackSem : 6));
+        if (isset($explicitSubjects["{$tDept}|{$sem}|{$code}"])) {
+            continue;
+        }
         $key = "{$tDept}|{$sem}|{$code}|ALL";
         if (isset($seen[$key])) {
             continue;
@@ -1554,7 +1708,12 @@ function buildStudentAttendanceAnalytics(array $student, array $academics): arra
         if (!is_array($periods)) {
             continue;
         }
-        $dow = (string) (new DateTimeImmutable($dateStr))->format('N');
+        // Ignore malformed legacy date keys instead of crashing the whole portal.
+        $dateObj = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $dateStr);
+        if (!$dateObj || $dateObj->format('Y-m-d') !== (string) $dateStr) {
+            continue;
+        }
+        $dow = $dateObj->format('N');
         $daySlots = $timetable[$dow] ?? [];
         $dayPresent = 0;
         $dayTotal = 0;

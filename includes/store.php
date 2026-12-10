@@ -49,8 +49,9 @@ function storeRead(string $name, array $default = []): array
 function storeWrite(string $name, array $data): bool
 {
     $dir = __DIR__ . '/../data';
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0750, true);
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+        error_log('[MPTC Store] Data directory is not writable: ' . $dir);
+        return false;
     }
 
     $path = storePath($name);
@@ -58,6 +59,7 @@ function storeWrite(string $name, array $data): bool
 
     $fp = @fopen($path, 'cb');
     if (!$fp) {
+        error_log('[MPTC Store] Cannot open for writing: ' . $path);
         return false;
     }
 
@@ -68,7 +70,12 @@ function storeWrite(string $name, array $data): bool
         $written = fwrite($fp, $payload);
         fflush($fp);
         flock($fp, LOCK_UN);
-        $ok = ($written !== false);
+        $ok = ($written !== false && $written === strlen($payload));
+        if (!$ok) {
+            error_log('[MPTC Store] Incomplete write: ' . $path);
+        }
+    } else {
+        error_log('[MPTC Store] Could not lock for writing: ' . $path);
     }
     fclose($fp);
     return $ok;
@@ -80,13 +87,15 @@ function storeWrite(string $name, array $data): bool
 function storeUpdate(string $name, callable $callback, array $default = []): array
 {
     $dir = __DIR__ . '/../data';
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0750, true);
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+        error_log('[MPTC Store] Data directory is not writable: ' . $dir);
+        return $default;
     }
 
     $path = storePath($name);
     $fp = @fopen($path, 'c+b');
     if (!$fp) {
+        error_log('[MPTC Store] Cannot open for update: ' . $path);
         return $default;
     }
 
@@ -107,9 +116,14 @@ function storeUpdate(string $name, callable $callback, array $default = []): arr
         $payload = STORE_GUARD . json_encode($updated, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         ftruncate($fp, 0);
         rewind($fp);
-        fwrite($fp, $payload);
+        $written = fwrite($fp, $payload);
         fflush($fp);
         flock($fp, LOCK_UN);
+        if ($written === false || $written !== strlen($payload)) {
+            error_log('[MPTC Store] Incomplete update write: ' . $path);
+        }
+    } else {
+        error_log('[MPTC Store] Could not lock for update: ' . $path);
     }
     fclose($fp);
     return $updated;

@@ -298,9 +298,17 @@ function loadTimetableStore(): array
         'timetables' => [],
     ];
     $store = storeRead('timetables_v2', []);
-    if (empty($store) || empty($store['periods'])) {
+    // Only create the file when it truly does not exist. A corrupt or partial
+    // store must be merged with defaults, never replaced (that would destroy
+    // every timetable and publish state).
+    if (!is_file(storePath('timetables_v2'))) {
         storeWrite('timetables_v2', $default);
         return $default;
+    }
+    foreach ($default as $key => $value) {
+        if (!isset($store[$key]) || (is_array($store[$key]) && $store[$key] === [] && is_array($value) && $value !== [])) {
+            $store[$key] = $value;
+        }
     }
     if (empty($store['academic_years'])) {
         $store['academic_years'] = ['2026-2027'];
@@ -835,14 +843,15 @@ function deleteMasterTimetable(string $key): void
 /**
  * Determine current day, active period number, remaining minutes, and period timeline from live clock.
  */
-function getLiveClockPeriodState(array $ttStore, ?DateTimeImmutable $now = null): array
+function getLiveClockPeriodState(array $ttStore, ?DateTimeImmutable $now = null, int $studyYear = 0): array
 {
     $now = $now ?? new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata'));
     $dow = (int) $now->format('N');
     $nowMin = ((int) $now->format('H') * 60) + (int) $now->format('i');
     $workingDays = $ttStore['working_days'] ?? [1, 2, 3, 4, 5];
-    $periods = $ttStore['periods'] ?? ttDefaultPeriodSlots();
-    $breaks = $ttStore['breaks'] ?? [];
+    $effective = getEffectivePeriodsAndBreaks($ttStore, $studyYear);
+    $periods = $effective['periods'];
+    $breaks = $effective['breaks'];
     ksort($periods, SORT_NUMERIC);
 
     $isWorkingDay = in_array($dow, $workingDays, true);
@@ -1295,13 +1304,15 @@ function getHODDepartmentTimetableBundle(string $deptCode, array $users, array $
 /**
  * Student Published Class Timetable (Daily, Weekly, Monthly).
  */
-function getStudentPublishedTimetable(string $deptCode, int $sem, string $division = 'A', string $yearMonth = ''): array
+function getStudentPublishedTimetable(string $deptCode, int $sem, string $division = 'A', string $yearMonth = '', string $batchCode = ''): array
 {
     $normDept = normalizeDeptCode($deptCode);
     $div = strtoupper(trim($division)) ?: 'A';
     $ttStore = loadTimetableStore();
     $year = $ttStore['active_year'] ?? '2026-2027';
-    $periods = $ttStore['periods'] ?? ttDefaultPeriodSlots();
+    $studyYear = formatStudyYearNumber($sem);
+    $effective = getEffectivePeriodsAndBreaks($ttStore, $studyYear);
+    $periods = $effective['periods'];
     $workingDays = $ttStore['working_days'] ?? [1, 2, 3, 4, 5];
     ksort($periods, SORT_NUMERIC);
 
@@ -1310,12 +1321,26 @@ function getStudentPublishedTimetable(string $deptCode, int $sem, string $divisi
     $isPublished = $ttObj && (($ttObj['status'] ?? 'draft') === 'published');
 
     $weekly = [];
+    $wantedBatch = strtoupper(trim($batchCode));
     foreach ($workingDays as $d) {
         $weekly[$d] = [];
         if ($isPublished) {
             foreach ($ttObj['slots'][(string) $d] ?? [] as $pStr => $entries) {
                 $p = (int) $pStr;
-                $first = $entries[0] ?? null;
+                // Parallel lab batches share one period slot: pick the entry of
+                // this student's batch first, then "ALL", then the first entry.
+                $chosen = null;
+                $fallbackAll = null;
+                foreach ((array) $entries as $entry) {
+                    $eBatch = strtoupper(trim((string) ($entry['batch'] ?? 'ALL'))) ?: 'ALL';
+                    if ($wantedBatch !== '' && $wantedBatch !== 'ALL' && $eBatch === $wantedBatch && $chosen === null) {
+                        $chosen = $entry;
+                    }
+                    if ($eBatch === 'ALL' && $fallbackAll === null) {
+                        $fallbackAll = $entry;
+                    }
+                }
+                $first = $chosen ?? $fallbackAll ?? ($entries[0] ?? null);
                 if ($first) {
                     $slotInfo = $periods[(string) $p] ?? ['start' => '', 'end' => ''];
                     $weekly[$d][$p] = [
@@ -1334,8 +1359,8 @@ function getStudentPublishedTimetable(string $deptCode, int $sem, string $divisi
         }
     }
 
-    $clock = getLiveClockPeriodState($ttStore);
-    $breaks = $ttStore['breaks'] ?? [];
+    $clock = getLiveClockPeriodState($ttStore, null, $studyYear);
+    $breaks = $effective['breaks'];
     return [
         'published' => $isPublished,
         'academic_year' => $year,

@@ -2,6 +2,8 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/academics.php';
 require_once __DIR__ . '/../includes/portal_timetable_exam_ui.php';
+require_once __DIR__ . '/../includes/portal_components.php';
+require_once __DIR__ . '/../includes/db_sync.php';
 
 ensureSeedData();
 $auth = requireAuth('student', '../login/student-login.php');
@@ -29,8 +31,11 @@ $deptCode = normalizeDeptCode((string) ($student['department'] ?? 'CT'));
 $academics = storeRead('academics', []);
 $depts = getDepartmentNames($academics);
 $deptName = $depts[$deptCode] ?? $deptCode;
-$semLabel = trim((string) ($student['semester'] ?? 'Semester 6'));
-$semNum = parseSemesterNumber($semLabel) ?: 6;
+$semLabel = trim((string) ($student['semester'] ?? ''));
+$semNum = parseSemesterNumber($semLabel);
+if ($semNum < 1) {
+    $semNum = 1; // neutral fallback instead of silently pretending to be a final-year student
+}
 $batchCode = strtoupper(trim((string) ($student['batch'] ?? 'B1'))) ?: 'B1';
 $classId = makeClassId($deptCode, $semNum);
 
@@ -110,6 +115,58 @@ if (!in_array($tab, $validTabs, true)) {
 $csrf = getCsrfToken();
 $flashSuccess = '';
 $flashError = '';
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '') === 'change_own_password') {
+    $tab = 'profile';
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+        $flashError = 'Security token mismatch. Please refresh and try again.';
+    } else {
+        $currentPw = (string) ($_POST['current_password'] ?? '');
+        $newPw = (string) ($_POST['new_password'] ?? '');
+        $confirmPw = (string) ($_POST['confirm_password'] ?? '');
+        if ($currentPw === '' || strlen($newPw) < 8) {
+            $flashError = 'Enter your current password and a new password (min 8 characters).';
+        } elseif ($newPw !== $confirmPw) {
+            $flashError = 'New password and confirmation do not match.';
+        } else {
+            $errMsg = '';
+            $syncedStu = null;
+            $newHash = password_hash($newPw, PASSWORD_DEFAULT);
+            storeUpdate('users', static function (array $u) use ($regNo, $currentPw, $newHash, &$errMsg, &$syncedStu): array {
+                foreach ($u['students'] ?? [] as &$s) {
+                    if (strcasecmp((string) ($s['reg_no'] ?? ''), $regNo) === 0) {
+                        if (!password_verify($currentPw, (string) ($s['password_hash'] ?? ''))) {
+                            $errMsg = 'Current password is incorrect.';
+                            return $u;
+                        }
+                        $s['password_hash'] = $newHash;
+                        $syncedStu = $s;
+                        break;
+                    }
+                }
+                unset($s);
+                if (!$syncedStu && $errMsg === '') {
+                    $errMsg = 'Student account record could not be verified.';
+                }
+                return $u;
+            });
+            if ($errMsg !== '') {
+                $flashError = $errMsg;
+            } else {
+                dbRunSync(static function (PDO $pdo) use ($syncedStu, $newHash): void {
+                    dbSyncStudent($pdo, $syncedStu);
+                    dbUpdateStudentPassword($pdo, (string) ($syncedStu['reg_no'] ?? ''), $newHash);
+                });
+                if (!headers_sent() && session_status() === PHP_SESSION_ACTIVE) {
+                    session_regenerate_id(true);
+                    rotateCsrfToken();
+                }
+                $csrf = getCsrfToken();
+                $flashSuccess = 'Your password has been updated.';
+            }
+        }
+    }
+}
 
 if (!function_exists('safeCsvCell')) {
     function safeCsvCell(string $val): string
@@ -805,7 +862,7 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
             $stuDiv = strtoupper(trim((string) ($student['division'] ?? 'A'))) ?: 'A';
             $sView = in_array($_GET['sview'] ?? '', ['daily', 'weekly', 'monthly'], true) ? $_GET['sview'] : 'weekly';
             $sYm = trim((string) ($_GET['ym'] ?? date('Y-m')));
-            $pubTT = getStudentPublishedTimetable($deptCode, $semNum, $stuDiv, $sYm);
+            $pubTT = getStudentPublishedTimetable($deptCode, $semNum, $stuDiv, $sYm, $batchCode);
             $dayNames = ttDayNames();
             $clk = $pubTT['clock'];
         ?>
@@ -1306,6 +1363,14 @@ $initials = strtoupper(substr($stuName, 0, 1)) ?: 'S';
                     </div>
                 </div>
             </section>
+
+            <?php renderSelfChangePasswordPanel([
+                'id_prefix' => 'stu-self-pw',
+                'heading' => 'Change My Password',
+                'form_action_url' => '?tab=profile',
+                'action_name' => 'change_own_password',
+                'csrf' => $csrf,
+            ]); ?>
         <?php endif; ?>
         </main>
     </div>

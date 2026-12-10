@@ -1,7 +1,9 @@
-CREATE DATABASE IF NOT EXISTS mptc_vadakara
-CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
-USE mptc_vadakara;
+-- Portable schema for MPTC Vadakara.
+-- The application connects to the configured database (default: mptc_vadakara)
+-- and creates these tables automatically. For manual phpMyAdmin imports,
+-- create/select the target database first, then import this file.
+-- No `CREATE DATABASE` / `USE` statements here on purpose: they would
+-- override a custom database name configured through MPTC_DB_NAME/config.php.
 
 -- ====================== DEPARTMENTS ======================
 CREATE TABLE IF NOT EXISTS departments (
@@ -328,6 +330,8 @@ CREATE TABLE IF NOT EXISTS timetable_periods (
     academic_year   VARCHAR(20) NOT NULL,
     day_of_week     TINYINT UNSIGNED NOT NULL,
     period_no       TINYINT UNSIGNED NOT NULL,
+    start_time      VARCHAR(10) NULL,
+    end_time        VARCHAR(10) NULL,
     batch_code      VARCHAR(15) NOT NULL DEFAULT 'ALL',
     subject_id      INT UNSIGNED NOT NULL,
     teacher_id      INT UNSIGNED NOT NULL,
@@ -457,4 +461,57 @@ CREATE TABLE IF NOT EXISTS public_enquiries (
     topic        VARCHAR(120) NOT NULL DEFAULT 'General Enquiry',
     message      TEXT         NOT NULL,
     created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ====================== NOTICES / MESSAGES ======================
+CREATE TABLE IF NOT EXISTS notices (
+    id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    author_user_id     INT UNSIGNED NOT NULL,
+    department_id      INT UNSIGNED NULL,
+    target_semester    TINYINT UNSIGNED NULL,
+    target_student_id  INT UNSIGNED NULL,
+    category           VARCHAR(60)  NOT NULL DEFAULT 'Academic Update',
+    title              VARCHAR(150) NOT NULL,
+    message            TEXT         NOT NULL,
+    created_at         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_notice_author (author_user_id, created_at),
+    INDEX idx_notice_student (target_student_id, created_at),
+    FOREIGN KEY (author_user_id)    REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (department_id)     REFERENCES departments(id) ON DELETE SET NULL,
+    FOREIGN KEY (target_student_id) REFERENCES students(id) ON DELETE CASCADE
+);
+
+-- ====================== LEAVE REQUESTS ======================
+CREATE TABLE IF NOT EXISTS leave_requests (
+    id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    requester_user_id  INT UNSIGNED NOT NULL,
+    role               VARCHAR(20)  NOT NULL DEFAULT 'student',
+    department_id      INT UNSIGNED NULL,
+    from_date          DATE         NOT NULL,
+    to_date            DATE         NOT NULL,
+    leave_type         VARCHAR(60)  NOT NULL DEFAULT 'Leave Request',
+    reason             VARCHAR(500) NOT NULL DEFAULT '',
+    status             ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending',
+    created_at         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_leave_requester (requester_user_id, from_date),
+    FOREIGN KEY (requester_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (department_id)     REFERENCES departments(id) ON DELETE SET NULL
+);
+
+-- ====================== PARENT -> STUDENT LINK ======================
+CREATE TABLE IF NOT EXISTS parent_student (
+    parent_user_id  INT UNSIGNED NOT NULL,
+    student_id      INT UNSIGNED NOT NULL,
+    relationship    VARCHAR(40)  NOT NULL DEFAULT 'Parent',
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (parent_user_id, student_id),
+    FOREIGN KEY (parent_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id)     REFERENCES students(id) ON DELETE CASCADE
+);
+
+-- ====================== SCHEMA VERSION META ======================
+CREATE TABLE IF NOT EXISTS schema_meta (
+    meta_key    VARCHAR(50)  NOT NULL PRIMARY KEY,
+    meta_value  VARCHAR(255) NOT NULL,
+    updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );

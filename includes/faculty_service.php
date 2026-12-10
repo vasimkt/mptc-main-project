@@ -8,6 +8,39 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/academics.php';
 require_once __DIR__ . '/timetable_service.php';
 
+/**
+ * Check whether the logged-in faculty member may manage (edit / delete /
+ * enable-disable) another faculty account. Targets with equal or higher
+ * priority are protected, mirroring the password-reset authority rules.
+ */
+function canManageTargetFaculty(array $actor, array $perms, array $target, ?array $academics = null): array
+{
+    if ($academics === null) {
+        $academics = storeRead('academics', []);
+    }
+    $actorId = strtoupper(trim((string) ($actor['staff_id'] ?? '')));
+    $targetId = strtoupper(trim((string) ($target['staff_id'] ?? '')));
+    $targetPerms = getFacultyRolePermissions($target, $academics);
+    $actorPriority = (int) ($perms['priority'] ?? 1);
+    $targetPriority = (int) ($targetPerms['priority'] ?? 1);
+
+    if (!empty($perms['full_college_access'])) {
+        return ['allowed' => true, 'reason' => '', 'self' => $actorId !== '' && $actorId === $targetId, 'target_priority' => $targetPriority];
+    }
+    if ($actorId !== '' && strcasecmp($actorId, $targetId) === 0) {
+        return ['allowed' => true, 'reason' => '', 'self' => true, 'target_priority' => $targetPriority];
+    }
+    if ($targetPriority >= $actorPriority) {
+        return [
+            'allowed' => false,
+            'reason' => "Priority Block: {$perms['role']} (Priority {$actorPriority}) cannot manage {$targetPerms['role']} (Priority {$targetPriority}) - the target must have strictly lower priority.",
+            'self' => false,
+            'target_priority' => $targetPriority,
+        ];
+    }
+    return ['allowed' => true, 'reason' => '', 'self' => false, 'target_priority' => $targetPriority];
+}
+
 function resolveTeacherStudentsForScope(
     array $allStudents,
     string $deptCode,
@@ -219,14 +252,15 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $subCode = strtoupper(trim((string) ($_POST['subject_code'] ?? '')));
         $batch = strtoupper(trim((string) ($_POST['batch'] ?? 'ALL'))) ?: 'ALL';
         $attDate = trim((string) ($_POST['att_date'] ?? ''));
-        $period = max(1, min(7, (int) ($_POST['period'] ?? 1)));
+        $period = max(1, min(count(getPeriodSlots()) ?: 6, (int) ($_POST['period'] ?? 1)));
 
         $authority = resolveAttendanceAuthority($teacher, $dept, $sem, $subCode, $batch, $academics);
         if (!$perms['can_mark_attendance'] || $subCode === '' || empty($authority['allowed'])) {
             recordSecurityEvent('ATTENDANCE_UNAUTHORIZED', $staffId, "Blocked attendance marking for {$dept} S{$sem} ({$batch}) {$subCode}: " . ($authority['reason'] ?? 'Unauthorized'));
             return ['success' => '', 'error' => ($authority['reason'] ?: 'Only teachers assigned to this class/batch, Class Tutor, or Department HOD can mark attendance.')];
         }
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $attDate)) {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $attDate)
+            || !checkdate((int) substr($attDate, 5, 2), (int) substr($attDate, 8, 2), (int) substr($attDate, 0, 4))) {
             return ['success' => '', 'error' => 'Please choose a valid attendance date.'];
         }
 
@@ -399,19 +433,27 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
                     ? max(0.0, min(50.0, (float) $internalRaw))
                     : round($test + $assign + $schematic + $attMark, 1);
 
-                $rowData = [
-                    'series1' => $s1,
-                    'series2' => $s2,
-                    'test' => $test,
-                    'assignment' => $assign,
-                    'schematic' => $schematic,
-                    'internal' => $internal,
-                    'attendance_mode' => $attMode,
-                    'attendance_pct' => $attPct,
-                    'remarks' => trim((string) ($vals['remarks'] ?? '')),
-                    'updated_by' => $staffId,
-                    'updated_at' => date('c'),
-                ];
+                // Merge with the existing row: the marks form does not submit
+                // series1/series2/remarks, so those must never be wiped.
+                $existing = $acad['internals'][$rKey][$subCode] ?? [];
+                $rowData = is_array($existing) ? $existing : [];
+                $rowData['test'] = $test;
+                $rowData['assignment'] = $assign;
+                $rowData['schematic'] = $schematic;
+                $rowData['internal'] = $internal;
+                $rowData['attendance_mode'] = $attMode;
+                $rowData['attendance_pct'] = $attPct;
+                $rowData['updated_by'] = $staffId;
+                $rowData['updated_at'] = date('c');
+                if (isset($vals['series1'])) {
+                    $rowData['series1'] = $s1;
+                }
+                if (isset($vals['series2'])) {
+                    $rowData['series2'] = $s2;
+                }
+                if (isset($vals['remarks'])) {
+                    $rowData['remarks'] = trim((string) $vals['remarks']);
+                }
                 $acad['internals'][$rKey][$subCode] = $rowData;
                 $dbMarksBatch[$rKey] = $rowData;
                 $savedCount++;
@@ -529,7 +571,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             foreach ($lp['plans'] as &$p) {
                 if (($p['id'] ?? '') === $planId) {
                     $isOwner = strcasecmp((string) ($p['staff_id'] ?? ''), $staffId) === 0;
-                    if ($isOwner || $perms['full_dept_access'] || $perms['full_college_access']) {
+                    $inDeptScope = normalizeDeptCode((string) ($p['department'] ?? '')) === (string) ($perms['dept_scope'] ?? '');
+                    $canManage = $isOwner || $perms['full_college_access'] || ($perms['full_dept_access'] && $inDeptScope);
+                    if ($canManage) {
                         $p['status'] = $newStatus;
                         $p['completed_date'] = $newStatus === 'Completed' ? date('Y-m-d') : '';
                         $p['updated_at'] = date('c');
@@ -545,8 +589,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             dbRunSync(static function (PDO $pdo) use ($updatedPlan): void {
                 dbSyncLessonPlan($pdo, $updatedPlan);
             });
+            return ['success' => 'Lesson plan status updated.', 'error' => ''];
         }
-        return ['success' => 'Lesson plan status updated.', 'error' => ''];
+        return ['success' => '', 'error' => 'Lesson plan not found or outside your department scope.'];
     }
 
     if ($action === 'delete_lesson_plan') {
@@ -555,14 +600,29 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Only HOD or Sub HOD can delete lesson plans. Teachers can add or update status.'];
         }
         $planId = trim((string) ($_POST['plan_id'] ?? ''));
-        storeUpdate('lesson_plans', static function (array $lp) use ($planId): array {
-            $lp['plans'] = array_values(array_filter(
-                $lp['plans'] ?? [],
-                static fn(array $p): bool => ($p['id'] ?? '') !== $planId
-            ));
+        $removedPlan = null;
+        storeUpdate('lesson_plans', static function (array $lp) use ($planId, $perms, &$removedPlan): array {
+            $kept = [];
+            foreach ($lp['plans'] ?? [] as $p) {
+                if (($p['id'] ?? '') === $planId) {
+                    $pDept = normalizeDeptCode((string) ($p['department'] ?? ''));
+                    if ($perms['full_college_access'] || $pDept === (string) ($perms['dept_scope'] ?? '')) {
+                        $removedPlan = $p;
+                        continue;
+                    }
+                }
+                $kept[] = $p;
+            }
+            $lp['plans'] = $kept;
             return $lp;
         }, ['plans' => []]);
-        return ['success' => 'Lesson plan removed.', 'error' => ''];
+        if ($removedPlan !== null) {
+            dbRunSync(static function (PDO $pdo) use ($removedPlan): void {
+                dbDeleteLessonPlan($pdo, $removedPlan);
+            });
+            return ['success' => 'Lesson plan removed.', 'error' => ''];
+        }
+        return ['success' => '', 'error' => 'Lesson plan not found or outside your department scope.'];
     }
 
     if ($action === 'add_material') {
@@ -662,7 +722,7 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         if (!$perms['can_manage_departments']) {
             return ['success' => '', 'error' => 'Only HOD can create departments.'];
         }
-        $code = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string) ($_POST['dept_code'] ?? '')));
+        $code = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($_POST['dept_code'] ?? '')));
         $name = trim((string) ($_POST['dept_name'] ?? ''));
         $short = trim((string) ($_POST['short_name'] ?? ''));
         if (strlen($code) < 2 || strlen($code) > 8 || strlen($name) < 3) {
@@ -759,6 +819,21 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Select a teacher and subject to assign.'];
         }
 
+        $targetTeacherRec = null;
+        foreach ($users['teachers'] ?? [] as $tRec) {
+            if (strcasecmp((string) ($tRec['staff_id'] ?? ''), $targetStaffId) === 0) {
+                $targetTeacherRec = $tRec;
+                break;
+            }
+        }
+        if ($targetTeacherRec === null) {
+            return ['success' => '', 'error' => "Faculty {$targetStaffId} not found."];
+        }
+        $targetDept = normalizeDeptCode((string) ($targetTeacherRec['department'] ?? ''));
+        if (!$perms['full_college_access'] && $targetDept !== $perms['dept_scope']) {
+            return ['success' => '', 'error' => "Faculty {$targetStaffId} belongs to {$targetDept}, outside your department ({$perms['dept_scope']})."];
+        }
+
         storeUpdate('academics', static function (array $acad) use ($targetStaffId, $dept, $sem, $subCode, $batch, $staffId): array {
             $list = $acad['teacher_assignments'] ?? [];
             $id = 'ta-' . substr(md5("{$targetStaffId}|{$dept}|{$sem}|{$subCode}|{$batch}"), 0, 8);
@@ -778,19 +853,6 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return $acad;
         });
 
-        storeUpdate('users', static function (array $u) use ($targetStaffId, $subCode): array {
-            $u['teachers'] = $u['teachers'] ?? [];
-            foreach ($u['teachers'] as &$t) {
-                if (strcasecmp((string) ($t['staff_id'] ?? ''), $targetStaffId) === 0) {
-                    $subs = is_array($t['subjects'] ?? null) ? $t['subjects'] : [];
-                    if (!in_array($subCode, $subs, true)) {
-                        $subs[] = $subCode;
-                    }
-                    $t['subjects'] = $subs;
-                }
-            }
-            return $u;
-        });
         dbRunSync(static function (PDO $pdo) use ($targetStaffId, $dept, $sem, $subCode, $batch): void {
             dbSyncTeacherSubjectAssignment($pdo, [
                 'staff_id' => $targetStaffId,
@@ -872,7 +934,7 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'HOD / Sub HOD can only manage batches in their own department (' . $perms['dept_scope'] . ').'];
         }
         $sem = max(1, min(6, (int) ($_POST['semester'] ?? 2)));
-        $batchCode = strtoupper(preg_replace('/[^A-Z0-9_-]/', '', (string) ($_POST['batch_code'] ?? '')));
+        $batchCode = preg_replace('/[^A-Z0-9_-]/', '', strtoupper((string) ($_POST['batch_code'] ?? '')));
         $batchName = trim((string) ($_POST['batch_name'] ?? ''));
         $labCode = strtoupper(trim((string) ($_POST['lab_code'] ?? '')));
 
@@ -986,9 +1048,21 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             return ['success' => '', 'error' => 'Please enter a Lab Code and Lab Name.'];
         }
 
-        storeUpdate('academics', static function (array $acad) use ($dept, $sem, $code, $name, $room, $cap, $incharge, $assistantIds, $batchCodes, $editLabId): array {
+        $errMsg = '';
+        $oldLab = null;
+        storeUpdate('academics', static function (array $acad) use ($dept, $sem, $code, $name, $room, $cap, $incharge, $assistantIds, $batchCodes, $editLabId, $perms, &$errMsg, &$oldLab): array {
             $labs = $acad['labs'] ?? [];
             $id = $editLabId !== '' ? $editLabId : ('lab-' . strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $dept . '-' . $code)));
+            foreach ($labs as $existing) {
+                if (($existing['id'] ?? '') === $id) {
+                    $oldLab = $existing;
+                    $existingDept = normalizeDeptCode((string) ($existing['department'] ?? ''));
+                    if (!$perms['full_college_access'] && $existingDept !== $perms['dept_scope']) {
+                        $errMsg = "Permission denied: this lab belongs to department {$existingDept}.";
+                        return $acad;
+                    }
+                }
+            }
             $labs = array_values(array_filter($labs, static fn($l) => ($l['id'] ?? '') !== $id));
             $labs[] = [
                 'id' => $id,
@@ -1006,7 +1080,15 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             $acad['labs'] = $labs;
             return $acad;
         });
-        dbRunSync(static function (PDO $pdo) use ($dept, $sem, $code, $name, $room, $cap, $incharge): void {
+        if ($errMsg !== '') {
+            return ['success' => '', 'error' => $errMsg];
+        }
+        dbRunSync(static function (PDO $pdo) use ($dept, $sem, $code, $name, $room, $cap, $incharge, $oldLab): void {
+            if (is_array($oldLab)
+                && (strcasecmp((string) ($oldLab['code'] ?? ''), $code) !== 0
+                    || normalizeDeptCode((string) ($oldLab['department'] ?? '')) !== $dept)) {
+                dbDeleteLabByCode($pdo, (string) ($oldLab['department'] ?? ''), (string) ($oldLab['code'] ?? ''));
+            }
             dbSyncLab($pdo, [
                 'code' => $code,
                 'name' => $name,
@@ -1122,6 +1204,32 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         if ($origStaffId === '' && strlen($password) < 8) {
             return ['success' => '', 'error' => 'New faculty password must be at least 8 characters.'];
         }
+        if ($origStaffId !== '' && strcasecmp($newStaffId, $origStaffId) !== 0) {
+            return ['success' => '', 'error' => 'Staff ID cannot be changed after the account is created (it is a permanent login ID).'];
+        }
+
+        // Privilege protection: never edit/disable an equal or higher faculty role.
+        $guardTarget = null;
+        foreach ($users['teachers'] ?? [] as $tRec) {
+            if (strcasecmp((string) ($tRec['staff_id'] ?? ''), $origStaffId) === 0) {
+                $guardTarget = $tRec;
+                break;
+            }
+        }
+        if ($guardTarget !== null) {
+            $guard = canManageTargetFaculty($teacher, $perms, $guardTarget, $academics);
+            if (!$guard['allowed']) {
+                return ['success' => '', 'error' => $guard['reason']];
+            }
+            if (!empty($guard['self']) && normalizeFacultyRole($role) !== normalizeFacultyRole((string) ($guardTarget['role'] ?? 'Teacher'))) {
+                return ['success' => '', 'error' => 'You cannot change your own role. Ask a higher authority.'];
+            }
+        } else {
+            $newPerms = getFacultyRolePermissions(['role' => $role, 'department' => $dept], $academics);
+            if (!$perms['full_college_access'] && (int) ($newPerms['priority'] ?? 1) >= (int) $perms['priority']) {
+                return ['success' => '', 'error' => 'Priority Block: you cannot create a faculty account with equal or higher priority than your own.'];
+            }
+        }
 
         $errMsg = '';
         $savedTeacherRec = null;
@@ -1224,6 +1332,20 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         if ($targetId === '' || strcasecmp($targetId, $staffId) === 0) {
             return ['success' => '', 'error' => 'Invalid faculty selection (cannot delete yourself).'];
         }
+        $targetRec = null;
+        foreach ($users['teachers'] ?? [] as $tRec) {
+            if (strcasecmp((string) ($tRec['staff_id'] ?? ''), $targetId) === 0) {
+                $targetRec = $tRec;
+                break;
+            }
+        }
+        if ($targetRec === null) {
+            return ['success' => '', 'error' => "Faculty {$targetId} not found."];
+        }
+        $guard = canManageTargetFaculty($teacher, $perms, $targetRec, $academics);
+        if (!$guard['allowed']) {
+            return ['success' => '', 'error' => $guard['reason']];
+        }
         $deletedTchId = '';
         storeUpdate('users', static function (array $u) use ($targetId, $perms, &$deletedTchId): array {
             $u['teachers'] = array_values(array_filter(
@@ -1245,9 +1367,10 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
             dbRunSync(static function (PDO $pdo) use ($deletedTchId): void {
                 dbDeleteTeacherByStaffId($pdo, $deletedTchId);
             });
+            recordSecurityEvent('FACULTY_DELETED', $staffId, "Deleted faculty {$targetId}.");
+            return ['success' => "Removed faculty {$targetId}.", 'error' => ''];
         }
-        recordSecurityEvent('FACULTY_DELETED', $staffId, "Deleted faculty {$targetId}.");
-        return ['success' => "Removed faculty {$targetId}.", 'error' => ''];
+        return ['success' => '', 'error' => "Faculty {$targetId} could not be removed (not found or outside your scope)."];
     }
 
     if ($action === 'save_student') {
@@ -1258,6 +1381,9 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         $origReg = strtoupper(trim((string) ($_POST['orig_reg_no'] ?? '')));
         $regNo = strtoupper(trim((string) ($_POST['reg_no'] ?? $origReg)));
         $name = trim((string) ($_POST['name'] ?? ''));
+        if ($origReg !== '' && strcasecmp($regNo, $origReg) !== 0) {
+            return ['success' => '', 'error' => 'Register Number cannot be changed after the student account is created (it is a permanent login ID).'];
+        }
         $dept = normalizeDeptCode((string) ($_POST['department'] ?? $teacherDept));
         if (!$perms['full_college_access'] && $dept !== $perms['dept_scope']) {
             return ['success' => '', 'error' => 'HOD / Sub HOD can only manage students within their own department (' . $perms['dept_scope'] . ').'];
@@ -1473,9 +1599,10 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         if (strlen($message) < 5 || strlen($message) > 500) {
             return ['success' => '', 'error' => 'Remark must be 5–500 characters.'];
         }
-        storeUpdate('communications', static function (array $cData) use ($regNo, $staffId, $teacherName, $perms, $teacherDept, $category, $message): array {
+        $savedNote = null;
+        storeUpdate('communications', static function (array $cData) use ($regNo, $staffId, $teacherName, $perms, $teacherDept, $category, $message, &$savedNote): array {
             $notes = $cData['notes'] ?? [];
-            array_unshift($notes, [
+            $savedNote = [
                 'id' => 'note-' . bin2hex(random_bytes(4)),
                 'reg_no' => $regNo,
                 'sender_role' => 'teacher',
@@ -1484,10 +1611,16 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
                 'category' => $category,
                 'message' => $message,
                 'created_at' => date('c'),
-            ]);
+            ];
+            array_unshift($notes, $savedNote);
             $cData['notes'] = array_slice($notes, 0, 200);
             return $cData;
         }, ['notes' => [], 'requests' => []]);
+        if ($savedNote) {
+            dbRunSync(static function (PDO $pdo) use ($savedNote): void {
+                dbSyncNotice($pdo, $savedNote);
+            });
+        }
         return ['success' => "Remark posted for {$regNo}.", 'error' => ''];
     }
 
@@ -1603,6 +1736,20 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         if ($targetId === '' || strcasecmp($targetId, $staffId) === 0) {
             return ['success' => '', 'error' => 'Invalid faculty selection (cannot disable your own account).'];
         }
+        $targetRec = null;
+        foreach ($users['teachers'] ?? [] as $tRec) {
+            if (strcasecmp((string) ($tRec['staff_id'] ?? ''), $targetId) === 0) {
+                $targetRec = $tRec;
+                break;
+            }
+        }
+        if ($targetRec === null) {
+            return ['success' => '', 'error' => "Faculty {$targetId} not found."];
+        }
+        $guard = canManageTargetFaculty($teacher, $perms, $targetRec, $academics);
+        if (!$guard['allowed']) {
+            return ['success' => '', 'error' => $guard['reason']];
+        }
         $errMsg = '';
         $synced = null;
         storeUpdate('users', static function (array $u) use ($targetId, $perms, &$errMsg, &$synced): array {
@@ -1690,8 +1837,8 @@ function handleFacultyPostAction(array $teacher, array $perms, string &$tab): ar
         }
         $fromSem = max(1, min(6, (int) ($_POST['from_sem'] ?? 5)));
         $toSem = max(1, min(6, (int) ($_POST['to_sem'] ?? 6)));
-        if ($fromSem === $toSem) {
-            return ['success' => '', 'error' => 'Source and target semesters must be different.'];
+        if ($toSem <= $fromSem) {
+            return ['success' => '', 'error' => 'Promotion must move students to a higher semester (e.g. S2 to S4). To correct a wrong semester, edit the student individually.'];
         }
         $moved = [];
         storeUpdate('users', static function (array $u) use ($dept, $fromSem, $toSem, &$moved): array {

@@ -239,6 +239,9 @@ function updateMySqlLastLoginIfAvailable(string $identifier): void
     }
     try {
         $pdo = getDbConnection();
+        if (!$pdo instanceof PDO) {
+            return;
+        }
         $stmt = $pdo->prepare("UPDATE users SET last_login = NOW() WHERE username = :u LIMIT 1");
         $stmt->execute([':u' => $identifier]);
     } catch (Throwable $e) {

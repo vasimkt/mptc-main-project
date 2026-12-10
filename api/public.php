@@ -26,6 +26,29 @@ function jsonOut(array $payload, int $status = 200): void
     exit;
 }
 
+/**
+ * Simple per-key fixed-window limiter for unauthenticated endpoints.
+ */
+function publicRateLimit(string $key, int $maxAttempts, int $windowSeconds): bool
+{
+    $now = time();
+    $allowed = true;
+    storeUpdate('rate_limits', static function (array $limits) use ($key, $maxAttempts, $windowSeconds, $now, &$allowed): array {
+        $buckets = $limits['buckets'] ?? [];
+        $bucket = $buckets[$key] ?? ['attempts' => 0, 'first_attempt' => $now, 'locked_until' => 0];
+        if (($now - (int) $bucket['first_attempt']) > $windowSeconds) {
+            $bucket = ['attempts' => 0, 'first_attempt' => $now, 'locked_until' => 0];
+        }
+        $bucket['attempts'] = (int) $bucket['attempts'] + 1;
+        if ($bucket['attempts'] > $maxAttempts) {
+            $allowed = false;
+        }
+        $buckets[$key] = $bucket;
+        return ['buckets' => $buckets];
+    }, ['buckets' => []]);
+    return $allowed;
+}
+
 function getDepartmentShowcaseMeta(): array
 {
     return [
@@ -192,7 +215,6 @@ if ($action === 'overview') {
         'database' => [
             'connected' => $dbPdo instanceof PDO,
             'driver' => 'mysql',
-            'name' => defined('DB_NAME') ? DB_NAME : 'mptc_vadakara',
         ],
         'stats' => [
             'departments' => count($deptNames),
@@ -320,10 +342,15 @@ if ($action === 'contact' && $method === 'POST') {
         jsonOut(['ok' => true, 'message' => 'Thank you for reaching out. Your enquiry has been recorded.']);
     }
 
+    // Throttle: at most 5 enquiries per IP every 10 minutes.
+    if (!publicRateLimit('contact|' . clientIpAddress(), 5, 600)) {
+        jsonOut(['ok' => false, 'message' => 'Too many enquiries from this network. Please wait a few minutes and try again.'], 429);
+    }
+
     $fullName = trim((string) ($input['full_name'] ?? ''));
     $email = trim((string) ($input['email'] ?? ''));
     $phone = trim((string) ($input['phone'] ?? ''));
-    $topic = trim((string) ($input['topic'] ?? 'General Enquiry'));
+    $topic = substr(trim((string) ($input['topic'] ?? 'General Enquiry')), 0, 120);
     $message = trim((string) ($input['message'] ?? ''));
 
     $errors = [];

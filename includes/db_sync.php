@@ -30,6 +30,7 @@ function dbSyncGetPdo(?string &$errorOut = null): ?PDO
                 }
             } catch (Throwable $ignored) {
                 // Schema bootstrap may not have completed under custom permissions
+                error_log('[MPTC DB] Initial data sync failed: ' . $ignored->getMessage());
             }
         }
         return $pdo;
@@ -56,6 +57,29 @@ function dbParseSemesterNumber(string $semStr, int $default = 1): int
         return max(1, min(6, (int)$m[1]));
     }
     return max(1, min(6, $default));
+}
+
+/**
+ * Currently active academic year (e.g. 2026-2027).
+ * Uses the configured active year from the timetable store when present,
+ * otherwise derives it from today's date (college year starts in June).
+ */
+function dbAcademicYear(): string
+{
+    static $year = null;
+    if ($year !== null) {
+        return $year;
+    }
+    $store = storeRead('timetables_v2', []);
+    $active = trim((string) ($store['active_year'] ?? ''));
+    if ($active !== '') {
+        $year = $active;
+        return $year;
+    }
+    $month = (int) date('n');
+    $current = (int) date('Y');
+    $year = $month >= 6 ? ($current . '-' . ($current + 1)) : (($current - 1) . '-' . $current);
+    return $year;
 }
 
 function dbResolveDepartmentId(PDO $pdo, string $deptCode): ?int
@@ -165,8 +189,11 @@ function dbSyncAdmin(PDO $pdo, array $admin): void
     );
 }
 
-function dbEnsureClassId(PDO $pdo, int $deptId, int $sem, string $year = '2026-2027'): int
+function dbEnsureClassId(PDO $pdo, int $deptId, int $sem, string $year = ''): int
 {
+    if ($year === '') {
+        $year = dbAcademicYear();
+    }
     $stmt = $pdo->prepare('SELECT id FROM classes WHERE department_id = :dept AND semester = :sem AND academic_year = :yr LIMIT 1');
     $stmt->execute(['dept' => $deptId, 'sem' => $sem, 'yr' => $year]);
     $id = $stmt->fetchColumn();
@@ -274,6 +301,7 @@ function dbSyncStudent(PDO $pdo, array $student): ?int
         if ($ownTx && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        error_log('[MPTC DB] Student sync failed: ' . $e->getMessage());
         return null;
     }
 }
@@ -394,6 +422,7 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
             if ($ownTx && $pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            error_log('[MPTC DB] Teacher sync failed: ' . $e->getMessage());
             return null;
         }
     }
@@ -423,7 +452,7 @@ function dbSyncTeacher(PDO $pdo, array $teacher): ?int
                 'tid'   => $teacherId,
                 'subid' => (int)$subRow['id'],
                 'cid'   => $cid,
-                'ayear' => '2026-2027',
+                'ayear' => dbAcademicYear(),
             ]);
         }
     }
@@ -723,7 +752,7 @@ function dbSyncInternalMarks(
     $modeClean = ($attMode === 'manual') ? 'manual' : 'auto';
     $pdo->prepare(
         'INSERT INTO marks (student_id, subject_id, teacher_id, internal_marks, assignment_marks, test_marks, series1_marks, series2_marks, schematic_marks, attendance_mode, attendance_pct, academic_year, remarks)
-         VALUES (:sid, :subid, :tid, :im, :am, :tm, :s1, :s2, :sch, :amode, :apct, \'2026-2027\', :rem)
+         VALUES (:sid, :subid, :tid, :im, :am, :tm, :s1, :s2, :sch, :amode, :apct, :ayear, :rem)
          ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), internal_marks = VALUES(internal_marks), assignment_marks = VALUES(assignment_marks), test_marks = VALUES(test_marks), series1_marks = VALUES(series1_marks), series2_marks = VALUES(series2_marks), schematic_marks = VALUES(schematic_marks), attendance_mode = VALUES(attendance_mode), attendance_pct = VALUES(attendance_pct), remarks = VALUES(remarks)'
     )->execute([
         'sid'   => $studentId,
@@ -737,6 +766,7 @@ function dbSyncInternalMarks(
         'sch'   => $schemVal,
         'amode' => $modeClean,
         'apct'  => round(max(0.0, min(100.0, $attPct)), 2),
+        'ayear' => dbAcademicYear(),
         'rem'   => substr(trim($remarks) ?: 'Series & Internal Marks', 0, 255),
     ]);
 }
@@ -780,12 +810,13 @@ function dbSyncExamRecord(PDO $pdo, string $regNo, array $exam, ?string $staffId
 
     $pdo->prepare(
         'INSERT INTO marks (student_id, subject_id, teacher_id, academic_year, remarks)
-         VALUES (:sid, :subid, :tid, \'2026-2027\', :rem)
+         VALUES (:sid, :subid, :tid, :ayear, :rem)
          ON DUPLICATE KEY UPDATE teacher_id = VALUES(teacher_id), remarks = VALUES(remarks)'
     )->execute([
         'sid'   => $studentId,
         'subid' => $subjectId,
         'tid'   => $teacherId,
+        'ayear' => dbAcademicYear(),
         'rem'   => substr($remarks, 0, 255),
     ]);
 }
@@ -816,7 +847,7 @@ function dbSyncTimetableConfig(
     string $updatedBy = 'admin',
     array $yearSchedules = []
 ): void {
-    $yr = trim($academicYear) ?: '2026-2027';
+    $yr = trim($academicYear) ?: dbAcademicYear();
     $daysCsv = implode(',', array_map('intval', $workingDays)) ?: '1,2,3,4,5';
     $slotsPayload = [
         'periods' => $periods,
@@ -852,7 +883,7 @@ function dbSyncTimetablePublishState(
     if (!$deptId) {
         return;
     }
-    $yr = trim($academicYear) ?: '2026-2027';
+    $yr = trim($academicYear) ?: dbAcademicYear();
     $sem = max(1, min(6, $semVal));
     $div = strtoupper(preg_replace('/[^A-Z0-9]/', '', $division)) ?: 'A';
     $status = $published ? 'published' : 'draft';
@@ -886,7 +917,7 @@ function dbDeleteTimetableSlot(
     if (!$deptId) {
         return;
     }
-    $yr = trim($academicYear) ?: '2026-2027';
+    $yr = trim($academicYear) ?: dbAcademicYear();
     $sem = max(1, min(6, $semVal));
     $div = strtoupper(preg_replace('/[^A-Z0-9]/', '', $division)) ?: 'A';
 
@@ -917,7 +948,7 @@ function dbDeleteTimetableHeader(
     if (!$deptId) {
         return;
     }
-    $yr = trim($academicYear) ?: '2026-2027';
+    $yr = trim($academicYear) ?: dbAcademicYear();
     $sem = max(1, min(6, $semVal));
     $div = strtoupper(preg_replace('/[^A-Z0-9]/', '', $division)) ?: 'A';
     $pdo->prepare('DELETE FROM timetables WHERE academic_year = :yr AND department_id = :dept AND semester = :sem AND division = :div')
@@ -934,12 +965,15 @@ function dbSyncTimetableSlot(
     string $subCode,
     string $subName,
     string $roomVal,
-    string $academicYear = '2026-2027',
+    string $academicYear = '',
     string $division = 'A',
     string $batchCode = 'ALL',
     string $startTime = '',
     string $endTime = ''
 ): void {
+    if ($academicYear === '') {
+        $academicYear = dbAcademicYear();
+    }
     $dayMap = [
         'Monday' => 1, 'Mon' => 1, '1' => 1,
         'Tuesday' => 2, 'Tue' => 2, '2' => 2,
@@ -1017,6 +1051,7 @@ function dbSyncTimetableSlot(
         if ($ownTx && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        error_log('[MPTC DB] Timetable slot sync failed: ' . $e->getMessage());
     }
 }
 
@@ -1074,8 +1109,11 @@ function dbSyncDepartment(PDO $pdo, array $dept): ?int
     return $id ? (int)$id : null;
 }
 
-function dbSyncClassTutor(PDO $pdo, string $deptCode, int $semNum, string $tutorStaffId, string $year = '2026-2027'): void
+function dbSyncClassTutor(PDO $pdo, string $deptCode, int $semNum, string $tutorStaffId, string $year = ''): void
 {
+    if ($year === '') {
+        $year = dbAcademicYear();
+    }
     $deptId = dbResolveDepartmentId($pdo, $deptCode);
     if (!$deptId) {
         return;
@@ -1229,20 +1267,21 @@ function dbSyncTeacherSubjectAssignment(PDO $pdo, array $asg): void
         ]);
     }
     $chk = $pdo->prepare(
-        'SELECT id FROM teacher_subjects WHERE teacher_id = :tid AND subject_id = :subid AND class_id = :cid AND (batch_id <=> :bid) AND academic_year = \'2026-2027\' LIMIT 1'
+        'SELECT id FROM teacher_subjects WHERE teacher_id = :tid AND subject_id = :subid AND class_id = :cid AND (batch_id <=> :bid) AND academic_year = :ayear LIMIT 1'
     );
-    $chk->execute(['tid' => $teacherId, 'subid' => $subjectId, 'cid' => $classId, 'bid' => $batchId]);
+    $chk->execute(['tid' => $teacherId, 'subid' => $subjectId, 'cid' => $classId, 'bid' => $batchId, 'ayear' => dbAcademicYear()]);
     if ($chk->fetchColumn()) {
         return;
     }
     $pdo->prepare(
         'INSERT IGNORE INTO teacher_subjects (teacher_id, subject_id, class_id, batch_id, academic_year, is_active)
-         VALUES (:tid, :subid, :cid, :bid, \'2026-2027\', 1)'
+         VALUES (:tid, :subid, :cid, :bid, :ayear, 1)'
     )->execute([
         'tid'   => $teacherId,
         'subid' => $subjectId,
         'cid'   => $classId,
         'bid'   => $batchId,
+        'ayear' => dbAcademicYear(),
     ]);
 }
 
@@ -1323,6 +1362,36 @@ function dbSyncLessonPlan(PDO $pdo, array $plan): void
     ]);
 }
 
+function dbDeleteLessonPlan(PDO $pdo, array $plan): void
+{
+    $staffId = strtoupper(trim((string) ($plan['staff_id'] ?? '')));
+    $deptCode = (string) ($plan['department'] ?? 'CT');
+    $sem = max(1, min(6, (int) ($plan['semester'] ?? 1)));
+    $subCode = strtoupper(trim((string) ($plan['subject_code'] ?? '')));
+    $unitNo = substr(trim((string) ($plan['unit_no'] ?? '')), 0, 20);
+    $topic = substr(trim((string) ($plan['topic'] ?? '')), 0, 200);
+    if ($staffId === '' || $subCode === '' || $topic === '') {
+        return;
+    }
+    $deptId = dbResolveDepartmentId($pdo, $deptCode);
+    if (!$deptId) {
+        return;
+    }
+    $tStmt = $pdo->prepare('SELECT id FROM teachers WHERE staff_id = :sid LIMIT 1');
+    $tStmt->execute(['sid' => $staffId]);
+    $teacherId = (int) $tStmt->fetchColumn();
+    $sStmt = $pdo->prepare('SELECT id FROM subjects WHERE department_id = :dept AND code = :code ORDER BY (semester = :sem) DESC, id ASC LIMIT 1');
+    $sStmt->execute(['dept' => $deptId, 'code' => $subCode, 'sem' => $sem]);
+    $subjectId = (int) $sStmt->fetchColumn();
+    if ($teacherId <= 0 || $subjectId <= 0) {
+        return;
+    }
+    $classId = dbEnsureClassId($pdo, $deptId, $sem);
+    $pdo->prepare(
+        'DELETE FROM lesson_plans WHERE teacher_id = :tid AND class_id = :cid AND subject_id = :subid AND unit_no = :uno AND topic = :top'
+    )->execute(['tid' => $teacherId, 'cid' => $classId, 'subid' => $subjectId, 'uno' => $unitNo, 'top' => $topic]);
+}
+
 function dbSyncStudyMaterial(PDO $pdo, array $mat): void
 {
     $title = trim((string)($mat['title'] ?? ''));
@@ -1395,7 +1464,7 @@ function dbSyncExaminationFull(PDO $pdo, array $exam): void
     $semNum = dbParseSemesterNumber((string)($exam['semester'] ?? '5'), 5);
     $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($exam['exam_date'] ?? '')) ? $exam['exam_date'] : date('Y-m-d');
     $sess = strtoupper((string)($exam['session'] ?? 'FN')) === 'AN' ? 'AN' : 'FN';
-    $yr = trim((string)($exam['academic_year'] ?? '2026-2027')) ?: '2026-2027';
+    $yr = trim((string)($exam['academic_year'] ?? '')) ?: dbAcademicYear();
     $status = !empty($exam['published_version_id']) ? 'published' : 'draft';
 
     $pdo->prepare(
@@ -1873,6 +1942,7 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
             $counts['parents']++;
         } catch (Throwable $ignored) {
             // Optional legacy parent link table
+            error_log('[MPTC DB] Parent link sync failed: ' . $ignored->getMessage());
         }
     }
 
@@ -1886,7 +1956,7 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
     if (!empty($timetablesV2['periods'])) {
         dbSyncTimetableConfig(
             $pdo,
-            (string)($timetablesV2['active_year'] ?? '2026-2027'),
+            (string)($timetablesV2['active_year'] ?? dbAcademicYear()),
             (array)($timetablesV2['working_days'] ?? [1, 2, 3, 4, 5]),
             (array)$timetablesV2['periods'],
             (array)($timetablesV2['breaks'] ?? []),
@@ -1899,7 +1969,7 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
         if (!is_array($ttObj)) {
             continue;
         }
-        $yr = (string)($ttObj['academic_year'] ?? '2026-2027');
+        $yr = (string)($ttObj['academic_year'] ?? dbAcademicYear());
         $dCode = (string)($ttObj['department'] ?? 'CT');
         $sem = (int)($ttObj['semester'] ?? 2);
         $div = (string)($ttObj['division'] ?? 'A');
@@ -1927,8 +1997,8 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
                         $yr,
                         $div,
                         (string)($entry['batch'] ?? 'ALL'),
-                        (string)($entry['start_time'] ?? ''),
-                        (string)($entry['end_time'] ?? '')
+                        (string)($entry['start_time'] ?? $entry['start'] ?? ''),
+                        (string)($entry['end_time'] ?? $entry['end'] ?? '')
                     );
                     $counts['timetables']++;
                 }
@@ -2051,6 +2121,7 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
                 dbSyncLeaveRequest($pdo, $req);
             } catch (Throwable $ignored) {
                 // Optional legacy table
+                error_log('[MPTC DB] Leave request sync failed: ' . $ignored->getMessage());
             }
         }
     }
@@ -2061,6 +2132,7 @@ function dbSyncAllFromStores(?PDO $pdo = null): array
                 dbSyncNotice($pdo, $note);
             } catch (Throwable $ignored) {
                 // Optional legacy table
+                error_log('[MPTC DB] Notice sync failed: ' . $ignored->getMessage());
             }
         }
     }

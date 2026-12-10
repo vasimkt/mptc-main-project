@@ -167,11 +167,27 @@ handleAdminTimetableExamExport($tab);
 $flashSuccess = '';
 $flashError = '';
 
+// The starter admin password is public knowledge in older copies of this
+// project: block every action except the password change until it is replaced.
+$mustChangeStarterPw = false;
+foreach (storeRead('users', ['admins' => []])['admins'] ?? [] as $admEarly) {
+    if (($admEarly['username'] ?? '') === ($auth['identifier'] ?? '')) {
+        $mustChangeStarterPw = !empty($admEarly['must_change_password']);
+        break;
+    }
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
         $flashError = 'Invalid security token. Please refresh and try again.';
     } else {
         $action = $_POST['action'] ?? '';
+
+        if ($mustChangeStarterPw && $action !== 'change_admin_password') {
+            $flashError = 'For security, change the starter admin password first (Security & Audit tab).';
+            $action = '';
+            $tab = 'security';
+        }
 
         if ($action === 'add_subject') {
             $tab = 'subjects';
@@ -201,29 +217,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $acad;
                 });
 
-                if (isset($pdo) && $pdo instanceof PDO) {
-                    try {
-                        $dStmt = $pdo->prepare("SELECT id FROM departments WHERE code = :code LIMIT 1");
-                        $dStmt->execute(['code' => $deptCode]);
-                        $deptId = (int) $dStmt->fetchColumn();
-                        if ($deptId > 0) {
-                            $ins = $pdo->prepare("
-                                INSERT IGNORE INTO subjects (code, name, department_id, semester, credits, type, is_active)
-                                VALUES (:code, :name, :dept_id, :sem, :credits, :type, 1)
-                            ");
-                            $ins->execute([
-                                'code' => $subCode,
-                                'name' => $subName,
-                                'dept_id' => $deptId,
-                                'sem' => $semNum,
-                                'credits' => $credits,
-                                'type' => $subType,
-                            ]);
-                        }
-                    } catch (Throwable $dbEx) {
-                        // Ignore DB sync error if table isn't active yet
-                    }
-                }
+                dbRunSync(static function (PDO $pdo) use ($deptCode, $semNum, $subCode, $subName, $subType, $credits): void {
+                    dbSyncSubject($pdo, $deptCode, [
+                        'code' => $subCode,
+                        'name' => $subName,
+                        'semester' => $semNum,
+                        'type' => $subType,
+                        'credits' => $credits,
+                    ]);
+                });
 
                 recordSecurityEvent('SUBJECT_ADDED', $auth['identifier'], "Added {$subType} {$subCode} ({$subName}) to {$deptCode} Sem {$semNum}.");
                 $flashSuccess = "Added {$subType} {$subCode} — {$subName} to {$deptCode} (Semester {$semNum}).";
@@ -260,6 +262,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $acad['subjects'][$deptCode] = $list;
                     return $acad;
                 });
+                dbRunSync(static function (PDO $pdo) use ($deptCode, $origCode, $origSem, $subCode, $subName, $semNum, $subType, $credits): void {
+                    if ($origCode !== $subCode || $origSem !== $semNum) {
+                        dbDeleteSubject($pdo, $deptCode, $origCode, $origSem);
+                    }
+                    dbSyncSubject($pdo, $deptCode, [
+                        'code' => $subCode,
+                        'name' => $subName,
+                        'semester' => $semNum,
+                        'type' => $subType,
+                        'credits' => $credits,
+                    ]);
+                });
                 recordSecurityEvent('SUBJECT_UPDATED', $auth['identifier'], "Updated subject {$subCode} ({$subName}) in {$deptCode}.");
                 $flashSuccess = "Updated {$subCode} — {$subName} in {$deptCode}.";
             }
@@ -285,14 +299,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     return $acad;
                 });
 
-                if (isset($pdo) && $pdo instanceof PDO) {
-                    try {
-                        $del = $pdo->prepare("DELETE FROM subjects WHERE code = :code");
-                        $del->execute(['code' => $subCode]);
-                    } catch (Throwable $dbEx) {
-                        // Ignore DB sync error
-                    }
-                }
+                dbRunSync(static function (PDO $pdo) use ($deptCode, $subCode, $semNum): void {
+                    // Scoped delete: never touch the same subject code in other departments/semesters.
+                    dbDeleteSubject($pdo, $deptCode, $subCode, $semNum);
+                });
 
                 recordSecurityEvent('SUBJECT_DELETED', $auth['identifier'], "Deleted subject/lab {$subCode} from {$deptCode}.");
                 $flashSuccess = "Removed {$subCode} from {$deptCode}.";
@@ -432,6 +442,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 storeUpdate('academics', static function (array $acad) use ($regNo): array {
                     unset($acad['attendance'][$regNo], $acad['internals'][$regNo], $acad['exams'][$regNo]);
                     return $acad;
+                });
+                dbRunSync(static function (PDO $pdo) use ($regNo): void {
+                    dbDeleteStudentByRegNo($pdo, $regNo);
                 });
                 recordSecurityEvent('STUDENT_DELETED', $auth['identifier'], "Deleted student {$regNo} and academic records.");
                 $flashSuccess = "Deleted student {$regNo}.";
@@ -587,15 +600,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 });
 
                 if (!$dupTeacher) {
-                    $semNum = parseSemesterNumber($classSem) ?: 6;
+                    $semNum = parseSemesterNumber($classSem);
                     storeUpdate('academics', static function (array $acad) use ($staffId, $dept, $semNum, $safeRole, $assignedSubs): array {
-                        if ($safeRole === 'Class Tutor') {
+                        if ($safeRole === 'Class Tutor' && $semNum >= 1) {
                             $cId = makeClassId($dept, $semNum);
                             $acad['classes'][$cId]['tutor_staff_id'] = $staffId;
                         }
                         foreach ($assignedSubs as $subCode) {
                             $meta = findSubjectMeta($dept, $subCode, $acad);
-                            $subSem = (int) ($meta['semester'] ?? $semNum);
+                            $subSem = (int) ($meta['semester'] ?? ($semNum >= 1 ? $semNum : 1));
                             $id = 'ta-' . substr(md5("{$staffId}|{$dept}|{$subSem}|{$subCode}|ALL"), 0, 8);
                             $acad['teacher_assignments'][] = [
                                 'id' => $id,
@@ -1159,6 +1172,13 @@ foreach ($users['admins'] ?? [] as $adm) {
         break;
     }
 }
+// Force the Security tab until the publicly-known starter password is changed.
+if (!empty($currentAdmin['must_change_password'])
+    && $tab !== 'security'
+    && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    header('Location: dashboard.php?tab=security');
+    exit;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -1501,7 +1521,7 @@ foreach ($users['admins'] ?? [] as $adm) {
                                                     <td class="col-actions">
                                                         <div class="action-group">
                                                             <a class="btn btn-secondary btn-sm" href="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>&amp;edit_sub=<?= urlencode((string) ($row['code'] ?? '')) ?>&amp;edit_sem=<?= $s ?>">Edit</a>
-                                                            <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>" onsubmit="return confirm('Delete this subject/lab?');">
+                                                            <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>" data-confirm="Delete this subject/lab?">
                                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                                 <input type="hidden" name="action" value="delete_subject">
                                                                 <input type="hidden" name="department" value="<?= htmlspecialchars($filterDept, ENT_QUOTES, 'UTF-8') ?>">
@@ -1747,7 +1767,7 @@ foreach ($users['admins'] ?? [] as $adm) {
                                     <td class="col-actions">
                                         <div class="action-group">
                                             <a class="btn btn-secondary btn-sm" href="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>&amp;edit_lab=<?= urlencode((string) ($alRow['id'] ?? '')) ?>">Edit</a>
-                                            <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>" onsubmit="return confirm('Delete this lab?');">
+                                            <form method="POST" action="?tab=subjects&amp;sub_dept=<?= urlencode($filterDept) ?>" data-confirm="Delete this lab?">
                                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="action" value="admin_delete_lab">
                                                 <input type="hidden" name="lab_id" value="<?= htmlspecialchars((string) ($alRow['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
@@ -1932,7 +1952,7 @@ foreach ($users['admins'] ?? [] as $adm) {
                                 </select>
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Promote selected student cohort to target semester?');">Promote Cohort</button>
+                        <button type="submit" class="btn btn-primary btn-sm" data-confirm="Promote selected student cohort to target semester?">Promote Cohort</button>
                     </form>
                 </div>
 
@@ -1990,7 +2010,7 @@ foreach ($users['admins'] ?? [] as $adm) {
                                                         <?= !empty($stu['active']) ? 'Disable' : 'Enable' ?>
                                                     </button>
                                                 </form>
-                                                <form method="POST" action="?tab=students" onsubmit="return confirm('Delete student <?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>?');">
+                                                <form method="POST" action="?tab=students" data-confirm="Delete student <?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>?">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_student">
                                                     <input type="hidden" name="reg_no" value="<?= htmlspecialchars((string) $stu['reg_no'], ENT_QUOTES, 'UTF-8') ?>">
@@ -2224,7 +2244,7 @@ foreach ($users['admins'] ?? [] as $adm) {
                                                     <input type="hidden" name="staff_id" value="<?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                                     <button type="submit" class="btn btn-secondary btn-sm"><?= ($t['active'] ?? true) ? 'Disable' : 'Enable' ?></button>
                                                 </form>
-                                                <form method="POST" action="?tab=teachers" onsubmit="return confirm('Delete teacher <?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                <form method="POST" action="?tab=teachers" data-confirm="Delete teacher <?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>?">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_teacher">
                                                     <input type="hidden" name="staff_id" value="<?= htmlspecialchars((string) ($t['staff_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
@@ -2305,7 +2325,7 @@ foreach ($users['admins'] ?? [] as $adm) {
                                                         <?= !empty($srv['active']) ? 'Close' : 'Reopen' ?>
                                                     </button>
                                                 </form>
-                                                <form method="POST" action="?tab=surveys" onsubmit="return confirm('Delete this survey?');">
+                                                <form method="POST" action="?tab=surveys" data-confirm="Delete this survey?">
                                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="delete_survey">
                                                     <input type="hidden" name="survey_id" value="<?= htmlspecialchars((string) $srv['id'], ENT_QUOTES, 'UTF-8') ?>">
@@ -2435,6 +2455,16 @@ foreach ($users['admins'] ?? [] as $adm) {
     <script src="../assets/portal-ui.js?v=<?= @filemtime(__DIR__ . '/../assets/portal-ui.js') ?: '2' ?>" defer></script>
     <script nonce="<?= htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8') ?>">
     (() => {
+        // Confirmation dialogs (CSP-safe replacement for inline onsubmit handlers)
+        document.addEventListener('submit', (event) => {
+            const form = event.target;
+            const btn = event.submitter;
+            const msg = (btn && btn.dataset && btn.dataset.confirm)
+                || (form instanceof HTMLFormElement ? form.dataset.confirm : '');
+            if (msg && !window.confirm(msg)) {
+                event.preventDefault();
+            }
+        }, true);
         document.querySelectorAll('.filterable-table-panel').forEach((panel) => {
             const table = panel.querySelector('.sortable-student-table');
             if (!table) return;

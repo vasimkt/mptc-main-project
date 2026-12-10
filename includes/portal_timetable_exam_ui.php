@@ -691,7 +691,7 @@ function renderHODDepartmentTimetableTab(string $deptCode, array $users, array $
                             <td><?= htmlspecialchars(($row['room_code'] ?: 'TBD') . ($row['batch'] !== 'ALL' ? ' · ' . $row['batch'] : ''), ENT_QUOTES, 'UTF-8') ?></td>
                             <td><span class="badge <?= $row['status'] === 'published' ? 'badge-p' : 'badge-l' ?>"><?= strtoupper($row['status']) ?></span></td>
                             <td class="col-actions no-print">
-                                <form method="POST" action="?tab=dept_timetable&amp;<?= htmlspecialchars($fQs, ENT_QUOTES, 'UTF-8') ?>" onsubmit="return confirm('Remove this period slot?');">
+                                <form method="POST" action="?tab=dept_timetable&amp;<?= htmlspecialchars($fQs, ENT_QUOTES, 'UTF-8') ?>" data-confirm="Remove this period slot?">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="hod_tt_remove_slot">
                                     <input type="hidden" name="tt_key" value="<?= htmlspecialchars((string) ($row['timetable_key'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
